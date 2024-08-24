@@ -1,0 +1,899 @@
+#+TITLE: My Eshell
+#+AUTHOR: Michael R. Mauger
+#+DATE: <Fri Aug 23 22:25:55 EDT 2024>
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Eshell Configuration
+This document describes my Emacs =eshell= configuration. I use =eshell= as
+my core interaction window. and establish SQL and shell buffers using
+commands rather than relying upon key chords exclusively. Call me
+old--I like to type commands rather than trying to recall complex key
+sequences.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+** Banner
+The banner is displayed at the start of an eshell session. It will
+also be available by a command mid-session. Its intent is to display
+the context of the session, what was done during the last session, and
+some humorous content to make the day go better.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package eshell
+    :init
+    (require 'em-hist)
+
+    (defun my--eshell-location ())
+    (defun my--eshell-include (filename))
+    (defun my--eshell-recentf ())
+    (defun my--eshell-xkcd ())
+    (defun my--eshell-fortune ())
+
+    (defun my-eshell-banner ()
+      "Format banner message."
+      (concat
+       (my--eshell-location)
+       (my--eshell-include "~/.project")
+    ;;   (my--eshell-recentf)
+       (my--eshell-include "~/.plan")
+       (my--eshell-xkcd)
+       (my--eshell-fortune)))
+
+    (setq eshell-banner-message
+          '(propertize
+            (concat
+             (propertize
+              "Welcome to the Emacs shell\n"
+              'face (append (if (facep 'modus-themes-fg-green-warmer)
+                                '(:inherit (modus-themes-fg-green-warmer
+                                            variable-pitch))
+                              '((:inherit variable-pitch
+                                 :foreground "medium sea green")))
+                            '(:weight bold
+                              :height 1.5)))
+             (my-eshell-banner)
+             "\n\n")
+            'insert-in-front-hooks  '(eshell--mark-as-output eshell--mark-yanked-as-output)
+            'rear-nonsticky         '(field)
+            'front-sticky           '(field)
+            'field                  'command-output))
+
+    (defun my-eshell-single-window ()
+      "Make eshell window the whole frame and then move cursor to the
+    end of the buffer"
+      (interactive)
+      (with-current-buffer (window-buffer)
+        (when (derived-mode-p 'eshell-mode)
+          (unless (eq (next-window) (selected-window))
+            (delete-other-windows))
+          (goto-char (point-max))
+          (sit-for 0)
+          (recenter -1))))
+
+    (defun my-eshell (&optional frame maximized)
+      "Open an `eshell' buffer."
+      (interactive "P")
+      (when (equal frame '(4))
+        (setq frame nil
+              maximized 'maximized))
+      (when frame
+        (select-frame frame 'norecord))
+      (prog1
+          (eshell)
+        (when maximized
+          (unless (frame-parameter nil 'fullscreen)
+            (toggle-frame-maximized))
+          (my-eshell-single-window))))
+
+    (defun my-eshell-or-scratch (&optional frame)
+      "Open Eshell in a graphic frame."
+      (interactive)
+      (let ((this-frame (or frame (selected-frame))))
+        (if (display-graphic-p this-frame)
+            (my-eshell this-frame 'maximize)
+          (get-buffer "*scratch*"))))
+    (my-frame-configuration #'my-eshell-or-scratch)
+
+    ;; Prefer eshell as our initial buffer
+    (defun my-set-initial-buffer ()
+      "Delay setting `initial-buffer-choice'."
+      (setq initial-buffer-choice #'my-eshell-or-scratch))
+    (add-hook 'after-init-hook #'my-set-initial-buffer)
+
+    :bind
+    (:map eshell-hist-mode-map
+          ([up]   . previous-line)
+          ([down] . next-line)
+          ([f10]  . my-eshell-single-window))
+    )
+#+END_SRC
+
+*** Location
+Display a greeting and possibly an image to indicate where we are
+physically and conceptually located.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my--eshell-location ()
+    "Let us know where we are."
+    (concat
+     (propertize (format " %s at %s \n"
+                         user-full-name
+                         (or my-location-descr
+                             "The Planet Earth"))
+                 'face '((:inherit variable-pitch
+                          :height 1.1
+                          :inverse-video t)))
+     (when-let (((display-graphic-p))
+                (my-location-image)
+                (image-file (locate-library (file-name-concat "../images" my-location-image)))
+                (image-type (intern (file-name-extension image-file))))
+       (propertize " "
+                   'display        `(image
+                                     :type ,image-type
+                                     :file ,image-file)
+                   'fontified      t
+                   'rear-nonsticky '(display)))
+     "\n\n\n"))
+#+END_SRC
+
+*** Plan and Project files
+#+BEGIN_SRC emacs-lisp
+  (defun my--eshell-include (filename)
+    "Include FILENAME contents if available.
+    Also include a link to edit the file."
+    (when (file-exists-p filename)
+      (let* ((base (file-name-base filename))
+             (blen (length base))
+             (winw (min (- (window-width) 2) 72))
+             (bodyb nil)
+             (bodye nil)
+             (content (with-temp-buffer
+                        (insert-file-contents filename)
+                        ;; Fontify
+                        (let ((enable-local-variables :safe)
+                              (org-hide-emphasis-markers t)
+                              (org-confirm-babel-evaluate nil)
+                              (org-use-sub-superscripts t)
+                              (org-link-descriptive t)
+                              (org-startup-folded nil)
+                              (org-startup-with-inline-images t)
+                              (org-startup-indented t)
+                              (org-startup-truncated t)
+                              (org-startup-align-all-tables t))
+                          (normal-mode)
+                          (when (eq major-mode 'fundamental-mode)
+                            (org-mode)
+                            (my-org-set-buffer-faces))
+                          (font-lock-mode +1)
+                          (org-indent-indent-buffer)
+                          ;; (org-link-descriptive-ensure)
+                          (when (derived-mode-p 'org-mode)
+                            (variable-pitch-mode +1)
+                            (org-indent-indent-buffer))
+                          (font-lock-mode +1)
+                          ;; Remove trailing whitespace
+                          (delete-trailing-whitespace)
+                          ;; Mark the edges of the buffer
+                          (setq bodyb (point-min)
+                                bodye (point-max))
+                          ;; Mark end of "-*- mode -*-"
+                          (goto-char bodyb)
+                          (when (re-search-forward "\\(?:^\\)?[[:blank:]]*-[*]-.*-[*]-[[:blank:]]*\\(?:\n\\)?" nil t)
+                            (setq bodyb (match-end 0)))
+                          (when (looking-at "[[:space:]]*")
+                            (setq bodyb (match-end 0)))
+                          ;; Mark start of Local Variables
+                          (goto-char bodyb)
+                          (when (re-search-forward "^.*[[:blank:]]*Local Variables:" nil t)
+                            (setq bodye (match-beginning 0)))
+                          ;; Remove trailing file newline(s)
+                          (goto-char bodye)
+                          (when (looking-back "[[:space:]]*" nil t)
+                            (setq bodye (match-beginning 0)))
+                          (font-lock-ensure)
+                          (goto-char bodye)
+                          ;; Add button to edit the file
+                          (let ((lastlen (- (point) (pos-bol)))
+                                (gap 10))
+                            (when (> lastlen (- winw blen gap))
+                              (insert "\n")))
+                          (insert (propertize " "
+                                              'display `(space :align-to ,(- winw blen))))
+                          (insert-text-button
+                           base
+                           'face '(:inherit (button fixed-pitch)
+                                   :height 0.9)
+                           'action 'find-file
+                           'button-data filename)
+                          (setq bodye (point))
+                          (buffer-substring bodyb bodye)))))
+        (if (= bodyb bodye)
+            ""
+          (concat content "\n\n")))))
+#+END_SRC
+
+*** COMMENT Recent Files
+Organize a list of files visited recently or in the previous session.
+
+#+BEGIN_SRC emacs-lisp
+  (require 'recentf)                 ; make sure `recentf' is available
+  (require 'ol)                      ; for `org-link-descriptive' et al.
+  (require 'org-indent)
+  (use-package dash)
+
+  (defun my--eshell-recentf-list (file-list))
+  (defun my--eshell-recentf-accum (file-detail-list))
+  (defun my--eshell-recentf-format (hierarchy))
+
+  (defun my--eshell-recentf (&optional file-list)
+    "Produce formatted file hierarchy from FILE-LIST."
+    (->> (or file-list recentf-list)
+         my--eshell-recentf-list
+         my--eshell-recentf-accum
+         my--eshell-recentf-format)
+    )
+#+END_SRC
+
+**** List of files
+Categorize list of files into the following categories:
+
+|-----------+-----------------------------------------------------------------------------------------------------------------|
+| =Remote=    | Files located on a remote system. The second column is the remote host, the third column is the local filename. |
+| Project   | Files within a =project=.                                                                                         |
+| =GNU Emacs= | Files in the emacs distribution.                                                                                |
+| =Home=      | Files in the user's home folder.                                                                                |
+| =Other=     | Files located anyway else.                                                                                      |
+|-----------+-----------------------------------------------------------------------------------------------------------------|
+
+#+BEGIN_SRC emacs-lisp
+  (defun my--eshell-recentf-list (file-list)
+    "Parse through FILE-LIST entries and organize for hierarchy."
+    (mapcar
+     (lambda (f)
+       (let* ((rem  (file-remote-p f))
+              (dir  (file-name-directory f))
+              (nam  (file-name-nondirectory f))
+              (prj  (project-current nil dir))
+              (rot  (when prj (project-root prj)))
+              (ins  (file-name-directory (locate-library "subr")))
+              (lsp  (file-relative-name f ins))
+              (hom  (file-relative-name f "~")))
+
+         (cond
+          (rem
+           (list "Remote" rem (file-remote-p f 'localname) f))
+
+          (prj
+           (list (capitalize (project-name prj))
+                 (file-name-directory (file-relative-name f rot))
+                 nam
+                 f))
+
+          ((not (string-prefix-p "../" lsp))
+           (list (format "GNU Emacs %s" emacs-version)
+                 (file-name-concat "lisp/" (file-name-directory lsp))
+                 (file-name-nondirectory lsp)
+                 f))
+
+          ((not (string-prefix-p "../" hom))
+           (list "Home"
+                 (file-name-directory hom)
+                 (file-name-nondirectory hom)
+                 f))
+
+          (t
+           (list "Other" dir nam f))
+          )))
+     file-list))
+#+END_SRC
+
+**** Organize File List
+Create a hierarchy of files.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my--eshell-recentf-accum (file-detail-list)
+    "Accumulate FILE-DETAIL-LIST into hierarchy."
+    (let* ((tree nil))
+      (mapc
+       (lambda (e)
+         (let* ((f  (nth 3 e))
+                (l0 (nth 0 e))
+                (l1 (or (nth 1 e) (nth 2 e)))
+                (l2 (when (nth 1 e) (nth 2 e)))
+                (a0 (assoc l0 tree))
+                (a1 (assoc l1 (cdr a0)))
+                (a2 (assoc l2 (cdr a1)))
+                (e2 (when l2 (list l2 f)))
+                (e1 (if l2
+                        (list l1 (list l2 f))
+                      (list l1 f)))
+                (e0  (list l0 e1)))
+           (if a0
+               (if a1
+                   (if a2
+                       ;; already present; ignore
+                       nil
+                     ;; add the l2 if its present
+                     (when l2
+                       (push e2 (cdr a1))))
+                 ;; add the l1 and l2 (if l2 present)
+                 (push e1 (cdr a0)))
+             ;; add the l0, l1 and l2 (if l2 present)
+             (push e0 tree))))
+       file-detail-list)
+      tree))
+#+END_SRC
+
+**** Format file list
+Format the hierarchy using buttons to edit the files themselves.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my--eshell-recentf-icon (file))
+
+  (defun my--eshell-recentf-level (depth bullet level &optional file base)
+    "Insert text for a hierarchy level."
+    (when (> depth 0)
+      (insert (propertize (make-string (* 2 depth) ?\s)
+                          'face '(fixed-pitch))))
+    (if level
+        (insert
+         bullet
+         (propertize " " 'face 'fixed-pitch)
+         (propertize level
+                     'face `(:inherit
+                             ,(pcase depth
+                                (0 '(bold variable-pitch))
+                                (_ '(fixed-pitch)))
+                             :height
+                             ,(pcase depth
+                                (0 1.2)
+                                (1 1.1)
+                                (_ 0.9))))
+         "\n")
+      (insert
+       (propertize
+        (my--eshell-recentf-icon file)
+        'face '(:height 0.9))
+       (propertize " " 'face 'fixed-pitch))
+      (insert-text-button
+       base
+       'face '(:inherit (button fixed-pitch)
+               :height 0.9)
+       'action 'find-file
+       'button-data file)
+      (insert "\n")))
+
+  (defun my--eshell-recentf-format (hierarchy)
+    "Format recentf output."
+    (with-temp-buffer
+      (let ((l0 "\N{BLACK MEDIUM RIGHT-POINTING TRIANGLE CENTRED}")
+            (l1 "\N{OPEN FILE FOLDER}")
+            (l2 "\N{DOCUMENT WITH TEXT}"))
+        ;; Format the recentf list
+        (dolist (e0 (sort hierarchy :key #'car))
+          (my--eshell-recentf-level 0 l0 (car e0) nil nil)
+          (dolist (e1 (sort (cdr e0) :key #'car))
+            (let ((bn (car e1))
+                  (fn (cadr e1)))
+              (if (listp fn)
+                  (progn
+                    (my--eshell-recentf-level 1 l1 (car e1) nil nil)
+                    (dolist (e2 (sort (cdr e1) :key #'car))
+                      (let ((bn (car e2))
+                            (fn (cadr e2)))
+                        (my--eshell-recentf-level 2 l2 nil fn bn))))
+                (my--eshell-recentf-level 1 l1 nil fn bn))))
+          (insert "\n"))
+        (insert "\n\n"))
+      (buffer-substring (point-min) (point-max))))
+#+END_SRC
+
+**** Use =all-the-icons= icons
+Use the =all-the-icons= machinery to return a insertable sexp.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package all-the-icons
+    :disabled
+    :init
+    (defun my--eshell-recentf-icon (file)
+      "Return an insertable sexp for FILE."
+      (let ((ext (file-name-extension file))
+            (icn (all-the-icons-icon-for-file file :height (/ 1 1.2))))
+        (if (and ext
+                 (assoc (downcase ext) all-the-icons-extension-icon-alist))
+            icn
+          "\N{DOCUMENT WITH TEXT}")))
+      )
+#+END_SRC
+
+*** Hierarchy of Recent Files
+Produce a hierarchy of recent files grouped into the following top
+level hierarchies:
+
+|-----------+-----------------------------------------------------------------------------------------------------------------|
+| =Remote=    | Files located on a remote system. The second column is the remote host, the third column is the local filename. |
+| Project   | Files within each =project=.                                                                                     |
+| =GNU Emacs= | Files in the emacs distribution.                                                                                |
+| =Home=      | Files in the user's home folder.                                                                                |
+| =Other=     | Files located anyway else.                                                                                      |
+|-----------+-----------------------------------------------------------------------------------------------------------------|
+
+This requires establishing a hierarchy and populating each entry in
+the recent file list within it. Then we will sort the hierarchy and
+print it.
+
+#+BEGIN_SRC emacs-lisp
+  (require 'recentf)
+  (require 'hierarchy)
+
+  <<recentf-list>>
+  <<recentf-build-hierarchy>>
+  <<recentf-lessp>>
+  <<recentf-format>>
+
+  (defun my--eshell-recentf (&optional file-list)
+    "Produce formatted file hierarchy from FILE-LIST."
+    (let ((hierarchy (my--eshell-recentf-build-hierarchy
+                      (my--eshell-recentf-list (or file-list recentf-list)))))
+      (hierarchy-sort hierarchy #'my--eshell-recentf-lessp)
+      (my--eshell-recentf-format hierarchy)))
+
+#+END_SRC
+
+**** Organize the list of files
+Go thru the list of files and put them in the corresponding
+categories. The output will be a list of lists in the following
+format:
+
+#+begin_example
+( ( "n" "top-level" "folder-path" "file-name" "physical-file-name" )
+  ...
+  )
+#+end_example
+
+#+NAME: recentf-list
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my--eshell-recentf-list (file-list)
+    "Parse through FILE-LIST entries and organize for hierarchy."
+    (mapcar
+     (lambda (f)
+       (let* ((rem  (file-remote-p f))
+              (dir  (file-name-directory f))
+              (nam  (file-name-nondirectory f))
+              (prj  (project-current nil dir))
+              (rot  (when prj (project-root prj)))
+              (ins  (file-name-directory (locate-library "subr")))
+              (lsp  (file-relative-name f ins))
+              (hom  (file-relative-name f "~")))
+
+         (cond
+          (rem
+           (list "3" "Remote" rem (file-remote-p f 'localname) f))
+
+          (prj
+           (list "1"
+                 (concat "Project: " (capitalize (project-name prj)))
+                 (file-name-directory (file-relative-name f rot))
+                 nam
+                 f))
+
+          ((not (string-prefix-p "../" lsp))
+           (list "4"
+                 (format "GNU Emacs %s" emacs-version)
+                 (file-name-concat "lisp/" (file-name-directory lsp))
+                 (file-name-nondirectory lsp)
+                 f))
+
+          ((not (string-prefix-p "../" hom))
+           (list "2"
+                 "Home"
+                 (file-name-directory hom)
+                 (file-name-nondirectory hom)
+                 f))
+
+          (t
+           (list "5" "Other" dir nam f))
+          )))
+     file-list))
+
+#+END_SRC
+
+**** Build the Recent files hierarchy
+Each item in the hierarchy is a detail list.
+
+ - the leaves are fully populated,
+ - Each folder level has the filenames emptied and folder string
+   populated,
+ - As we reach the root, the folder and file names are empty
+
+#+NAME: recentf-build-hierarchy
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my--eshell-recentf-parent (item)
+    "Get parent of ITEM."
+    (let* ((n (nth 0 item))
+           (root (nth 1 item))
+           (folder (nth 2 item))
+           (parent (when-let ((fol folder)
+                              (pnt (file-name-parent-directory fol))
+                              (not-at-top (not (string= pnt "./"))))
+                     (abbreviate-file-name pnt)))
+           (filen (nth 3 item))
+           (full-fn (nth 4 item))
+           (full-folder (abbreviate-file-name (file-name-directory full-fn)))
+           (full-parent (abbreviate-file-name (file-name-parent-directory full-fn))))
+      (cond
+       (filen   (list n root folder nil full-folder))
+       (parent  (list n root parent nil full-parent))
+       (folder  (list n root nil nil full-parent))
+       (t       nil))))
+
+  (defun my--eshell-recentf-build-hierarchy (file-detail-list)
+    "Build hierarchy from FILE-DETAIL-LIST."
+    (let* ((h (hierarchy-new)))
+      (seq-map
+       (lambda (detail)
+         (hierarchy-add-tree h detail #'my--eshell-recentf-parent))
+       file-detail-list)
+      h))
+
+#+END_SRC
+
+**** Sort the hierarchy
+#+NAME: recentf-lessp
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my--eshell-recentf-lessp (a b)
+    "Compare details A and B and return 'Is A < B?'"
+    (and (consp a)
+         (string-or-null-p (car a))
+         (consp b)
+         (string-or-null-p (car b))
+         (let ((a1 (or (car a) ""))
+               (b1 (or (car b) "")))
+           (if (string= a1 b1)
+               (my--eshell-recentf-lessp (cdr a) (cdr b))
+             (string-lessp a1 b1)))))
+
+#+END_SRC
+
+**** Format the hierarchy
+Use same icons that treemacs uses.
+#+NAME: recentf-icons
+#+BEGIN_SRC emacs-lisp :tangle no
+  (use-package treemacs
+    :init
+    (require 'treemacs-icons)
+
+    (defun my--eshell-recentf-icon (file)
+      "Return an insertable sexp for FILE."
+      (unless treemacs-icons
+          (treemacs--select-icon-set))
+      (propertize (treemacs-icon-for-file file) :height 0.6))
+    )
+#+END_SRC
+
+Format a single recent entry
+#+NAME: recentf-format-item
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my--eshell-recentf-format-item (item &optional indent)
+    (let* ((n (nth 0 item))
+           (root (nth 1 item))
+           (folder (nth 2 item))
+           (filen (nth 3 item))
+           (full-fn (nth 4 item)))
+
+      (📜 item)
+      (dotimes (_ (or indent 0)) (insert "  "))
+
+      (cond
+       (filen
+        (insert (my--eshell-recentf-icon filen))
+        (insert-text-button
+         filen
+         'face '( :inherit (button org-verbatim)
+                  :height 0.9 )
+         'action 'find-file
+         'button-data full-fn)
+        (insert "\n"))
+
+       (folder
+        (insert "\N{Open File Folder} ")
+        (insert-text-button
+         (format "%s/" (cadr (nreverse (string-split folder "/"))))
+         'face '( :inherit (button org-verbatim) )
+         'action 'dired
+         'button-data full-fn)
+        (insert "\n"))
+
+       ((string= n "1") ; a project
+        (insert (propertize (format "\n\N{Script Capital P} %s" root)
+                            'face 'org-level-1)))
+       (t
+        (insert (propertize
+                 (format "\n\N{Black Medium Right-Pointing Triangle Centred} %s" root)
+                 'face 'org-level-1))))))
+
+#+END_SRC
+
+#+NAME: recentf-format
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<recentf-icons>>
+  <<recentf-format-item>>
+
+  (defun my--eshell-recentf-format (hierarchy)
+    "Format the entire hierarchy."
+    (with-temp-buffer
+      (hierarchy-print hierarchy #'my--eshell-recentf-format-item)
+      (insert "\n\n")
+      (buffer-substring (point-min) (point-max))))
+
+#+END_SRC
+
+*** Today's XKCD cartoon
+#+BEGIN_SRC emacs-lisp
+  (use-package xkcd
+    :config
+    (defun my--eshell-xkcd ()
+      "Get today's XKCD cartoon and display it in the login banner."
+      (condition-case err
+          (with-temp-buffer
+            (let* ((url "http://xkcd.com/info.0.json")
+                   (out (xkcd-get-json url 0))
+                   (winw (min (- (window-width) 2) 72)))
+              (let-alist (json-read-from-string out)
+                (insert (propertize "XKCD"
+                                    'face '(:weight bold
+                                            :underline t
+                                            :inherit (variable-pitch)))
+                        ": "
+                        (propertize .title 'face '(bold variable-pitch))
+                        "\n")
+                (if (display-graphic-p)
+                    (xkcd-insert-image (xkcd-download .img .num) .num)
+                  (insert (propertize "\nXKCD cartoon cannot be displayed\n"
+                                      'face '(:inherit warning))))
+                (insert "\n")
+                (let ((alta (point))
+                      (fill-column winw))
+                  (insert (propertize .alt
+                                      'face '(:slant italic
+                                              :height 0.9)))
+                  (fill-region alta (point)))
+                (concat (string-trim (buffer-string)) "\n\n\n"))))
+        (t
+         (error "(XKCD is not available - %S.)" err)))))
+#+END_SRC
+
+*** Fortune teller
+Use the =fortune= program to get life altering advice, or just
+something offensive.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package fortune
+    :init
+    (defun my--eshell-fortune ()
+      "Get a fortune told."
+      (when (executable-find fortune-program)
+        (with-temp-buffer
+          (call-process fortune-program nil (current-buffer) nil)
+          (concat (string-trim (buffer-string)) "\n\n")))))
+#+END_SRC
+
+
+** Prompt Formatting
+Format the =eshell= prompt similar to how we do in =bash= or normal
+shells.
+
+The format will look something like this:
+#+BEGIN_EXAMPLE
+
+  <default-directory>
+       $
+#+END_EXAMPLE
+
+But appears that Emacs 30 is essentially equivalent, so this is disabled.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package em-prompt
+    :disabled
+    :init
+    (defun my-eshell-prompt-function ()
+      (concat "\n"
+              (let ((pwd (abbreviate-file-name (eshell/pwd))))
+                (concat pwd
+                        (if (or (file-remote-p pwd)
+                                (> (length pwd) 20))
+                            "\n" " ")))
+              (if (= (user-uid) 0) "#" "$")
+              " "))
+    (setq eshell-prompt-function #'my-eshell-prompt-function)
+
+    :config
+    (when (fboundp 'eshell-emit-prompt)
+      (defun eshell-emit-prompt ()
+        "Emit a prompt if eshell is being used interactively."
+        (run-hooks 'eshell-before-prompt-hook)
+        (if (not eshell-prompt-function)
+            (set-marker eshell-last-output-end (point))
+          (let* ((prompt (funcall eshell-prompt-function))
+                 (prefix-len (if (string-prefix-p "\n" prompt) 0 0)))
+            (when eshell-highlight-prompt
+              (add-text-properties prefix-len (length prompt)
+                                   '(field             output
+                                     inhibit-line-move-field-capture t
+                                     rear-nonsticky    t
+                                     font-lock-face    eshell-prompt
+                                     fontified         t
+                                     front-sticky      (field
+                                                        inhibit-line-move-field-capture))
+                                     prompt))
+            (eshell-interactive-print prompt)))
+        (run-hooks 'eshell-after-prompt-hook)))
+    )
+#+END_SRC
+
+** Custom commands
+
+*** Aliases and environment variables
+#+BEGIN_SRC emacs-lisp
+  (require 'esh-var)
+  (require 'em-alias)
+
+  (eshell/export "PAGER=cat")
+  (eshell/export "TERM=eterm-color")
+
+  ;; Clear out stored alias file
+  (when (file-exists-p eshell-aliases-file)
+    (rename-file eshell-aliases-file
+                 (concat eshell-aliases-file ".old")
+                 t))
+
+  ;; a quiet eshell/alias function
+  (defun my-eshell-alias (alias &rest cmd-args)
+    (unless (equal (cadr (eshell-lookup-alias alias))
+                   (string-join cmd-args " "))
+      (let ((inhibit-message t)
+            (eshell-aliases-file null-device))
+        (eshell/alias alias cmd-args))))
+
+  (my-eshell-alias "exit" "save-buffers-kill-emacs")
+  (my-eshell-alias "ll"   "ls" "-la" "$*")
+  (my-eshell-alias "v"    "view-file" "$1")
+  (my-eshell-alias "e"    "find-file" "$1")
+  (my-eshell-alias "el"   "find-library" "$1")
+  (my-eshell-alias "elib" "find-library" "$1")
+  (my-eshell-alias "less" "view-file" "$1")
+  (my-eshell-alias ".."   "cd" "..")
+  (my-eshell-alias "..."  "cd" "../..")
+#+END_SRC
+
+*** SQL invocation
+Define =eshell= aliases for each defined SQL connection.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-eshell-sql-aliases ()
+    (mapc
+     (lambda (c)
+       (let* ((conn-name (car c))
+              (clean-name (downcase
+                           (replace-regexp-in-string
+                            (replace-regexp-in-string "[^[:alnum:]]" "-" conn-name)
+                            "-+" "-"))))
+         (my-eshell-alias (format "sql-%s" clean-name)
+                          "sql-connect" conn-name)))
+     sql-connection-alist))
+
+  (add-hook 'eshell-alias-load-hook  #'my-eshell-sql-aliases)
+#+END_SRC
+
+*** Shell invocation
+Define =eshell= aliases to run a shell within folders that are either
+part of a project or not.
+
+#+BEGIN_SRC emacs-lisp
+  (defvar my-eshell-project-tree (cl-find-if
+                                  (lambda (d)
+                                    (let ((l (downcase d)))
+                                      (cond
+                                       ((file-directory-p d) d)
+                                       ((file-directory-p l) l))))
+                                  '("~/Projects"
+                                    "~/Project"
+                                    "~/Development"
+                                    "~/Develop"
+                                    "~"))
+    "Directory where projects are likely to be found.")
+
+  (defun my-eshell--shell-alias (name dir &optional shell label)
+    "Define eshell alias sh-NAME to open SHELL in DIR."
+    (apply #'my-eshell-alias
+           (concat "sh-" name)
+           (if (string= (or shell "shell") "shell")
+               (if label
+                   (list "my-shell" dir label)
+                 (list "my-shell" dir))
+             (cons (concat "my-" shell " " dir) nil))))
+
+  (defun my-eshell-shell-aliases (&optional dir-tree)
+    "Generate eshell aliases for each development tree."
+    (my-eshell--non-project-shell-aliases dir-tree)
+    (my-eshell--project-shell-aliases dir-tree)
+    (my-eshell--shell-alias "local" "~" nil "\"(local)\""))
+
+  (add-hook 'eshell-alias-load-hook  #'my-eshell-shell-aliases)
+#+END_SRC
+
+Start a shell within a project.
+#+BEGIN_SRC emacs-lisp
+  (defun my-eshell--project-shell-aliases (&optional dir-tree)
+    "Generate eshell aliases for each project tree."
+    (mapc
+     (lambda (p)
+       (let* ((root (project-root p))
+              (base (downcase (project-name p))))
+         (my-eshell--shell-alias base root "project-shell")))
+     (delete-dups
+      (mapcar
+       (apply-partially #'project-current nil)
+       (directory-files-recursively
+        (or dir-tree my-eshell-project-tree)
+        (funcall #'regexp-opt
+                 (append project-vc-extra-root-markers
+                         (mapcar #'cdr project-vc-backend-markers-alist)))
+        t)))))
+#+END_SRC
+
+Start a shell in a directory outside of a project.
+#+BEGIN_SRC emacs-lisp
+  (defun my-eshell--non-project-shell-aliases (&optional dir-tree)
+    "Generate eshell aliases for each project tree."
+    ;; Get non-project trees
+    (mapc
+     (lambda (p)
+       (let* ((base (downcase
+                     (file-name-base
+                      (directory-file-name p)))))
+         (my-eshell--shell-alias base p)))
+     (delete-dups
+      (mapcan
+       (lambda (f)
+         (when (and
+                (file-directory-p f)
+                (not (project-current nil f)))
+           (cons (abbreviate-file-name f) nil)))
+       (directory-files
+        (or dir-tree my-eshell-project-tree)
+        t
+        "^[^.]")))))
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp :noweb tangle
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

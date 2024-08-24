@@ -1,0 +1,408 @@
+#+TITLE: My Org
+#+AUTHOR: Michael R. Mauger
+#+DATE: <Mon Jul  8 22:27:38 EDT 2024>
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* My Org
+This represents my =org-mode= configuration file that simplifies
+editing, building presentations, and using Babel to tangle
+literate code for processing.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+** Baseline config
+
+#+BEGIN_SRC emacs-lisp
+  (use-package org
+    :init
+    (setq-default
+     org-hide-emphasis-markers t
+     org-confirm-babel-evaluate nil
+     org-use-sub-superscripts nil
+     org-pretty-entities-include-sub-superscripts t
+     org-ellipsis " …"
+     )
+
+    :config
+    (setq
+     org-auto-align-tags t
+     org-tags-column 0
+     org-fold-catch-invisible-edits 'show-and-error
+     org-special-ctrl-a/e t
+     org-insert-heading-respect-content t
+
+     ;; SRC editting
+     org-src-fontify-natively t
+     org-src-tab-acts-natively t
+     org-edit-src-content-indentation 2
+     )
+
+    (mapc (apply-partially #'add-hook 'org-mode-hook)
+          '(auto-fill-mode flyspell-mode))
+
+    (mapc
+     (lambda (entry)
+       (let ((e (assoc (car entry) org-structure-template-alist)))
+         (if e
+             (setcdr e (cdr entry))
+           (add-to-list 'org-structure-template-alist entry))))
+     '(("S" . "SRC")
+       ("E" . "SRC emacs-lisp")
+       ("x" . "export"))))
+#+END_SRC
+
+** Enable Org Babel support
+
+#+BEGIN_SRC emacs-lisp
+  (customize-set-variable
+   'org-babel-load-languages
+   (mapcar (lambda (lang) (cons lang t))
+           (mapcar (lambda (babel)
+                     (when (eq (car babel) 'const)
+                       (setq babel (cdr babel))
+                       (while (keywordp (car babel))
+                         (setq babel (cddr babel)))
+                       (unless (cdr babel)
+                         (car babel))))
+                   (cdr (plist-get
+                         (cdr (plist-get
+                               (symbol-plist 'org-babel-load-languages)
+                               'custom-type))
+                         :key-type)))))
+#+END_SRC
+
+** Format with =org-modern=
+
+#+BEGIN_SRC emacs-lisp
+  (use-package org-modern
+    :config
+    (setq
+     ;; Don't style the following
+     org-modern-tag nil
+     org-modern-priority nil
+     org-modern-todo nil
+     org-modern-table nil ;; doesn't align properly when `t' :(
+     org-modern-star (concat (number-sequence ?\N{CIRCLED DIGIT ONE}
+                                              ?\N{CIRCLED NUMBER TWELVE}))
+
+     ;; ;; Agenda styling
+     ;; org-agenda-tags-column 0
+     ;; org-agenda-block-separator ?─
+     ;; org-agenda-time-grid
+     ;; '((daily today require-timed)
+     ;;       (800 1000 1200 1400 1600 1800 2000)
+     ;;       " ┄┄┄┄┄ " "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄")
+     ;; org-agenda-current-time-string
+     ;; "⭠ now ─────────────────────────────────────────────────"
+     )
+
+    (set-face-attribute 'org-block-begin-line nil
+                        :overline t
+                        :height 0.8)
+    (set-face-attribute 'org-block-end-line nil
+                        :overline nil
+                        :underline t)
+
+    (global-org-modern-mode))
+#+END_SRC
+
+** COMMENT HTMLize the export
+To property export code blocks with font-lock styling, the =htlmize=
+package is needed.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package htmlize
+    :init
+    (defvar org-html-head)
+    (defun my-org-html-style (exporter)
+      "Set the export HTML colors."
+      (when (eq exporter 'html)
+        (let ((pre-bg (color-name-to-rgb (face-background 'default)))
+              (pre-fg (color-name-to-rgb (face-foreground 'default)))
+              (ccs-pre.src-begin "<style type=\"text/css\"> pre.src { ")
+              (ccs-pre.src-end "} </style>\n")
+              (ccs-bg-color "background-color: %s; ")
+              (ccs-fg-color "color: %s; "))
+
+          (when (and org-html-head
+                     (not (string-empty-p org-html-head)))
+            (while (string-match (rx ccs-pre.src-begin (1+ (not "}")) ccs-pre.src-end)
+                                 org-html-head)
+              (setq org-html-head (replace-match "" t t org-html-head))))
+
+          (when (or pre-bg pre-fg)
+            (cl-flet ((to-ccs-color (rgb-list)
+                        (apply #'color-rgb-to-hex
+                               (append rgb-list '(2)))))
+              (setq org-html-head
+                    (concat (or org-html-head "")
+                            ccs-pre.src-begin
+                            (when pre-bg
+                              (format ccs-bg-color (to-ccs-color pre-bg)))
+                            (when pre-fg
+                              (format ccs-fg-color (to-ccs-color pre-fg)))
+                            ccs-pre.src-end)))))))
+    :config
+    (add-hook 'org-export-before-processing-hook #'my-org-html-style))
+#+END_SRC
+
+** Auto Tangle
+
+#+BEGIN_SRC emacs-lisp
+  (use-package org-auto-tangle
+    :diminish nil
+    :vc (:url "https://github.com/yilkalargaw/org-auto-tangle")
+    :hook (org-mode))
+#+END_SRC
+
+*** COMMENT Post tangle auto compile
+
+NEEDS WORK!!
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-post-tangle-run (cmd)
+    (interactive "sPost-tangle command: ")
+    (let ((org-file-name (buffer-file-name)))
+      (add-to-list 'org-babel-post-tangle-hook
+                   (lambda ()
+                     (let ((buf (format "*Run %s*" (file-name-nondirectory (buffer-file-name))))
+                           (cmd-list (string-split cmd))
+                           (default-directory (file-name-directory (buffer-file-name))))
+                       (with-current-buffer buf
+                         (delete-region (point-min) (point-max))
+                         (goto-char (point-min))
+                         (funcall #'call-process (car cmd-list) (buffer-file-name) t t (cdr cmd-list))))))))
+#+END_SRC
+** Keyboard
+Org Mode likes to steal key bindings for it's own use that are either
+intended to be global or owned by a minor mode. As someone who does
+not live in Org Mode all the time and does not use the task tracking
+features, I just want these bindings to go away.
+#+BEGIN_SRC emacs-lisp
+  (require 'org-keys)
+
+  (setq org-support-shift-select 'always
+        org-use-speed-commands (lambda ()
+                                 (and
+                                  (looking-at org-outline-regexp)
+                                  (looking-back "^\\**"))))
+#+END_SRC
+
+** Fonts and Display
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-set-buffer-faces ()
+    "Use variable width fonts for text and fixed for code.
+
+  This is a mode hook to avoid strange cross buffer mix-ups."
+    (let* ((frame (selected-frame))
+           (varfnt (my-variable-font-family frame))
+          (fixfnt (my-fixed-font-family frame)))
+      (when (and varfnt fixfnt)
+        (mapc
+         (lambda (f)
+           (apply #'face-remap-add-relative f))
+         `((default     :family ,varfnt)
+           (org-level-1 :family ,varfnt)
+           (org-level-2 :family ,varfnt)
+           (org-level-3 :family ,varfnt)
+           (org-level-4 :family ,varfnt)
+           (org-level-5 :family ,varfnt)
+           (org-level-6 :family ,varfnt)
+           (org-level-7 :family ,varfnt)
+           (org-level-8 :family ,varfnt)
+           (org-level-9 :family ,varfnt)
+           (org-block   :family ,fixfnt)
+           ;; (org-indent  :inherit ,(delete-dups
+           ;;        		 (append fixfnt 'org-hide
+           ;;        			 (face-attribute 'org-indent :inherit nil))))
+           )))))
+  (add-hook 'org-mode-hook #'my-org-set-buffer-faces)
+#+END_SRC
+
+** COMMENT Org Bullets
+#+BEGIN_SRC emacs-lisp
+  (use-package org-bullets
+    :after (org)
+    :init
+    (setq org-bullets-bullet-list
+          (mapcar #'string (number-sequence ?\N{CIRCLED DIGIT ONE}
+                                            ?\N{CIRCLED NUMBER TWELVE})))
+    :hook (org-mode))
+#+END_SRC
+
+*** COMMENT Prettify BEGIN/END blocks
+Make BEGIN/END blocks in Org look prettier.
+
+Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#source-code-blocks][Diego Zamboni init.el Org Prettify]]
+which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Roulund's Pretty Org babel blocks]]
+
+#+BEGIN_SRC emacs-lisp
+  (my-load-init-file "my-org-babel-prettify-blocks.el")
+#+END_SRC
+
+** Org PosFrame
+Display Org popup buffers as posframes.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package org-popup-posframe
+    :after (org posframe)
+    :vc (:url "https://github.com/A7R7/org-popup-posframe")
+    :hook org-mode
+    :config
+    (mapc
+     (lambda (poshandler)
+       (set poshandler my-posframe-poshandler))
+     '(org-popup-posframe-org-attach-poshandler
+       org-popup-posframe-org-capture-poshandler
+       org-popup-posframe-org-export-dispatch-poshandler
+       org-popup-posframe-org-insert-link-poshandler
+       org-popup-posframe-org-insert-structure-template-poshandler
+       org-popup-posframe-org-todo-poshandler)))
+#+END_SRC
+
+** COMMENT Org Font lock horizontal line
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-font-lock-hl ()
+    "Add highlight of horizontal line."
+    (font-lock-add-keywords 'org-mode
+                            '(("^\\-\\{5,\\}\n"
+                               (0 (put-text-property (match-beginning 0) (match-end 0)
+                                                     'display "\N{HORIZONTAL LINE EXTENSION}"
+                                                     'extend t))))))
+
+  (add-hook 'org-mode-hook #'my-org-font-lock-hl)
+#+END_SRC
+
+** Org Presentation
+Use Org to drive a presentation; each section is a slide.
+#+BEGIN_SRC emacs-lisp
+  (use-package org-present
+    :config
+    (defvar-local my-org-present-paren-mode nil)
+    (defvar-local my-org-present-scroll-bar-mode nil)
+    (defvar-local my-org-present-hl-line-mode nil)
+
+    (defun my-org-present-start ()
+      "Turn off distracting editing modes and start the presentation."
+      (interactive)
+
+      (widen)
+      (goto-char (point-min))
+
+      (setq my-org-present-parent-mode show-paren-mode)
+      (show-paren-mode 0)
+
+      (setq my-org-present-scroll-bar-mode scroll-bar-mode)
+      (scroll-bar-mode 0)
+
+      (setq my-org-present-hl-line-mode hl-line-mode)
+      (hl-line-mode 0)
+
+      (org-display-inline-images)
+      (org-present-hide-cursor)
+      (org-present-read-only)
+
+      (when (fboundp 'hide-mode-line-mode)
+        (hide-mode-line-mode +1))
+
+      (setq org-present-text-scale 4) ;; default is 5
+      (org-present))
+
+    (defun my-org-present-stop ()
+      "Restore editing modes on the way out."
+      (org-display-inline-images)
+      (org-present-hide-cursor)
+      (org-present-read-only)
+
+      (when (fboundp 'hide-mode-line-mode)
+        (hide-mode-line-mode +1))
+
+      (when my-org-present-hl-line-mode
+        (hl-line-mode +1))
+
+      (when my-org-present-scroll-bar-mode
+        (scroll-bar-mode +1))
+
+      (when my-org-present-paren-mode
+        (show-paren-mode +1)))
+
+    :hook (org-present-mode-quit-hook . my-org-present-stop)
+
+    :bind (:map org-mode-map
+                ([(control c) ?p] . #'my-org-present-start)))
+#+END_SRC
+
+** Org Auto Insert
+#+BEGIN_SRC emacs-lisp
+  (define-auto-insert
+    'org-mode
+    '(nil
+       "#+TITLE: " (capitalize (replace-regexp-in-string "[-_. ]\+" " " (file-name-base (buffer-file-name)))) ?\n
+       "#+AUTHOR: " (user-full-name) ?\n
+       "#+DATE: <>" ?\n
+       "#+STARTUP: showeverything inlineimages" ?\n
+       "#+OPTIONS: toc:nil" ?\n
+       "#+OPTIONS: ^:{}" ?\n
+       "#+OPTIONS: num:nil" ?\n
+       ?\n
+       ;; "#+HTML_HEAD: <style type=\"text/css\"><!--" ?\n
+       ;; "#+HTML_HEAD: blockquote { margin-left: 32px; border-left: 4px solid red; padding-left: 8px; }" ?\n
+       ;; "#+HTML_HEAD: --></style>" ?\n ?\n
+       "* " _))
+#+END_SRC
+
+** Org Time stamp maintenance
+Use the =time-stamp= package to maintain the DATE: header in an Org
+file.
+#+BEGIN_SRC emacs-lisp
+  (require 'time-stamp)
+
+  (defun my--enable-time-stamp (lines start tsfmt end)
+    "Enable `time-stamp' in buffer."
+    ; (setq-local time-stamp-pattern (format "%d/%s%s%s" lines start tsfmt end))
+    (setq-local time-stamp-line-limit lines)
+    (setq-local time-stamp-start start)
+    (setq-local time-stamp-format tsfmt)
+    (setq-local time-stamp-end end)
+    (add-hook 'before-save-hook #'time-stamp))
+
+  (defun my-org-time-stamp ()
+    "Enable time-stamp in Org."
+    (my--enable-time-stamp 12
+                           "^#[+][dD][aA][tT][eE]:[\s\t]*[<\"]"
+                           "%3a %3b %2d %02H:%02M:%02S %Z %Y" "[>\"]"))
+
+  (add-hook 'org-mode-hook #'my-org-time-stamp)
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:
