@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Fri Aug 23 16:56:48 EDT 2024>
+#+DATE: <Mon Aug 26 16:37:45 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -133,14 +133,14 @@ the message with an indicator character.
   	  (print-length)
   	  (print-level)
             (retval))
-      ;; Treat (📜 '(asdf hjkl)) as print the vale and return it
-      ;; this allows scroll to be easily be incorporated in the list expression
+      ;; Treat (📜 '(asdf hjkl)) as print the value and return it
+      ;; this allows scroll to be easily be incorporated in the midst of expressions
       (when (and (not args)
                  (not (and (stringp fmt)
                            (string-match-p fmt "%[sdoxXefgcS]"))))
         (setq args (list fmt)
               retval fmt
-              fmt "%s"))
+              fmt "%S"))
       ;; print msg with caller's name
       (apply #'message
   	     (concat "📜 %S  \N{Long Rightwards Arrow From Bar}  " fmt)
@@ -1235,7 +1235,7 @@ created.
 *** Default font family
 Basic editing face. Generally I want a sans serif monospaced font family.
 #+BEGIN_SRC emacs-lisp
-  (defun my-default-font-family (frame)
+  (defun my-default-font-family (&optional frame)
     "Default editing font family."
     (my-select-font-family
      frame
@@ -1260,7 +1260,7 @@ Basic editing face. Generally I want a sans serif monospaced font family.
 *** Fixed font family
 Fixed pitch for text deliberately presented as fixed.
 #+BEGIN_SRC emacs-lisp
-  (defun my-fixed-font-family (frame)
+  (defun my-fixed-font-family (&optional frame)
     "Fixed pitch font family."
     (my-select-font-family
      frame
@@ -1274,7 +1274,7 @@ Fixed pitch for text deliberately presented as fixed.
 A font for variable pitch text. Use this for variable width
 characters; This and the =fixed-font= should be compatible.
 #+BEGIN_SRC emacs-lisp
-  (defun my-variable-font-family (frame)
+  (defun my-variable-font-family (&optional frame)
     "Variable pitch font family."
     (my-select-font-family
      frame
@@ -1652,7 +1652,7 @@ Mini-Buffer Actions Rooted in Keymaps
                    (window-parameters (mode-line-format . none)))))
 #+END_SRC
 
-** Company
+** COMMENT Company
 Completion of programming names
 #+BEGIN_SRC emacs-lisp
   (use-package company
