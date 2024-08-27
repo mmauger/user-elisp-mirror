@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Aug 26 20:57:35 EDT 2024>
+#+DATE: <Tue Aug 27 16:55:17 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -88,7 +88,9 @@ archive.
   ;; Restore existing packages
   (unless package-archive-contents
     (package-refresh-contents))
-  (setq package-selected-packages nil)
+  (setq package-selected-packages nil
+        package-install-upgrade-built-in t)
+
 #+END_SRC
 
 ** Enable =use-package=
@@ -100,6 +102,7 @@ archive.
   (require 'use-package)
   (require 'use-package-ensure)
   (setq use-package-always-ensure t)
+
 #+END_SRC
 
 
@@ -349,9 +352,8 @@ And disable the mouse entirely in a text/programming buffer
 I created this mode to show the size of a selected region in the mode
 line.
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-region-size-mode.el")
-
-  (my-region-size-mode +1)
+  (require 'region-size-mode)
+  (region-size-mode +1)
 #+END_SRC
 
 *** EOL indicators

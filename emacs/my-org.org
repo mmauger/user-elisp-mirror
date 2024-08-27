@@ -259,7 +259,7 @@ Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#
 which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Roulund's Pretty Org babel blocks]]
 
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-org-babel-prettify-blocks.el")
+  (my-load-init-file "org-babel-prettify-blocks.el")
 #+END_SRC
 
 ** Org PosFrame
