@@ -29,28 +29,6 @@
 
 (require 'org)
 
-;; BUG FIX? From "Ihor Radchenko" <yantar92@posteo.net>
-(require 'org-persist)
-(defun org-persist-write:index (container _)
-  "Write index CONTAINER."
-  (org-persist--get-collection container)
-  (unless (file-exists-p org-persist-directory)
-    (condition-case nil
-        (make-directory org-persist-directory 'parent)
-      (t
-       (warn "Failed to create org-persist storage in %s."
-             org-persist-directory)
-       (org-persist--check-write-access org-persist-directory))))
-  (when (file-exists-p org-persist-directory)
-    (let ((index-file
-           (org-file-name-concat org-persist-directory org-persist-index-file)))
-      (org-persist--merge-index-with-disk)
-      ;; CHANGED: disable pretty-printing
-      (org-persist--write-elisp-file index-file org-persist--index t nil)
-      (setq org-persist--index-age
-            (file-attribute-modification-time (file-attributes index-file)))
-      index-file)))
-
 ;; configuration environment
 (defvar my-config-env (or (getenv "MY_EMACS_CONFIG") "home")
   "My Emacs configuration environment.

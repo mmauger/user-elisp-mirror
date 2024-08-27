@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Aug 26 16:37:45 EDT 2024>
+#+DATE: <Mon Aug 26 20:57:35 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -614,15 +614,6 @@ Delete selected text when we type text.
   (delete-selection-mode +1)
 #+END_SRC
 
-# *** End of Line tracking
-# When we move to the end of a line, moving up or down will stick to the
-# end of line rather than just staying in the same column.
-# #+BEGIN_SRC emacs-lisp
-#     (setq line-move-visual nil
-#           track-eol t)
-# #+END_SRC
-#
-
 *** Electric Modes
 **** Indent
 #+BEGIN_SRC emacs-lisp
@@ -1005,6 +996,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     ([(control f9)] . my-vfap)
     )
 #+END_SRC
+
 
 # ;;; Creates a simple switch-to function and binds it as well
 # (defmacro switch-to (name key &rest body)
@@ -2414,7 +2406,7 @@ Create a connection for all PostgreSQL databases.
 #+BEGIN_SRC emacs-lisp
   (use-package sql
     :config
-    (defun my-sql-postgres-add-database-connections (user defdir)
+    (defun my-sql-add-postgres-connections (&optional user defdir port)
       "Create a SQL connection for each PostgreSQL database."
       (dolist (db (cl-delete-if
                    (lambda (db)
@@ -2424,14 +2416,15 @@ Create a connection for all PostgreSQL databases.
         (sql-add-connection
          db
          `((sql-product   'postgres)
-           (sql-user      (or ,(getenv "PGUSER")
-                              ,user
-                              ,user-login-name))
+           (sql-user      ,(or user
+                               (getenv "PGUSER")
+                               user-login-name))
            (sql-database  ,db)
            (sql-server    "")
-           ;; (sql-port      5432)
+           (sql-port      ,(or port 5432))
            (sql-default-directory ,(or defdir "~"))
            (sql-input-ring-file-name ,(locate-user-emacs-file (format "sql-history-%s" db))))))))
+
 #+END_SRC
 
 
@@ -2456,17 +2449,19 @@ Replaces the existing version with one that conforms to my preferred
 naming convention.
 
 #+BEGIN_SRC emacs-lisp
-  (defun project-prefixed-buffer-name (mode &optional bufname)
+  (defun my-mode-buffer-name (mode &optional bufname)
+    "Create name with MODE and current project/directory."
     (concat "*"
             (capitalize mode)
             ": "
-            (or bufname
+            (or bufname 
                 (if-let ((proj (project-current nil)))
-                    (concat "P/" (downcase (project-name proj)))
+                    (concat "\N{Mathematical Script Capital P}-" (downcase (project-name proj)))
                   (downcase
                    (file-name-nondirectory
                     (directory-file-name default-directory)))))
             "*"))
+
 #+END_SRC
 
 *** Invoke Shell or EShell
@@ -2475,7 +2470,9 @@ Invoke a generic shell
   (defun my-shell (dir &optional bufname)
     "Invoke a shell under the specified DIR."
     (let* ((default-directory dir))
-      (shell (project-prefixed-buffer-name "shell" bufname))))
+      (with-current-buffer (shell (generate-new-buffer-name (concat dir "-shell")))
+        (rename-buffer (my-mode-buffer-name "shell" bufname) t))))
+
 #+END_SRC
 
 Invoke a ~shell~ within a project
@@ -2488,7 +2485,9 @@ Invoke a ~shell~ within a project
                     proj)
                    (_ (project-root proj))))
            (default-directory pdir))
-      (project-shell)))
+      (with-current-buffer (project-shell)
+        (rename-buffer (my-mode-buffer-name "shell") t))))
+
 #+END_SRC
 
 Or, ~eshell~ within a project
@@ -2501,7 +2500,84 @@ Or, ~eshell~ within a project
                     proj)
                    (_ (project-root proj))))
            (default-directory pdir))
-      (project-eshell)))
+      (with-current-buffer (project-eshell)
+        (rename-buffer (my-mode-buffer-name "eshell") t))))
+
+        #+END_SRC
+
+
+** Quick switch between buffers
+*** Switch to Shell/SQL buffers
+#+BEGIN_SRC emacs-lisp
+  (defun my-switch-to-buffer (buf other-window)
+    "Switch to BUF, possibly in another OTHER-WINDOW."
+    (if (and other-window (not (one-window-p)))
+        (switch-to-buffer-other-window buf)
+      (switch-to-buffer buf nil t)
+      (with-current-buffer buf
+        (if (and (not (one-window-p))
+                 (equal (point) (point-max)))
+            (delete-other-windows)
+          (goto-char (point-max)))
+        (recenter (- -1 scroll-margin) t))))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-switch-to-comint (prefix modes &optional other-window)
+    "Switch to a live buffer in one of the `comint' MODES."
+    (let ((buflist
+           (delq nil
+                 (mapcar (lambda (buf)
+                           (let ((nm (buffer-name buf)))
+                             (when (and (get-buffer-process buf)
+                                        (or (string-prefix-p (format "*%s: " prefix) nm t)
+                                            (string-equal-ignore-case (format "*%s*" prefix) nm))
+                                        (memq (buffer-local-value 'major-mode buf) modes)
+                                        (memq (process-status (get-buffer-process buf)) '(run)))
+                               buf)))
+                         (buffer-list)))))
+
+      (if buflist
+          (if (not (cdr buflist)) ;; single target buffer
+              (let ((buf (car buflist)))
+                (my-switch-to-buffer buf other-window))
+
+            ;; select among several buffers
+            (let ((buf (completing-read
+                        (concat prefix ": ")
+                        (mapcar #'buffer-name buflist)
+                        nil t)))
+              (my-switch-to-buffer buf other-window)))
+
+        (message "No live %s buffers." prefix))))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-switch-to-shell (&optional other-window)
+    "Switch to Shell buffer."
+    (interactive "P")
+    (my-switch-to-comint "Shell" '(shell-mode vterm-mode) other-window))
+  (global-set-key [(shift f10)]   'my-switch-to-shell) ; SHift <-> SHell
+
+  (defun my-switch-to-sql (&optional other-window)
+    "Switch to SQL buffer."
+    (interactive "P")
+    (my-switch-to-comint "SQL" '(sql-interactive-mode) other-window))
+  (global-set-key [(control f10)] 'my-switch-to-sql)
+
+#+END_SRC
+
+*** Switch to normal buffers
+#+BEGIN_SRC emacs-lisp
+  (defun my-switch-to-scratch ()
+    "Switch to `*scratch*' buffer."
+    (interactive)
+    (switch-to-buffer "*scratch*"))
+
+  (global-set-key [f2] #'my-switch-to-scratch)
+
 #+END_SRC
 
 ** Org Mode
@@ -2509,12 +2585,10 @@ Or, ~eshell~ within a project
   (my-load-init-file "my-org.org")
 #+END_SRC
 
-
 ** Eshell
 #+BEGIN_SRC emacs-lisp
   (my-load-init-file "my-eshell.org")
 #+END_SRC
-
 
 ** Web Search
 Search a topic on the web (in Duck Duck Go) all within Emacs.
@@ -2529,7 +2603,6 @@ Language Server Protocol support.
   (use-package eglot)
 #+END_SRC
 
-
 ** Guile
 Support for GNU Guile/Scheme scripting.
 
@@ -2543,10 +2616,10 @@ version 2.0.9 which is lacking support in Geiser.
   (use-package geiser-guile
     :config
     (custom-set-variables
-     '(geiser-guile-binary
-       (or (executable-find "guile")
-           (executable-find "guile3.0")
-           (executable-find "guile2.2")))))
+     `(geiser-guile-binary
+       ,(or (executable-find "guile")
+            (executable-find "guile3.0")
+            (executable-find "guile2.2")))))
 
   (push '("guile[[:digit:]][.]?[[:digit:]]?" . scheme-mode)
         interpreter-mode-alist)
@@ -2568,15 +2641,15 @@ version 2.0.9 which is lacking support in Geiser.
 Generate all combinations of members of a list
 #+NAME: power-set
 #+BEGIN_SRC emacs-lisp :tangle no
-         (defun my-powerset (list)
-           (if (null list)
-               '(nil)
-             (let ((ps (my-powerset (cdr list))))
-               (append ps
-                       (mapcar
-                        (lambda (e)
-                          (cons (car list) e))
-                        ps)))))
+  (defun my-powerset (list)
+    (if (null list)
+        '(nil)
+      (let ((ps (my-powerset (cdr list))))
+        (append ps
+                (mapcar
+                 (lambda (e)
+                   (cons (car list) e))
+                 ps)))))
 #+END_SRC
 
 * GNU/Emacs editing configuration
