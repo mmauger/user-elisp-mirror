@@ -1,6 +1,6 @@
 #+TITLE: My Org Library of Babel
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Tue Aug 20 17:22:31 EDT 2024>
+#+DATE: <Tue Aug 27 20:36:09 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -36,13 +36,13 @@ when otherwise noted.
 * Input File Name
 #+NAME: input-file-name
 #+BEGIN_SRC emacs-lisp :noweb tangle
-  "<<base-name>>.org"
+  "<<base-name()>>.org"
 #+END_SRC
 
 * Output File Name
 #+NAME: output-file-name
 #+BEGIN_SRC emacs-lisp :noweb tangle
-  "<<base-name>>.el"
+  "<<base-name()>>.el"
 #+END_SRC
 
 * This Year
@@ -68,7 +68,7 @@ when otherwise noted.
 * Elisp Header
 #+NAME: elisp-header
 #+BEGIN_SRC emacs-lisp :noweb tangle
-  ;;; <<output-file-name>> --- <<config("title")>>     -*- lexical-binding: t; -*-
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
 
   ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
 
@@ -79,7 +79,7 @@ when otherwise noted.
 
   ;;; Commentary:
 
-  ;; This file is generated from `<<input-file-name>>' in this same directory.
+  ;; This file is generated from `<<input-file-name()>>' in this same directory.
 
   ;;; Code:
 
@@ -89,6 +89,6 @@ when otherwise noted.
 #+NAME: elisp-footer
 #+BEGIN_SRC emacs-lisp :noweb tangle
 
-  (provide '<<base-name>>)
-  ;;; <<output-file-name>> ends here
+  (provide '<<base-name()>>)
+  ;;; <<output-file-name()>> ends here
 #+END_SRC

@@ -29,6 +29,44 @@
 
 (require 'org)
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; look for org-persist bug
+(require 'org-persist)
+(defun my--seq-rfind (seq elt)
+  "Recursively depth-first search for ELT in SEQ."
+  (cond
+   ((equal seq elt) t)
+   ((not seq) nil)
+   ((listp seq)
+    (or (my--seq-rfind (car seq) elt)
+        (my--seq-rfind (cdr seq) elt)))))
+
+;; org-persist--write-elisp-file (file data &optional no-circular pp)
+(defun my-org-check-persist (orig-func file data &rest others)
+  "Advice for `org-persist--write-elisp-file'."
+  (when (string-match-p "index.eld$" file)
+    (message "📜 (org-persist--write-elisp-file %S %S %S)" file "…" others)
+    (when (or (my--seq-rfind data '...)
+              (my--seq-rfind data '\...))
+      (error "❗org-persist in data: %S" data))
+    (message "📜 calling %S" orig-func)
+    (apply orig-func file data others)
+    (message "📜 returned from %S" orig-func)
+    (if (file-exists-p file)
+        (let ((file-data (with-temp-buffer
+                           (insert-file-contents file)
+                           (goto-char (point-min))
+                           (if (search-forward "..." nil t 1)
+                               (buffer-substring-no-properties (point-min) (point-max))
+                             nil))))
+          (when file-data
+            (error "❗org-persist in file: %S" file-data)))
+      (error "❗org-persist missing file: %S" file))))
+
+(advice-add #'org-persist--write-elisp-file
+            :around #'my-org-check-persist)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 ;; configuration environment
 (defvar my-config-env (or (getenv "MY_EMACS_CONFIG") "home")
   "My Emacs configuration environment.
@@ -61,6 +99,7 @@ configures Emacs for the \"XYZ\" enviironment.")
         load-path))
 
 ;; make sure our Library Of Babel has been loaded into `org-babel-library-of-babel'
+(require 'ob-lob)
 (let ((org-confirm-babel-evaluate nil))
   (org-babel-lob-ingest
    (expand-file-name "my-library-of-babel.org" my-init-dir-name)))

@@ -1,6 +1,6 @@
 #+TITLE: My Org
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Mon Jul  8 22:27:38 EDT 2024>
+#+DATE: <Mon Sep  9 18:22:53 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -32,6 +32,11 @@ literate code for processing.
 
 #+END_SRC
 
+#+BEGIN_SRC emacs-lisp
+  (my-load-init-file "my-lib.org")
+
+#+END_SRC
+
 ** Baseline config
 
 #+BEGIN_SRC emacs-lisp
@@ -59,23 +64,14 @@ literate code for processing.
      org-edit-src-content-indentation 2
      )
 
+    (require 'org-indent)
     (mapc (apply-partially #'add-hook 'org-mode-hook)
-          '(auto-fill-mode flyspell-mode))
-
-    (mapc
-     (lambda (entry)
-       (let ((e (assoc (car entry) org-structure-template-alist)))
-         (if e
-             (setcdr e (cdr entry))
-           (add-to-list 'org-structure-template-alist entry))))
-     '(("S" . "SRC")
-       ("E" . "SRC emacs-lisp")
-       ("x" . "export"))))
+          '(org-indent-mode auto-fill-mode flyspell-mode))
 #+END_SRC
 
 ** Enable Org Babel support
-
 #+BEGIN_SRC emacs-lisp
+  ;; Enable Babel languages
   (customize-set-variable
    'org-babel-load-languages
    (mapcar (lambda (lang) (cons lang t))
@@ -91,6 +87,18 @@ literate code for processing.
                                (symbol-plist 'org-babel-load-languages)
                                'custom-type))
                          :key-type)))))
+
+  ;; Add block structure templates
+  (mapc
+   (lambda (entry)
+     (let ((e (assoc (car entry) org-structure-template-alist)))
+       (if e
+           (setcdr e (cdr entry))
+         (add-to-list 'org-structure-template-alist entry))))
+   '(("S" . "SRC")
+     ("E" . "SRC emacs-lisp")
+     ("x" . "export"))))
+
 #+END_SRC
 
 ** Format with =org-modern=
@@ -174,6 +182,8 @@ package is needed.
   (use-package org-auto-tangle
     :diminish nil
     :vc (:url "https://github.com/yilkalargaw/org-auto-tangle")
+    :init
+    (setq org-auto-tangle-default t)
     :hook (org-mode))
 #+END_SRC
 

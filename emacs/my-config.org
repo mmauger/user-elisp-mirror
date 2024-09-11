@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Aug 27 16:55:17 EDT 2024>
+#+DATE: <Wed Sep 11 11:20:22 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -51,7 +51,10 @@ Load up libraries we know we need.
 #+BEGIN_SRC emacs-lisp
   (require 'cl-lib)
   (require 'org)                                ; we know its loaded, but still…
+
+  (my-load-init-file "my-lib.org")
 #+END_SRC
+
 
 And we should make sure that we know who we are
 #+BEGIN_SRC emacs-lisp
@@ -110,7 +113,7 @@ archive.
 I generally shy away from using the Emacs customize facility in order
 to maintain control over my configuration. Preserving configuration
 (as opposed to state) across invocations leads to "magic" behavior and
-suprises when they are not welcome.  I do, however, load saved custom
+surprises when they are not welcome.  I do, however, load saved custom
 settings and save them in a separate file so that they are isolated
 and can be reviewed and properly incorporated into our established
 configuration and removed from the custom file.
@@ -136,7 +139,7 @@ the message with an indicator character.
   	  (print-length)
   	  (print-level)
             (retval))
-      ;; Treat (📜 '(asdf hjkl)) as print the value and return it
+      ;; Treat (📜 '(asdf hjkl)) as print the (asdf hjkl) value and return it
       ;; this allows scroll to be easily be incorporated in the midst of expressions
       (when (and (not args)
                  (not (and (stringp fmt)
@@ -191,10 +194,25 @@ Lookup a location and set global variable accordingly.
   (defvar my-location-image     nil  "Graphic for my location.")
   (defvar my-location-latitude  nil  "Location's latitude.")
   (defvar my-location-longitude nil  "Location's longitude.")
+  (defvar my-location-noaa-station
+                                nil  "NOAA Tide Predicition location (ID . NAME).")
 #+END_SRC
 
 Lookup a location and set appropriate globals to reflect the setting.
 #+BEGIN_SRC emacs-lisp
+  (defun my--location-name (descr address)
+    "Get the name of the location from DESCR and ADDRESS.
+
+  Grab city and state from the address."
+
+    (let ((city-st (nreverse (seq-take (nreverse (string-split address ", ")) 2))))
+      (format "%s, %s" (nth 0 city-st) (nth 1 city-st))))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (require 'solar)
+
   (defun my-get-location (&optional location)
     "Configure based on our location."
     (interactive (list (completing-read "Where are you: "
@@ -216,17 +234,25 @@ Lookup a location and set appropriate globals to reflect the setting.
                                    (symbol-name loc)
                                    entry)))))
            (locinfo    (cdr location1)))
-      (setq my-location           (car location1)
-            my-location-descr     (and locinfo
-                                       (or (plist-get locinfo :descr)
-                                           "Home! Sweet Home!"))
-            my-location-address   (plist-get locinfo :addr)
-            my-location-image     (plist-get locinfo :image)
-            my-location-latitude  (plist-get locinfo :latitude)
-            my-location-longitude (plist-get locinfo :longitude)))
+      (setq my-location               (car location1)
+            my-location-descr         (and locinfo
+                                           (or (plist-get locinfo :descr)
+                                               "Home! Sweet Home!"))
+            my-location-address       (plist-get locinfo :addr)
+            my-location-image         (plist-get locinfo :image)
+            my-location-latitude      (plist-get locinfo :latitude)
+            my-location-longitude     (plist-get locinfo :longitude)
+            my-location-noaa-station  (plist-get locinfo :noaa-station))
+
+      (setq calendar-latitude         my-location-latitude
+            calendar-longitude        my-location-longitude
+            calendar-location-name    (my--location-name my-location-descr
+                                                         my-location-address))
+      
     (when (called-interactively-p)
       (message "Welcome to %s" my-location-descr))
-    my-location)
+    my-location))
+
 #+END_SRC
 
 
@@ -357,7 +383,6 @@ line.
 #+END_SRC
 
 *** EOL indicators
-
 Display the line endings with unicode graphics for the end of line
 delimiter.
 #+BEGIN_SRC emacs-lisp
@@ -385,11 +410,22 @@ identifies the state for the user.
     (when-let
         ((rgb  (color-name-to-rgb color))
          (hsl  (apply #'color-rgb-to-hsl rgb))
-         (h    (nth 1 hsl))
-         (s    (nth 2 hsl))
-         (l    (nth 3 hsl)))
-    (apply #'color-hsl-to-rgb
-           (funcall func h s l pct))))
+         (h    (nth 0 hsl))
+         (s    (nth 1 hsl))
+         (l    (nth 2 hsl)))
+      (apply #'color-rgb-to-hex
+             (apply #'color-hsl-to-rgb
+                    (funcall func h s l pct)))))
+
+  (defun my-color-choose (bg-mode fg-color bg-color adjust)
+    "Select a color based on FG-COLOR, BG-COLOR, and the PCT adjustment."
+    (let ((adjust-func (pcase bg-mode
+                         ('light #'color-darken-hsl)
+                         ('dark  #'color-lighten-hsl))))
+      (pcase adjust
+        ((pred integerp) (my-color-adjust adjust-func bg-color adjust))
+        ((pred stringp)  adjust)
+        (_               fg-color))))
 
   ;; Define the styles of different cursors
   (defun my-calc-cursor (shape pct)
@@ -399,70 +435,78 @@ identifies the state for the user.
                              (frame-parameter nil 'background-color)))
            (fg-color     (or (face-attribute 'default :foreground)
                              (frame-parameter nil 'foreground-color)))
-           (dark-pct  (if (consp pct) (car pct) pct))
-           (lite-pct  (if (consp pct) (cdr pct) pct)))
+           (dark-pct     (if (consp pct) (car pct) pct))
+           (lite-pct     (if (consp pct) (cdr pct) pct)))
 
       (cons shape
-            (pcase bg-mode
-              ('light (my-color-adjust #'color-darken-hsl bg-color lite-pct))
-              ('dark  (my-color-adjust #'color-lighten-hsl bg-color dark-pct))
-              (_      fg-color)))))
+            (my-color-choose bg-mode fg-color bg-color
+                             (pcase bg-mode
+                               ('light lite-pct)
+                               ('dark  dark-pct))))))
 
-  (defun my-normal-cursor ()
-    "The cursor state for normal editing of text or programs."
-    (my-calc-cursor 'bar 90))
+#+END_SRC
 
-  (defun my-overwrite-cursor ()
-    "The cursor style when we are in OVERSTRIKE mode."
-    (my-calc-cursor 'box 90))
+Define the different styles of cursors we want
+#+BEGIN_SRC emacs-lisp
+    (defun my-normal-cursor ()
+      "The cursor state for normal editing of text or programs."
+      (my-calc-cursor 'bar (face-attribute 'cursor :background t t)))
 
-  (defun my-read-only-cursor ()
-    "The cursor style when the underlying text cannot be changed."
-    (my-calc-cursor 'hollow 90))
+    (defun my-overwrite-cursor ()
+      "The cursor style when we are in OVERSTRIKE mode."
+      (my-calc-cursor 'box "yellow"))
 
-  (defvar my-read-only-hl-modes '(dired-mode)
-    "Modes which should have a read-only cursor despite its configuration.")
+    (defun my-read-only-cursor ()
+      "The cursor style when the underlying text cannot be changed."
+      (my-calc-cursor 'hollow "red"))
 
-  (defvar my-last-cursor-color-state nil
-    "Indicator of the last cursor set, only reset when this changes.")
+#+END_SRC
 
-  (defun my-cursor-color ()
-    "Set the cursor style in the current buffer."
-    ;;  Based on code in `cua--update-indications'.
+Adjust the cursor depending on where we are.
+  #+BEGIN_SRC emacs-lisp
+    (defvar my-read-only-hl-modes '(dired-mode)
+      "Modes which should have a read-only cursor despite its configuration.")
 
-    (let ((state (list (current-buffer)
-                       buffer-read-only
-                       overwrite-mode
-                       major-mode)))
-      (unless (equal my-last-cursor-color-state state)
-        (setq  my-last-cursor-color-state state)
-        (let* ((cursor (or (cond
-                            (buffer-read-only (my-read-only-cursor))
-                            (overwrite-mode   (my-overwrite-cursor))
-                            (t                (my-normal-cursor)))
-                           (my-normal-cursor)))
-               (color  (if (consp cursor) (cdr cursor) cursor))
-               (type   (if (consp cursor) (car cursor) cursor)))
-          (if (and color
-                   (stringp color)
-                   (not (equal color (frame-parameter nil 'cursor-color))))
-              (set-cursor-color color))
-          (if (and type
-                   (symbolp type)
-                   (not (eq type (default-value 'cursor-type))))
-              (setq-default cursor-type type))
-          (when (default-value 'global-hl-line-mode)
-            (setq-local global-hl-line-mode
-                        (or (member major-mode my-read-only-hl-modes)
-                            (not buffer-read-only))))))))
+    (defvar my-last-cursor-color-state nil
+      "Indicator of the last cursor set, only reset when this changes.")
 
-  (add-hook 'post-command-hook 'my-cursor-color)
-  (mapc
-   (lambda (buf)
-     (with-current-buffer buf
-       (my-cursor-color)))
-   (buffer-list))
-  (my-cursor-color)
+    (defun my-cursor-color ()
+      "Set the cursor style in the current buffer."
+      ;;  Based on code in `cua--update-indications'.
+
+      (let ((state (list (current-buffer)
+                         buffer-read-only
+                         overwrite-mode
+                         major-mode)))
+        (unless (equal my-last-cursor-color-state state)
+          (setq  my-last-cursor-color-state state)
+          (let* ((cursor (cond
+                          (buffer-read-only (my-read-only-cursor))
+                          (overwrite-mode   (my-overwrite-cursor))
+                          (t                (my-normal-cursor))))
+                 (color  (if (consp cursor) (cdr cursor) cursor))
+                 (type   (if (consp cursor) (car cursor) cursor)))
+            (if (and color
+                     (stringp color)
+                     (not (equal color (frame-parameter nil 'cursor-color))))
+                (set-cursor-color color))
+            (if (and type
+                     (symbolp type)
+                     (not (eq type (default-value 'cursor-type))))
+                (setq-default cursor-type type))
+            (when (default-value 'global-hl-line-mode)
+              (setq-local global-hl-line-mode
+                          (or (member major-mode my-read-only-hl-modes)
+                              (not buffer-read-only))))))))
+
+    (add-hook 'post-command-hook 'my-cursor-color)
+    (mapc
+     (lambda (buf)
+       (with-current-buffer buf
+         (my-cursor-color)))
+     (buffer-list))
+    (my-cursor-color)
+
 #+END_SRC
 
 *** Initial Window
@@ -925,7 +969,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
       ("-" . my-shrink-other-window-if-larger-than-buffer) ))
 #+END_SRC
 
-***  Copy filename to the kill ring
+*** Copy filename to the kill ring
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :init
@@ -999,40 +1043,31 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     )
 #+END_SRC
 
+*** Compare a buffer to it's file
+#+BEGIN_SRC emacs-lisp
+  (global-set-key [?\C-c ?=] #'diff-buffer-with-file)
 
-# ;;; Creates a simple switch-to function and binds it as well
-# (defmacro switch-to (name key &rest body)
-#   (declare (indent defun))
-#   (let ((nm (intern (format "my-switch-to-%s" name))))
-#     `(progn
-#        (defun ,nm (n)
-#          ,(format "Switch to a %s-like buffer." name)
-#          (interactive "P")
-#
-#          (switch-to-buffer (format ,(format "*%s%%s*" name) (or n "")))
-#          ,(cons 'progn body))
-#
-#        (when ,key
-#          (global-set-key ,key ',nm)))))
-# ;;}}}
-#
-# (switch-to unnamed [(shift f2)]
-#   (text-mode)
-#   (setq buffer-offer-save t))
-#
-# (switch-to scratch [f2]
-#   (lisp-interaction-mode))
-# ;;}}}
-#
-# (switch-to blog [f7]
-#   (text-mode)
-#   (visual-line-mode +1)
-#   ;; (longlines-mode +1)
-#   ;; (longlines-show-hard-newlines)
-#   (flyspell-mode +1)
-#   ;; (setq flyspell-generic-check-word-p 'my-flyspell-ignore-predicate)
-#   )
+  #+END_SRC
 
+*** Enable debugging
+  #+BEGIN_SRC emacs-lisp
+    (defun my-toggle-debug ()
+      (interactive)
+      (pcase (list (default-value 'debug-on-error)
+                   (default-value 'debug-on-quit))
+        ('(nil nil)
+         (set-default 'debug-on-error t))
+        ('(t nil)
+         (set-default 'debug-on-quit t))
+        ('(nil t)
+         (set-default 'debug-on-error t))
+        ('(t t)
+         (set-default 'debug-on-error nil)
+         (set-default 'debug-on-quit nil))))
+
+    (global-set-key [(shift pause)] #'my-toggle-debug)
+
+#+END_SRC
 
 ** Display Effects
 Keep track of our preference for dark/light.
@@ -1484,7 +1519,7 @@ Display documentation where it is available.
 #+END_SRC
 
 ** Which Function Mode
-Display help infromation about fucntions while you program.
+Display help information about functions while you program.
 #+BEGIN_SRC emacs-lisp
   (use-package which-func
     :diminish nil
@@ -1493,10 +1528,11 @@ Display help infromation about fucntions while you program.
 #+END_SRC
 
 ** Which Key
-
 #+BEGIN_SRC emacs-lisp
   (use-package which-key
     :diminish nil
+    :config
+    (setq which-key-lighter nil)
     :init
     (which-key-mode +1))
 #+END_SRC
@@ -1504,6 +1540,7 @@ Display help infromation about fucntions while you program.
 Use a posframe if available
 #+BEGIN_SRC emacs-lisp
   (use-package which-key-posframe
+    :diminish nil
     :after (which-key posframe)
     :init
     (setq which-key-posframe-poshandler my-posframe-poshandler
@@ -1795,6 +1832,15 @@ Yep, another one
     :hook (comint-mode))
 #+END_SRC
 
+** Flyspell
+#+BEGIN_SRC emacs-lisp
+  (use-package flyspell
+    :config
+    (setq flyspell-mode-line-string nil)
+    :init
+    (flyspell-mode +1))
+#+END_SRC
+
 ** Flyspell Correct
 #+BEGIN_SRC emacs-lisp
   (use-package flyspell-correct
@@ -1826,13 +1872,6 @@ Yep, another one
 #   ;;   (add-hook 'prog-mode-hook #'my-prog-enable-butler))
 # #+END_SRC
 
-#   (defun my-rgrep ()
-#     (interactive)
-#     (call-interactively (if (projectile-project-p)
-#                             'projectile-grep
-#                           'rgrep)))
-#   (global-set-key [f3]  #'my-rgrep))
-
 ** Annotate
 Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
@@ -1845,7 +1884,7 @@ Leave ethereal notes in files.
     :hook (prog-mode))
 #+END_SRC
 
-** Parenthesis editing
+** COMMENT Parenthesis editing
 #+BEGIN_SRC emacs-lisp
   (use-package paredit
     :disabled
@@ -1862,7 +1901,9 @@ Leave ethereal notes in files.
 ** FlyCheck
 #+BEGIN_SRC emacs-lisp
   (use-package flycheck
-    :diminish nil
+    ;; :diminish nil ; Can't do this for flycheck
+    :config
+    (customize-set-variable 'flycheck-mode-line-prefix " ☑")
     :init
     (global-flycheck-mode +1)
 
@@ -1985,63 +2026,77 @@ simulate the embedded commas.
 
 ** Pretty Symbols
 #+BEGIN_SRC emacs-lisp
-  (defun my-emacs-lisp-enable-prettify ()
-    (mapc (lambda (pair) (push pair prettify-symbols-alist))
-          '(;; Syntax
-            ("lambda" . ?\N{GREEK SMALL LETTER LAMBDA}) ; λ  #x03bb
-            ("t"      . ?\N{GREEK SMALL LETTER TAU}) ; τ  #x03c4
-            ("nil"    . ?\N{GREEK PHI SYMBOL}) ; φ  #x03c6
-            ;; ("nil"    . ?\N{LATIN SMALL LETTER O WITH STROKE}) ; ø  #x00f8
-            ;; ("nil"    . ?\N{GREEK SMALL LETTER PHI}) ; φ  #x03c6
-            (">="     . ?\N{GREATER THAN OR EQUAL TO}) ; ≥  #x2265
-            ("<="     . ?\N{LESS THAN OR EQUAL TO}) ; ≤  #x2264
-            ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
-            )))
+  (defvar my-prettify-symbols nil
+    "List of modes and corresponding `prettify-symbols-alist' entries.")
 
-  (defun my-python-enable-prettify ()
-    (mapc (lambda (pair) (push pair prettify-symbols-alist))
-          '(;; Syntax
-            ("def" .      ?\N{SCRIPT CAPITAL F}) ; ℱ  #x2131
-            ;; ("not" .      ?\N{HEAVY EXCLAMATION MARK SYMBOL}) ; ❗  #x2757
-            ("not" .      ?\N{NOT SIGN}) ; ¬  #xac
-            ("in" .       ?\N{ELEMENT OF}) ; ∈  #x2208
-            ("not in" .   ?\N{NOT AN ELEMENT OF}) ; ∉  #x2209
-            ("return" .   ?\N{LONG RIGHTWARDS ARROW FROM BAR}) ; ⟼  #x27fc
-            ("yield" .    ?\N{LONG LEFTWARDS ARROW FROM BAR}) ; ⟻  #x27fb
-            ("for" .      ?\N{FOR ALL}) ; ∀  #x2200
-            ;; Base Types
-            ("int" .      ?\N{DOUBLE-STRUCK CAPITAL Z}) ; ℤ  #x2124
-            ("float" .    ?\N{DOUBLE-STRUCK CAPITAL R}) ; ℝ  #x211d
-            ("str" .      ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL S}) ; 𝕊  #x1d54a
-            ("True" .     ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL T}) ; 𝕋  #x1d54b
-            ("False" .    ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL F}) ; 𝔽  #x1d53d
-            ;; Mypy
-            ("Dict" .     ?\N{MATHEMATICAL FRAKTUR CAPITAL D}) ; 𝔇  #x1d507
-            ("List" .     ?\N{SCRIPT CAPITAL L}) ; ℒ  #x2112
-            ("Tuple" .    ?\N{N-ARY CIRCLED TIMES OPERATOR}) ; ⨂  #x2a02
-            ("Set" .      ?\N{OHM SIGN}) ; Ω  #x2126
-            ("Iterable" . ?\N{MATHEMATICAL FRAKTUR CAPITAL G}) ; 𝔊  #x1d50a
-            ("Any" .      ?\N{WHITE QUESTION MARK ORNAMENT}) ; ❔  #x2754
-            ("Union" .    ?\N{N-ARY UNION}) ; ⋃  #x22c3
-            ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
-            )))
+  (defmacro my-mode-prettify-symbols (mode alist)
+    "Add ALIST items the `my-prettify-symbols' for a MODE."
+    (declare (indent 2))
+    `(push my-prettify-symbols (cons ',mode ',alist)))
 
-  (if (fboundp 'prettify-symbols-mode)
-      (progn ;; GNU Emacs 24.4+
-        (global-prettify-symbols-mode +1)
-        (setq prettify-symbols-unprettify-at-point 'right-edge)
+  ;; <<emacs-lisp-prettify-symbols>>
+  ;; <<python-prettify-symbols>>
 
-        (add-hook 'emacs-lisp-mode-hook #'my-emacs-lisp-enable-prettify)
-        (add-hook 'python-mode-hook     #'my-python-enable-prettify))
+  (defun my-add-prettify-symbols ()
+    "Add `prettify-symbols-alist' for the current `major-mode'."
+    (mapc (lambda (pair)
+            (push pair prettify-symbols-alist))
+          (cdr (assoc major-mode my-prettify-symbols))))
 
-    ;; GNU Emacs 24.3
-    (use-package pretty-symbols
-      :config
-      (push '(?\N{GREEK SMALL LETTER TAU} lambda "\\<t\\>" (emacs-lisp-mode))
-            pretty-symbol-patterns)
-      (push '(?\N{GREEK SMALL LETTER PHI} lambda "\\<nil\\>" (emacs-lisp-mode))
-            pretty-symbol-patterns)
-      :hook (emacs-lisp-mode)))
+  (when (fboundp 'prettify-symbols-mode)
+    (global-prettify-symbols-mode +1)
+    (setq prettify-symbols-unprettify-at-point 'right-edge)
+
+    (add-hook 'prog-mode-hook #'my-add-prettify-symbols))
+#+END_SRC
+
+*** Emacs-Lisp prettify symbols
+#+NAME: emacs-lisp-prettify-symbols
+#+BEGIN_SRC emacs-lisp :tangle no
+  (my-mode-prettify-symbols emacs-lisp
+      (;; Syntax
+       ("lambda" . ?\N{GREEK SMALL LETTER LAMBDA}) ; λ  #x03bb
+       ("t"      . ?\N{GREEK SMALL LETTER TAU}) ; τ  #x03c4
+       ("nil"    . ?\N{GREEK PHI SYMBOL}) ; φ  #x03c6
+       ;; ("nil"    . ?\N{LATIN SMALL LETTER O WITH STROKE}) ; ø  #x00f8
+       ;; ("nil"    . ?\N{GREEK SMALL LETTER PHI}) ; φ  #x03c6
+       (">="     . ?\N{GREATER THAN OR EQUAL TO}) ; ≥  #x2265
+       ("<="     . ?\N{LESS THAN OR EQUAL TO}) ; ≤  #x2264
+       ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
+       ))
+
+#+END_SRC
+
+*** Python prettify symbols
+#+NAME: python-prettify-symbols
+#+BEGIN_SRC emacs-lisp :tangle no
+  (my-mode-prettify-symbols python
+      (;; Syntax
+       ("def" .      ?\N{SCRIPT CAPITAL F}) ; ℱ  #x2131
+       ;; ("not" .      ?\N{HEAVY EXCLAMATION MARK SYMBOL}) ; ❗  #x2757
+       ("not" .      ?\N{NOT SIGN}) ; ¬  #xac
+       ("in" .       ?\N{ELEMENT OF}) ; ∈  #x2208
+       ("not in" .   ?\N{NOT AN ELEMENT OF}) ; ∉  #x2209
+       ("return" .   ?\N{LONG RIGHTWARDS ARROW FROM BAR}) ; ⟼  #x27fc
+       ("yield" .    ?\N{LONG LEFTWARDS ARROW FROM BAR}) ; ⟻  #x27fb
+       ("for" .      ?\N{FOR ALL}) ; ∀  #x2200
+       ;; Base Types
+       ("int" .      ?\N{DOUBLE-STRUCK CAPITAL Z}) ; ℤ  #x2124
+       ("float" .    ?\N{DOUBLE-STRUCK CAPITAL R}) ; ℝ  #x211d
+       ("str" .      ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL S}) ; 𝕊  #x1d54a
+       ("True" .     ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL T}) ; 𝕋  #x1d54b
+       ("False" .    ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL F}) ; 𝔽  #x1d53d
+       ;; Mypy
+       ("Dict" .     ?\N{MATHEMATICAL FRAKTUR CAPITAL D}) ; 𝔇  #x1d507
+       ("List" .     ?\N{SCRIPT CAPITAL L}) ; ℒ  #x2112
+       ("Tuple" .    ?\N{N-ARY CIRCLED TIMES OPERATOR}) ; ⨂  #x2a02
+       ("Set" .      ?\N{OHM SIGN}) ; Ω  #x2126
+       ("Iterable" . ?\N{MATHEMATICAL FRAKTUR CAPITAL G}) ; 𝔊  #x1d50a
+       ("Any" .      ?\N{WHITE QUESTION MARK ORNAMENT}) ; ❔  #x2754
+       ("Union" .    ?\N{N-ARY UNION}) ; ⋃  #x22c3
+       ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
+       ))
+
 #+END_SRC
 
 # ** Mini Map
@@ -2077,7 +2132,7 @@ simulate the embedded commas.
     )
 #+END_SRC
 
-** SMerge
+** S Merge
 #+BEGIN_SRC emacs-lisp
   (use-package smerge-mode
     :init
@@ -2157,26 +2212,6 @@ simulate the embedded commas.
 
   (transient-posframe-mode +1))
 #+END_SRC
-
-# ** YaSnippet
-# #+BEGIN_SRC emacs-lisp
-# (use-package yasnippet
-#   :init
-#   (setq yas-snippet-dirs
-#         (list (concat (file-name-directory (locate-library "my-packages")) "snippets")
-#               'yas-installed-snippets-dir))
-#   (mapc (lambda (d)
-#           (unless (file-directory-p d)
-#             (mkdir d)))
-#         (yas-snippet-dirs))
-#   ;; (yas-reload-all)
-#   (yas-global-mode)
-#   ;; Move YAS expansion to C-c SPC
-#   (define-key yas-minor-mode-map (kbd "<tab>") nil)
-#   (define-key yas-minor-mode-map (kbd "TAB") nil)
-#   (define-key yas-minor-mode-map (kbd "C-c SPC") yas-maybe-expand))
-# #+END_SRC
-#
 
 ** Dired DU
 #+BEGIN_SRC emacs-lisp
@@ -2440,7 +2475,7 @@ without having to commit to a full VC infrastructure.
 
 #+BEGIN_SRC emacs-lisp
   (defvar project-vc-extra-root-markers
-    '(".project"
+    '(".project.el"
       ".projectile"
       ".dir-locals.el")
     "List of files names of dominating projects that are not VC related.")
@@ -2456,7 +2491,7 @@ naming convention.
     (concat "*"
             (capitalize mode)
             ": "
-            (or bufname 
+            (or bufname
                 (if-let ((proj (project-current nil)))
                     (concat "\N{Mathematical Script Capital P}-" (downcase (project-name proj)))
                   (downcase
@@ -2578,7 +2613,7 @@ Or, ~eshell~ within a project
     (interactive)
     (switch-to-buffer "*scratch*"))
 
-  (global-set-key [f2] #'my-switch-to-scratch)
+  (global-set-key [f8] #'my-switch-to-scratch)
 
 #+END_SRC
 
@@ -2603,6 +2638,80 @@ Language Server Protocol support.
 
 #+BEGIN_SRC emacs-lisp
   (use-package eglot)
+#+END_SRC
+
+** Calendar and Diary
+*** Calendar
+#+BEGIN_SRC emacs-lisp
+  (use-package diary-lib
+    :config
+    (set-face-attribute 'diary nil
+                        :inherit '(variable-pitch)
+                        :weight 'bold
+                        :underline t
+                        :extend t)
+
+    (defun my-cleanup-diary-fancy-display ()
+      "This function makes lines of = signs invisible in fancy-display."
+      (save-excursion
+        (save-restriction
+          (let ((inhibit-read-only t))
+            (goto-char (point-min))
+            (while (search-forward-regexp "^[=]+$" nil t)
+              (replace-match "")
+              (when (looking-at-p "\n")
+                (delete-char 1)))))))
+    (add-hook 'diary-fancy-display-mode-hook #'my-cleanup-diary-fancy-display)
+
+    (add-hook 'diary-list-entries-hook #'diary-include-other-diary-files)
+    (add-hook 'diary-list-entries-hook #'diary-sort-entries t))
+#+END_SRC
+
+*** Diary
+#+BEGIN_SRC emacs-lisp
+  (use-package calendar
+      :config
+      (add-hook 'calendar-today-visible-hook #'calendar-mark-today)
+      (add-hook 'calendar-move-hook (lambda () (diary-view-entries 1))))
+
+  (setq calendar-view-diary-initially-flag t
+        diary-number-of-entries [0 2 2 2 2 4 1]
+        diary-display-function #'diary-fancy-display)
+
+#+END_SRC
+
+*** Cloud calendar
+#+BEGIN_SRC emacs-lisp
+  (defun my-import-calendar (diary-name cloud-ics &rest params)
+    "Import CLOUD-ICS into `diary-file'."
+    (let ((diary (file-name-concat (file-name-directory diary-file) (concat diary-name ".diary"))))
+      (with-temp-buffer
+        (insert-file-contents (url-file-local-copy (apply #'concat cloud-ics params)))
+        (when (file-exists-p diary)
+          (let ((delete-by-moving-to-trash t))
+            (delete-file diary t)))
+        (unless (icalendar-import-buffer diary t)
+          (switch-to-buffer "*icalendar-errors*")))))
+
+#+END_SRC
+
+**** Proton Calendar
+Get the URL as follows:
+
+1. Open the Proton Calendar web interface
+2. Go to ~Settings~
+3. Open ~Calendars ▼~
+4. Select the desired calendar (~My calendar~)
+5. Scroll down to ~Share with anyone~ section
+6. Choose either the ~Create link~ button to create a new link, or ~Copy
+   link~ for an existing link
+
+#+BEGIN_SRC emacs-lisp
+  (my-import-calendar "ProtonCalendar"
+                      "https://calendar.proton.me/api/calendar/v1/url/hx7NqMRwV8XQiBz8CTLdOPfWgsdKvEcPEIHX3CzOsLiEYrwdK8q_2X_e8c8nBa1Vklo5_qomK1VXsIXQvHNDtQ==/calendar.ics"
+                      "?CacheKey=zPExjRBV-vR5QBJS68BEFw%3D%3D"
+                      "&PassphraseKey=3R9_NP-FwWJL3cpvoQ4CvuYrdjOb7DbRkV-DyFayM3A%3D")
+
 #+END_SRC
 
 ** Guile
@@ -2637,7 +2746,6 @@ version 2.0.9 which is lacking support in Geiser.
       "  )" ?\n
       ))
 #+END_SRC
-
 
 * Powersets
 Generate all combinations of members of a list

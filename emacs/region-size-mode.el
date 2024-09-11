@@ -33,19 +33,44 @@ the selected region is displayed on the mode line."
   :init-value t
   :group 'region-size)
 
-(defcustom region-size-use-unicode-punctuation t
-  "When non-nil, use Unicode characters to decorate indicator in mode-line.")
+;; (defcustom region-size-use-unicode-punctuation t
+;;   "When non-nil, use Unicode characters to decorate indicator in mode-line."
+;;   :type 'boolean
+;;   :group 'region-size)
 
-(defun region-size--punct (fancy alt-str)
-  "Return Unicode FANCY character or fallback ALT-STR."
-  (if region-size-use-unicode-punctuation
-      (if (char-displayable-p (string-to-char fancy))
-          fancy)
-    alt-str)
-  alt-str)
+;; (defun region-size--punct (fancy alt-str)
+;;   "Return Unicode FANCY character or fallback ALT-STR."
+;;   (if region-size-use-unicode-punctuation
+;;       (if (eval (append '(and) (mapcar (lambda (ch) (char-displayable-p ch)) fancy)))
+;;           fancy)
+;;     alt-str)
+;;   alt-str)
 
-(defface region-size-face '((default :inherit (region mode-line default)
-                                        :height 0.8))
+(defcustom region-size-enclose-selection
+  ;; (list (region-size--punct "\N{HALFWIDTH LEFT CORNER BRACKET}"  "[")
+  ;;       (region-size--punct "  "  " /")
+  ;;       (region-size--punct "\N{HALFWIDTH RIGHT CORNER BRACKET}" "]"))
+  (list "\N{HALFWIDTH LEFT CORNER BRACKET}"
+        " /"
+        "\N{HALFWIDTH RIGHT CORNER BRACKET}")
+  "List of displayed selection open, separator, and close tokens."
+  :type '(list string string string)
+  :group 'region-size)
+
+(defcustom region-size-enclose-rectangle-selection
+  ;; (list (region-size--punct "\N{LEFT WHITE SQUARE BRACKET}"      "[[")
+  ;;       (region-size--punct " \N{VECTOR OR CROSS PRODUCT} "      " x ")
+  ;;       (region-size--punct "\N{RIGHT WHITE SQUARE BRACKET}"     "]]"))
+  (list "\N{LEFT WHITE SQUARE BRACKET}"
+        " \N{VECTOR OR CROSS PRODUCT} "
+        "\N{RIGHT WHITE SQUARE BRACKET}")
+  "List of displayed rectangular selection open, separator, and close tokens."
+  :type '(list string string string)
+  :group 'region-size)
+
+(defface region-size-face '(( default
+                              :inherit (region mode-line default)
+                              :height 0.8))
   "Face for `region-size-mode'."
   :group 'region-size)
 
@@ -53,11 +78,12 @@ the selected region is displayed on the mode line."
   "Format mode line string when a region is selected."
   (when (region-active-p)
     (let*
-        ((LBR  (region-size--punct "\N{HALFWIDTH LEFT CORNER BRACKET}"  "["))
-         (RBR  (region-size--punct "\N{HALFWIDTH RIGHT CORNER BRACKET}" "]"))
-         (LSQ  (region-size--punct "\N{LEFT WHITE SQUARE BRACKET}"      "[["))
-         (RSQ  (region-size--punct "\N{RIGHT WHITE SQUARE BRACKET}"     "]]"))
-         (DOT  (region-size--punct "\N{VECTOR OR CROSS PRODUCT}"        "x"))
+        ((LSE  (nth 0 region-size-enclose-selection))
+         (SSE  (nth 1 region-size-enclose-selection))
+         (RSE  (nth 2 region-size-enclose-selection))
+         (LRT  (nth 0 region-size-enclose-rectangle-selection))
+         (SRT  (nth 1 region-size-enclose-rectangle-selection))
+         (RRT  (nth 2 region-size-enclose-rectangle-selection))
          (SP   "\s")
 
          (b    (region-beginning))
@@ -78,23 +104,32 @@ the selected region is displayed on the mode line."
                        (setq ecol (current-column))))
                    (abs (- bcol ecol)))))
 
-         (ml-rect           (concat LSQ "%d" DOT "%d" RSQ))
-         (ml-multi-line     (concat LBR "%d  %d" RBR))
-         (ml-empty          (concat LBR RBR))
-         (ml-1-line         (concat LBR "%d" RBR)))
-      (concat SP
-              (propertize
-               (if rectangle-mark-mode
-                   (format ml-rect c l)
-                 (cond
-                  ((> l 1)
-                   (format ml-multi-line s l))
-                  ((zerop s)
-                   ml-empty)
-                  (t
-                   (format ml-1-line s))))
-               'face 'region-size-face)
-              SP))))
+         (ml-rect           (concat LRT "%d" SRT "%d" RRT))
+         (he-rect           "Rectangle of %d line%s and %d column%s selected.")
+         (ml-multi-line     (concat LSE "%d" SSE "%d" RSE))
+         (he-multi-line     "%d character%s across %d line%s selected.")
+         (ml-empty          (concat LSE RSE))
+         (he-empty          "Active selection; nothing selected.")
+         (ml-1-line         (concat LSE "%d" RSE))
+         (he-1-line         "%d character%s selected.")
+         ml he)
+
+      (cl-flet ((plural (n) (if (= n 1) "" "s")))
+        (cond
+         (rectangle-mark-mode
+          (setq ml (format ml-rect c l)
+                he (format he-rect l (plural l) c (plural c))))
+         ((> l 1)
+          (setq ml (format ml-multi-line s l)
+                he (format he-multi-line s (plural s) l (plural l))))
+         ((zerop s)
+          (setq ml ml-empty
+                he he-empty))
+         (t
+          (setq ml (format ml-1-line s)
+                he (format he-1-line s (plural s))))))
+
+      (concat SP (propertize ml 'face 'region-size-face 'help-echo he) SP))))
 
 (setq-default mode-line-position
               (append

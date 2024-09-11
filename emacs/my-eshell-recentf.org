@@ -1,0 +1,261 @@
+#+TITLE: My Eshell Recentf
+#+AUTHOR: Michael R. Mauger
+#+DATE: <Mon Sep  9 18:22:27 EDT 2024>
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Eshell Recentf Configuration
+These functions display a hierarchy of files. By default, it uses the
+file list in =recentf-list=.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (my-load-init-file "my-lib.org")
+
+#+END_SRC
+
+* Hierarchy of Recent Files
+Produce a hierarchy of recent files grouped into the following top
+level hierarchies:
+
+|-----------+-----------------------------------------------------------------------------------------------------------------|
+| =Remote=    | Files located on a remote system. The second column is the remote host, the third column is the local filename. |
+| Project   | Files within each =project=.                                                                                     |
+| =GNU Emacs= | Files in the emacs distribution.                                                                                |
+| =Home=      | Files in the user's home folder.                                                                                |
+| =Other=     | Files located anyway else.                                                                                      |
+|-----------+-----------------------------------------------------------------------------------------------------------------|
+
+This requires establishing a hierarchy and populating each entry in
+the recent file list within it. Then we will sort the hierarchy and
+print it.
+
+#+BEGIN_SRC emacs-lisp
+  (require 'recentf)
+  (require 'hierarchy)
+
+  <<recentf-list>>
+  <<recentf-build-hierarchy>>
+  <<recentf-format>>
+
+  (defun my-eshell-recentf (&optional file-list)
+    "Produce formatted file hierarchy from FILE-LIST."
+    (let ((hierarchy (my-eshell-recentf--build-hierarchy
+                      (my-eshell-recentf--list (or file-list recentf-list)))))
+      (hierarchy-sort hierarchy #'string-list-lessp)
+      (concat
+       (my-eshell-recentf--format hierarchy)
+       (my-eshell--divider))))
+
+#+END_SRC
+
+** Organize the list of files
+Go thru the list of files and put them in the corresponding
+categories. The output will be a list of lists in the following
+format:
+
+#+begin_example
+( ( "n" "top-level" "folder-path" "file-name" "physical-file-name" )
+  ...
+  )
+#+end_example
+
+#+NAME: recentf-list
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-eshell-recentf--list (file-list)
+    "Parse through FILE-LIST entries and organize for hierarchy."
+    (delq nil
+          (mapcar
+           (lambda (f)
+             (let* ((rem  (file-remote-p f))
+                    (dir  (file-name-directory f))
+                    (tmp  (string-prefix-p temporary-file-directory f))
+                    (nam  (file-name-nondirectory f))
+                    (prj  (unless (string= (abbreviate-file-name dir) "~/")
+                            (project-current nil dir)))
+                    (rot  (when prj
+                            (project-root prj)))
+                    (ins  (file-name-directory (locate-library "subr")))
+                    (lsp  (file-relative-name f ins))
+                    (hom  (file-relative-name f "~")))
+
+               (cond
+                (tmp nil)
+
+                (rem
+                 (list "3" "Remote" rem (file-remote-p f 'localname) f))
+
+                (prj
+                 (list "1"
+                       (capitalize (project-name prj))
+                       (file-name-directory (file-relative-name f rot))
+                       nam
+                       f))
+
+                ((not (string-prefix-p "../" lsp))
+                 (list "4"
+                       (format "GNU Emacs %s" emacs-version)
+                       (file-name-concat "lisp/" (file-name-directory lsp))
+                       (file-name-nondirectory lsp)
+                       f))
+
+                ((not (string-prefix-p "../" hom))
+                 (list "2"
+                       "Home"
+                       (file-name-directory hom)
+                       (file-name-nondirectory hom)
+                       f))
+
+                (t
+                 (list "5" "Other" dir nam f))
+                )))
+           file-list)))
+
+#+END_SRC
+
+** Build the Recent files hierarchy
+Each item in the hierarchy is a detail list.
+
+ - the leaves are fully populated,
+ - Each folder level has the filenames emptied and folder string
+   populated,
+ - As we reach the root, the folder and file names are empty
+
+#+NAME: recentf-build-hierarchy
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-eshell-recentf--parent (item)
+    "Get parent of ITEM."
+    (let* ((n (nth 0 item))
+           (root (nth 1 item))
+           (folder (nth 2 item))
+           (parent (when-let ((fol folder)
+                              (pnt (file-name-parent-directory fol))
+                              (not-at-top (not (string= pnt "./"))))
+                     (abbreviate-file-name pnt)))
+           (filen (nth 3 item))
+           (full-fn (nth 4 item))
+           (full-folder (if (string= full-fn "/")
+                            "/"
+                          (abbreviate-file-name (file-name-directory full-fn))))
+           (full-parent (if (string= full-fn "/")
+                            "/"
+                          (abbreviate-file-name (file-name-parent-directory full-fn)))))
+      (cond
+       (filen   (list n root folder nil full-folder))
+       (parent  (list n root parent nil full-parent))
+       (folder  (list n root nil nil full-parent))
+       (t       nil))))
+
+  (defun my-eshell-recentf--build-hierarchy (file-detail-list)
+    "Build hierarchy from FILE-DETAIL-LIST."
+    (let* ((h (hierarchy-new)))
+      (seq-map
+       (lambda (detail)
+         (hierarchy-add-tree h detail #'my-eshell-recentf--parent))
+       file-detail-list)
+      h))
+
+#+END_SRC
+
+** Format the hierarchy
+Use same icons that treemacs uses.
+#+NAME: recentf-icons
+#+BEGIN_SRC emacs-lisp :tangle no
+  (use-package treemacs
+    :init
+    (require 'treemacs-icons)
+
+    (defun my-eshell-recentf--icon (file)
+      "Return an insertable sexp for FILE."
+      (unless treemacs-icons
+          (treemacs--select-icon-set))
+      (treemacs-icon-for-file file)))
+
+#+END_SRC
+
+Format a single recent entry
+#+NAME: recentf-format-item
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-eshell-recentf--format-item (item &optional indent)
+    (let* ((n (nth 0 item))
+           (root (nth 1 item))
+           (folder (nth 2 item))
+           (filen (nth 3 item))
+           (full-fn (nth 4 item)))
+
+      (dotimes (_ (or indent 0)) (insert "  "))
+
+      (cond
+       (filen
+        (insert (my-eshell-recentf--icon filen))
+        (insert-text-button
+         filen
+         'face '( :inherit (button org-verbatim)
+                  :height 0.9 )
+         'action 'find-file
+         'button-data full-fn)
+        (insert "\n"))
+
+       (folder
+        (insert "\N{Open File Folder} ")
+        (insert-text-button
+         (format "%s/" (cadr (nreverse (string-split folder "/"))))
+         'face (list :inherit '(org-verbatim)
+                     :foreground (face-foreground 'org-level-1 nil t))
+         'action 'dired
+         'button-data full-fn)
+        (insert "\n"))
+
+       ((string= n "1") ; a project
+        (insert (propertize (format "\n\N{Mathematical Script Capital P} %s  " root)
+                            'face (list :family (my-variable-font-family)
+                                        :inherit '(org-level-1))))
+        (insert-text-button
+         (my-eshell-recentf--icon ".sh") ;; shell icon
+         'face 'default ;; avoid underlining
+         'action 'my-project-shell
+         'button-data full-fn)
+        (insert "\n"))
+
+       (t
+        (insert (propertize (format "\n\N{Black Right-Pointing Triangle} %s\n" root)
+                            'face (list :family (my-variable-font-family)
+                                        :inherit '(org-level-1))))))))
+
+#+END_SRC
+
+#+NAME: recentf-format
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<recentf-icons>>
+  <<recentf-format-item>>
+
+  (defun my-eshell-recentf--format (hierarchy)
+    "Format the entire hierarchy."
+    (with-temp-buffer
+      (hierarchy-map #'my-eshell-recentf--format-item hierarchy)
+      (insert "\n")
+      (buffer-substring (point-min) (point-max))))
+
+#+END_SRC
