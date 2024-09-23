@@ -1,6 +1,6 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Wed Sep 11 01:42:52 EDT 2024>
+#+DATE: <Mon Sep 23 15:25:22 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -32,7 +32,7 @@ tidal chart.
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-lib.org")
+  (my-require 'my-lib)
 
 #+END_SRC
 
@@ -40,7 +40,7 @@ tidal chart.
 #+BEGIN_SRC emacs-lisp
   (defun my-eshell-today--calendar (date))
   (defun my-eshell-today--diary (date))
-  (defun my-eshell-today--tides (date name location-id))
+  (defun my-eshell-today--tides (date name station-id))
 
   (defun my-eshell-today ()
     "Display the month and diary entries."
@@ -60,14 +60,14 @@ tidal chart.
         (move-end-of-line 1)
         (insert "      ")
         (insert-rectangle-text (my-eshell-today--diary today))
+        (delete-trailing-whitespace)
         ;; Add the tides (if available)
         (when my-location-noaa-station
-          (let ((loc-id   (car my-location-noaa-station))
-                (loc-name (cdr my-location-noaa-station)))
+          (let ((sta-id   (car my-location-noaa-station))
+                (sta-name (cdr my-location-noaa-station)))
             (goto-char (point-max))
-            (insert (my-eshell-today--tides today loc-name loc-id))))
+            (insert (my-eshell-today--tides today sta-name sta-id) ?\N{Zero Width Space})))
         ;; Wrap it up
-        (delete-trailing-whitespace)
         (goto-char (point-max))
         (insert ?\n (my-eshell--divider))
         (buffer-substring (point-min) (point-max)))))
@@ -76,6 +76,9 @@ tidal chart.
 
 ** Calendar
 #+BEGIN_SRC emacs-lisp
+  (defface my-calendar-today '((t :inverse-video t))
+    "Today highlighting.")
+
   (defun my-eshell-today--calendar (date)
     "Display the month of DATE."
     (let ((mm     (nth 0 date))
@@ -83,6 +86,14 @@ tidal chart.
           (yyyy   (nth 2 date)))
       (with-temp-buffer
         (calendar-generate-month mm yyyy 0)
+        ;; highlight today
+        (goto-char (point-min))
+        (line-move 2)
+        (when (search-forward (format "%2d" dd) nil t)
+          (set-text-properties (match-beginning 0) (match-end 0)
+                               '(font-lock-face my-calendar-today)))
+        ;; Add some lines and return it
+        (goto-char (point-max))
         (insert "\n\n")
         (buffer-substring (point-min) (point-max)))))
 
@@ -157,26 +168,43 @@ anticipate life…
 #+END_SRC
 
 ** Tides
-This is useful when I am located near the ocean. It contacts NOAA for
-tidal predictions. It draws a simple diagram to demonstrate the tides.
+This is useful when I am located near the ocean. It contacts the NOAA
+website for tidal predictions. It draws a simple diagram to
+demonstrate the tides.
 
 #+BEGIN_SRC emacs-lisp
+  <<tides-data>>
+  <<tides-format-text>>
+  <<tides-format-gv>>
+
+  (defun my-eshell-today--tides (date name station-id)
+    "Format tide predictions for DATE from NOAA at STATION."
+    (let ((data  (my-eshell-today--tides-data date station-id))
+          (chart (if (and (display-images-p)
+                          (image-type-available-p 'png)
+                          (executable-find "dot"))
+                     #'my-eshell-today--tides-format-graphviz
+                   #'my-eshell-today--tides-format-text)))
+      (funcall chart date name station-id data)))
+
+#+END_SRC
+
+*** Get the tidal data
+First we must reach out to the NOAA website to fetch the data desired
+for the specified sampling station.
+#+NAME: tides-data
+#+BEGIN_SRC emacs-lisp :tangle no
   (require 'json)
 
-  (defface my-eshell-today--tide-heading
-    '((t ( :inherit (diary) )))
-    "Tide Chart Heading.")
-
-  (defun my-eshell-today--tides (date name location-id)
-    "Get tide predictions for DATE from NOAA at LOCATION."
+  (defun my-eshell-today--tides-data (date station-id)
+    "Get tide predictions for DATE from NOAA at STATION."
     (let* ((mm     (nth 0 date))
            (dd     (nth 1 date))
            (yyyy   (nth 2 date))
-           (now    (format-time-string "%Y-%m-%d %H-%M"))
            (url    (concat "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
                            "?"
                            (url-build-query-string
-                            `((station ,location-id)
+                            `((station ,station-id)
                               (begin_date ,(format "%04d%02d%02d" yyyy mm dd))
                               (range "24")
                               (product "predictions")
@@ -184,12 +212,30 @@ tidal predictions. It draws a simple diagram to demonstrate the tides.
                               (time_zone "lst_ldt")
                               (interval "hilo")
                               (units "english")
-                              (format "json")))))
-           (data   (with-temp-buffer
-                     (insert-file-contents (url-file-local-copy url))
-                     (goto-char (point-min))
-                     (let ((json-array-type 'list))
-                       (json-read)))))
+                              (format "json"))))))
+      (with-temp-buffer
+        (insert-file-contents (url-file-local-copy url))
+        (goto-char (point-min))
+        (let ((json-array-type 'list))
+          (json-read)))))
+
+#+END_SRC
+
+*** Format a text tide chart
+Once we have the data, format it for the diagram.
+
+#+NAME: tides-format-text
+#+BEGIN_SRC emacs-lisp :tangle-no
+  (defface my-eshell-today--tide-heading
+    '((t ( :inherit (diary) )))
+    "Tide Chart Heading.")
+
+  (defun my-eshell-today--tides-format-text (date name station-id data)
+    "Render DATA from DATE for NAME as text."
+    (let* ((mm     (nth 0 date))
+           (dd     (nth 1 date))
+           (yyyy   (nth 2 date))
+           (now    (format-time-string "%Y-%m-%d %H-%M")))
       (cl-flet ((time-display (s l)
                   (center-string (propertize s 'face '(:underline t)) l))
                 (separator (ind type &optional rev)
@@ -266,7 +312,7 @@ tidal predictions. It draws a simple diagram to demonstrate the tides.
                   (push sep-str m3)
                   (push sep-str lo))))
             (concat
-             (propertize (format "Tides at %s (%s)" (upcase name) location-id)
+             (propertize (format "Tides at %s (%s)" (upcase name) station-id)
                          'font-lock-face 'my-eshell-today--tide-heading
                          'fontified t)
              "\n"
@@ -277,3 +323,312 @@ tidal predictions. It draws a simple diagram to demonstrate the tides.
              "\n"))))))
 
 #+END_SRC
+
+**** Alternative display
+If I were to do this with brace Unicode characters we could get:
+#+begin_example
+Tides at NUT ISLAND, MA (8444525)
+  12:16am    6:29am   12:29pm    6:42pm
+⎫         ⎧ ⇧ 7.8'  ⎫         ⎧ ⇧ 9.1'  ⎫
+⎪         ⎪         ⎪         ⎪         ⎪
+⎩ ⇩ 1.6'  ⎭         ⎩ ⇩ 2.3'  ⎭         ⎩
+|
+#+end_example
+
+*** Format a graphical tide chart
+We could take the tide data and create a Graphviz diagram that will
+render a tide chart. This simulates the sine curves since Graphviz
+doesn't render them directly.
+
+#+NAME: tides-format-gv
+#+BEGIN_SRC emacs-lisp
+  <<tides-gv-tide-data>>
+  <<tides-gv-clean>>
+  <<tides-gv-splines>>
+  <<tides-gv-xy-coords>>
+
+  (defun my-eshell-today--tides-format-graphviz (date name station-id data)
+    "Render DATA from DATE for NAME as an GraphViz image."
+    (let* ((mm        (nth 0 date))
+           (dd        (nth 1 date))
+           (yyyy      (nth 2 date))
+           (now       (format-time-string "%Y-%m-%d %H-%M"))
+           prev-tide
+           top-height bot-height
+           ;; display attributes for inclusion in graphics
+           (fg        (face-attribute 'default :foreground))
+           (bg        (face-attribute 'default :background))
+           (hfg       (face-attribute 'diary :foreground))
+           (ffam      (face-attribute 'default :family))
+           ;; files
+           (gv-file   nil)
+           (png-file  (expand-file-name
+                       (format "tides/%04d-%02d-%02d-%d.png"
+                               yyyy mm dd station-id)
+                       my-init-dir-name)))
+      ;; Generate graphics
+      (unless (file-exists-p png-file)
+        (pcase-let ((`(,min-height ,max-height ,tide-data)
+                     (my-eshell-today--tides-clean-data data)))
+          (with-temp-file
+              (setq gv-file (make-temp-file "tides" nil ".gv"))
+            (setq top-height (+ max-height 0.75)
+                  bot-height (- min-height 0.75))
+            (insert "graph tide_predictions {\n"
+                    " layout = neato\n"
+                    " overlap = false\n"
+                    " outputorder = edgesfirst\n"
+                    " size = \"5.0!\"\n"  ; empirically determined
+                    "\n"
+                    " fontname = \"" ffam "\"\n"
+                    " fontsize = \"24pt\"\n"
+                    " bgcolor = transparent\n"
+                    " fgcolor = \"" fg "\"\n")
+            (dolist (tide tide-data)
+              ;; insert the time grid
+              (when (tide-time tide)
+                (insert "\n"
+                        (format " T%d_bot [" (tide-num tide))
+                        (format "label = \"%s\"; "
+                                (downcase (format-time-string "%l:%M%p" (tide-time tide))))
+                        "width = 0.25; "
+                        "shape = none; "
+                        (format "pos = \"%f,%f!\"; "
+                                (my-eshell-today--tides-x tide)
+                                (my-eshell-today--tides-y bot-height))
+                        "fontsize = \"18pt\"; "
+                        "fontcolor = \"" fg "\"; "
+                        "]\n"
+                        (format " T%d_top [" (tide-num tide))
+                        "label = \"\"; "
+                        "shape = none; "
+                        (format "pos = \"%f,%f!\"; "
+                                (my-eshell-today--tides-x tide)
+                                (my-eshell-today--tides-y top-height))
+                        "]\n")
+                (insert (format " T%1$d_top -- T%1$d_bot [" (tide-num tide))
+                        "style = dotted; "
+                        "color = \"" fg "\"; "
+                        "]\n"))
+              ;; insert the tide height
+              (insert "\n"
+                      (format " H%d [" (tide-num tide))
+                      (format "pos = \"%f,%f!\"; "
+                              (my-eshell-today--tides-x tide)
+                              (my-eshell-today--tides-y tide))
+                      "color = transparent; ")
+              (if (tide-type tide)
+                  (insert (format "label = \"%s %.2f\"; "
+                                  (pcase (tide-type tide)
+                                    ("H" "\N{Upwards White Arrow}")
+                                    ("L" "\N{Downwards White Arrow}")
+                                    (_ (tide-type tide)))
+                                  (tide-height tide))
+                          "shape = oval; "
+                          ; "width = 0.35; "
+                          "style = \"filled\"; "
+                          "fillcolor = \"" bg "\"; "
+                          "fontcolor = \"" hfg "\"; ")
+                (insert "label = \"\"; "
+                        "shape = none; "))
+              (insert "]\n")
+              ;; draw the tide curve
+              (when prev-tide
+                (insert (format " H%d -- H%d [" (tide-num prev-tide) (tide-num tide))
+                        (format "pos = \"%s\"; "
+                                (my-eshell-today--gv-sine-spline
+                                 (my-eshell-today--tides-x prev-tide)
+                                 (my-eshell-today--tides-y prev-tide)
+                                 (my-eshell-today--tides-x tide)
+                                 (my-eshell-today--tides-y tide)
+                                 (when (or (eq (tide-ind prev-tide) 'begin)
+                                           (eq (tide-ind tide) 'end))
+                                   45)))
+                        "color = \"" hfg "\"; "
+                        "]\n")
+                (when (and (string-lessp (tide-time-str prev-tide) now)
+                           (not (string-lessp (tide-time-str tide) now)))
+                  (let* ((now-num  (/ (+ (tide-num prev-tide) (tide-num tide)) 2.0))
+                         (now-tide (make-tide :num now-num :ind now-num)))
+                    (insert "\n"
+                            " Tnow_top ["
+                            "label = \"\"; "
+                            "shape = none; "
+                            (format "pos = \"%f,%f!\"; "
+                                    (my-eshell-today--tides-x now-tide)
+                                    (my-eshell-today--tides-y top-height))
+                            "]\n"
+                            " Tnow_bot ["
+                            "label = \"\"; "
+                            "shape = none; "
+                            (format "pos = \"%f,%f!\"; "
+                                    (my-eshell-today--tides-x now-tide)
+                                    (my-eshell-today--tides-y bot-height))
+                            "]\n"
+                            " Tnow_top -- Tnow_bot ["
+                            (format "pos = \"%s\"; "
+                                    (my-eshell-today--gv-sine-spline
+                                     (my-eshell-today--tides-x now-tide)
+                                     (my-eshell-today--tides-y top-height)
+                                     (my-eshell-today--tides-x now-tide)
+                                     (my-eshell-today--tides-y bot-height)))
+                            "style = dashed; "
+                            "color = red; "
+                            "]\n"))))
+              (setq prev-tide tide))
+            ;; Mark right now
+            (insert "}\n")
+            ;; clean up the text
+            (goto-char (point-min))
+            (while (re-search-forward (rx (>= 2 blank)) nil t)
+              (replace-match " " nil nil))))
+        ;; create the image file
+        (unless (zerop (call-process "dot" nil nil nil
+                                     "-Tpng" gv-file
+                                     "-s18"
+                                     (format "-o%s" png-file)))
+          (when (file-exists-p png-file)
+            (delete-file png-file nil))))
+      ;; generate image in buffer and return it
+      (if (file-exists-p png-file)
+          (with-temp-buffer
+            (insert-image (create-image png-file))
+            (goto-char (point-max))
+            (insert "\n")
+            (buffer-substring (point-min) (point-max)))
+        ;; fallback on text display if there are GV problems
+        (my-eshell-today--tides-format-text date name station-id data))))
+
+#+END_SRC
+
+**** Tide Data structure
+Define a structure to hold tide prediction data structured for use in
+display processing. The structure contains the following fields:
+
++ ~num~ : sequence number starting with 0(zero) for each tide in the list
++ ~ind~ : sequence number of the tide predictions, or =begin= or =end= for
+  the leading or trailing segments
++ ~type~ : =H= for high tide, =L= for low tide; other values may also appear
++ ~time-str~ : the date and time of the event in =YYYY-MM-DD hh:mm= format
++ ~time~ : the time as a list of numbers
++ ~height~ : the height of the tide in feet
+
+#+NAME: tides-gv-tide-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  (cl-defstruct tide
+    "Transformed tide data to simplify usage."
+    num ind type time-str time height)
+
+#+END_SRC
+
+Clean the data returned by NOAA to capture the data items we want in a
+form useful for processing. Also tacks on leading (=begin=) and trailing
+(=end=) entries so that the context of a tide is clearer.
+
+#+NAME: tides-gv-clean
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-eshell-today--tides-clean-data (data)
+    "Organize DATA so that it is easier to use."
+    (let* ((tide-data nil)
+           (min-height most-positive-fixnum)
+           (max-height most-negative-fixnum))
+      (let-alist data
+        (dotimes (tide (length .predictions))
+          (let-alist (nth tide .predictions)
+            (let ((height (string-to-number .v)))
+              (setq max-height (max max-height height)
+                    min-height (min min-height height))
+              (push
+               (make-tide
+                :num (1+ tide)
+                :ind tide
+                :type .type
+                :time-str .t
+                :time (date-to-time .t)
+                :height height)
+               tide-data))))
+        (let ((mid-height (/ (- max-height min-height) 2.0)))
+          (push
+           (make-tide
+            :num (1+ (length .predictions))
+            :ind 'end
+            :time-str "9999-12-31 23:59"
+            :height mid-height)
+           tide-data)
+          (setq tide-data (nreverse tide-data))
+          (push
+           (make-tide
+            :num 0
+            :ind 'begin
+            :time-str "0001-01-01 01:01"
+            :height mid-height)
+           tide-data)))
+      (list min-height max-height tide-data)))
+
+#+END_SRC
+
+**** Calculate tide curve
+#+NAME: tides-gv-splines
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-eshell-today--gv-sine-spline (sx sy ex ey &optional deg)
+    "Graphviz spline settings for DEG degrees of sin curve from Sx,SY to EX,EY.
+  The parameters describe a small portion of the curve.
+
+  See https://math.stackexchange.com/questions/4235124/getting-the-most-accurate-bezier-curve-that-plots-a-sine-wave"
+    (let* ((scale (/ 90 (or deg 90)))
+           (amplitude (* (abs (- ey sy)) scale))
+           (wavelength (* (abs (- ex sx)) scale 4))
+           (mid-x (* (/ (+ sx ex) 2.0) scale))
+           (mid-y (* (/ (+ sy ey) 2.0) scale 4))
+           (amp (/ (* amplitude wavelength) (* 2.0 float-pi)))
+           (sqrt3 (sqrt 3.0))
+           (v (* 2.0 sqrt3 amp))
+           (u (* (- (/ 8.0 3.0) sqrt3) (/ wavelength 2.0))))
+      ;; (concat
+      ;;  (format "e,%f,%f " ex ey)
+      ;;  (format "s,%f,%f " sx sy)
+      ;;  (format "%f,%f " (- u) v)
+      ;;  (format "%f,%f " mid-x mid-y)
+      ;;  (format "%f,%f " mid-x mid-y)
+      ;;  (format "%f,%f" u (- v)))))
+      (concat
+       (format "%f,%f " sx sy)
+       (format "%f,%f " ex ey))))
+
+#+END_SRC
+
+**** Calculate X and Y coordinates of tide events
+Extract the portions of the ~tide~ needed to determine position on the
+graph. And then scale the dimensions to reasonable dimensions.
+
+#+NAME: tides-gv-xy-coords
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-eshell-today--tides-x (tide)
+    "Position the X dimention of TIDE."
+    (/ (pcase (tide-ind tide)
+         ('begin 0.00)
+         ('end   (* (1- (tide-num tide)) 2.0))
+         (_      (+ 1.0 (* (1- (tide-num tide)) 2.0))))
+       4.0))
+
+  (defun my-eshell-today--tides-y (height)
+    "Position the Y dimention of HEIGHT."
+    (/
+     (pcase height
+       ((pred numberp) height)
+       ((pred tide-p)  (tide-height height)))
+     24.0))
+
+#+END_SRC
+
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:
