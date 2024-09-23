@@ -1,6 +1,6 @@
 #+TITLE: My Eshell Include
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Mon Sep  9 18:28:45 EDT 2024>
+#+DATE: <Thu Sep 12 01:37:12 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -31,7 +31,7 @@ Include a file and try rendering it with Org markdown.
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-lib.org")
+  (my-require 'my-lib)
 
 #+END_SRC
 
@@ -115,3 +115,14 @@ Include a file and try rendering it with Org markdown.
             (concat content "\n\n" (my-eshell--divider))))))
 
 #+END_SRC
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

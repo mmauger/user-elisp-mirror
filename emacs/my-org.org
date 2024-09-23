@@ -1,6 +1,6 @@
 #+TITLE: My Org
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Mon Sep  9 18:22:53 EDT 2024>
+#+DATE: <Thu Sep 12 01:38:54 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -33,7 +33,7 @@ literate code for processing.
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-lib.org")
+  (my-require 'my-lib)
 
 #+END_SRC
 
@@ -177,7 +177,6 @@ package is needed.
 #+END_SRC
 
 ** Auto Tangle
-
 #+BEGIN_SRC emacs-lisp
   (use-package org-auto-tangle
     :diminish nil
@@ -187,24 +186,6 @@ package is needed.
     :hook (org-mode))
 #+END_SRC
 
-*** COMMENT Post tangle auto compile
-
-NEEDS WORK!!
-
-#+BEGIN_SRC emacs-lisp
-  (defun my-post-tangle-run (cmd)
-    (interactive "sPost-tangle command: ")
-    (let ((org-file-name (buffer-file-name)))
-      (add-to-list 'org-babel-post-tangle-hook
-                   (lambda ()
-                     (let ((buf (format "*Run %s*" (file-name-nondirectory (buffer-file-name))))
-                           (cmd-list (string-split cmd))
-                           (default-directory (file-name-directory (buffer-file-name))))
-                       (with-current-buffer buf
-                         (delete-region (point-min) (point-max))
-                         (goto-char (point-min))
-                         (funcall #'call-process (car cmd-list) (buffer-file-name) t t (cdr cmd-list))))))))
-#+END_SRC
 ** Keyboard
 Org Mode likes to steal key bindings for it's own use that are either
 intended to be global or owned by a minor mode. As someone who does
@@ -249,6 +230,7 @@ features, I just want these bindings to go away.
            ;;        			 (face-attribute 'org-indent :inherit nil))))
            )))))
   (add-hook 'org-mode-hook #'my-org-set-buffer-faces)
+
 #+END_SRC
 
 ** COMMENT Org Bullets
@@ -260,6 +242,7 @@ features, I just want these bindings to go away.
           (mapcar #'string (number-sequence ?\N{CIRCLED DIGIT ONE}
                                             ?\N{CIRCLED NUMBER TWELVE})))
     :hook (org-mode))
+
 #+END_SRC
 
 *** COMMENT Prettify BEGIN/END blocks
@@ -269,7 +252,7 @@ Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#
 which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Roulund's Pretty Org babel blocks]]
 
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "org-babel-prettify-blocks.el")
+  (my-require 'org-babel-prettify-blocks)
 #+END_SRC
 
 ** Org PosFrame
@@ -407,6 +390,7 @@ file.
   (add-hook 'org-mode-hook #'my-org-time-stamp)
 #+END_SRC
 
+* The End
 #+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)

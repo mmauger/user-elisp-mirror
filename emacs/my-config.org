@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Sep 11 11:20:22 EDT 2024>
+#+DATE: <Thu Sep 12 01:36:29 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -52,7 +52,7 @@ Load up libraries we know we need.
   (require 'cl-lib)
   (require 'org)                                ; we know its loaded, but still…
 
-  (my-load-init-file "my-lib.org")
+  (my-require 'my-lib)
 #+END_SRC
 
 
@@ -182,7 +182,7 @@ reference. List locations in most recent first basis in each section.
 
 #+BEGIN_SRC emacs-lisp
   ;; Saved in a separate (more private) file.
-  (my-load-init-file "my-location.org")
+  (my-require 'my-location)
 #+END_SRC
 
 ** Define the current location
@@ -927,7 +927,7 @@ Locate files that you have touched recently.
 *** Space cycling/Just One Space
 Use new =cycle-spacing= and =cycle-spacing-actions=.
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-cycle-spacing.org")
+  (my-require 'my-cycle-spacing)
 #+END_SRC
 
 *** Transpose Windows
@@ -1876,6 +1876,7 @@ Yep, another one
 Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
   (use-package annotate
+    :disabled
     :diminish nil
     :init
     (setq annotate-annotation-max-size-not-place-new-line 45)
@@ -2619,18 +2620,18 @@ Or, ~eshell~ within a project
 
 ** Org Mode
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-org.org")
+  (my-require 'my-org)
 #+END_SRC
 
 ** Eshell
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-eshell.org")
+  (my-require 'my-eshell)
 #+END_SRC
 
 ** Web Search
 Search a topic on the web (in Duck Duck Go) all within Emacs.
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-websearch.org")
+  (my-require 'my-websearch)
 #+END_SRC
 
 ** Eglot
@@ -2747,7 +2748,18 @@ version 2.0.9 which is lacking support in Geiser.
       ))
 #+END_SRC
 
-* Powersets
+* Re-establist compression
+For some reason the ~.gz~ suffix is not being recognized after my
+config. I believe it is caused by an add-in since, I do not think, I
+am messing with such things. But the following code seems to
+reestablish the ~gzip~ recognition.
+
+#+BEGIN_SRC emacs-lisp
+  (auto-compression-mode -1)
+  (auto-compression-mode +1)
+#+END_SRC
+
+* COMMENT Powersets
 Generate all combinations of members of a list
 #+NAME: power-set
 #+BEGIN_SRC emacs-lisp :tangle no
@@ -2762,7 +2774,7 @@ Generate all combinations of members of a list
                  ps)))))
 #+END_SRC
 
-* GNU/Emacs editing configuration
+* The End
 #+BEGIN_SRC emacs-lisp :noweb tangle
 
   (provide '<<base-name()>>)

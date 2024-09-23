@@ -105,7 +105,7 @@ configures Emacs for the \"XYZ\" enviironment.")
    (expand-file-name "my-library-of-babel.org" my-init-dir-name)))
 
 ;; load one of my init files
-(defun my-load-init-file (load-name &optional load-dir)
+(defun my-load-file (load-name &optional load-dir)
   "Load LOAD-NAME in LOAD-DIR, a tangled ORG fle or an EL file."
   (let* ((file-name-handler-alist nil)
          (file-name (if load-dir
@@ -119,8 +119,22 @@ configures Emacs for the \"XYZ\" enviironment.")
       ("org" (let ((org-confirm-babel-evaluate nil))
                (org-babel-load-file file-name)))
       (_     (load-file file-name)))))
+(defalias 'my-load-init-file #'my-load-file)
 
-(my-load-init-file "my-config.org")
-(my-load-init-file (concat my-config-env "-config"))
+(defun my-require (my-feature)
+  "Load MY-FEATURE; generate from .org if necessary."
+  (let ((file-name my-feature))
+    (unless (and (symbolp my-feature)
+                 (memq my-feature features))
+      (when (symbolp my-feature)
+        (setq file-name (symbol-name my-feature)))
+      (if (file-name-extension file-name)
+	  (my-load-file file-name)
+        (if-let ((org-file (locate-library (concat file-name ".org"))))
+            (my-load-file org-file)
+          (my-load-file (concat file-name ".el")))))))
+
+(my-load-file "my-config.org")
+(my-load-file (concat my-config-env "-config"))
 
 ;;; init.el ends here

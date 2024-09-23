@@ -1,6 +1,6 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Tue Sep 10 12:42:01 EDT 2024>
+#+DATE: <Thu Sep 12 01:38:15 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -90,3 +90,14 @@ Include a file and try rendering it with Org markdown.
             (concat (substring long-pad 0 short-len) str long-pad))))))
 
 #+END_SRC
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

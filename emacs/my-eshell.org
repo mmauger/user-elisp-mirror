@@ -1,6 +1,6 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Wed Sep 11 01:39:48 EDT 2024>
+#+DATE: <Mon Sep 23 02:23:20 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -35,7 +35,7 @@ sequences.
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-lib.org")
+  (my-require 'my-lib)
 
 #+END_SRC
 
@@ -155,7 +155,7 @@ Start in =eshell= on a GUI; in =*scratch*= on a TUI.
   (defun my-eshell--divider ()
     "Draw a horizontal line."
     (concat
-     (propertize " "
+     (propertize "-"
                 'display         '(space :width text)
                 'font-lock-face  'my-eshell-divider-line
                 'fontified       t)
@@ -188,18 +188,18 @@ physically and conceptually located.
                                      :file ,image-file)
                    'fontified      t
                    'rear-nonsticky '(display)))
-     "\n"
+     "\n\n"
      (my-eshell--divider)))
 #+END_SRC
 
 *** Plan and Project files
 #+BEGIN_SRC emacs-lisp
-    (my-load-init-file "my-eshell-include.org")
+    (my-require 'my-eshell-include)
 #+END_SRC
 
 *** Recent File Hierarchy
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-eshell-recentf.org")
+  (my-require 'my-eshell-recentf)
 #+END_SRC
 
 *** Today's XKCD cartoon
@@ -244,7 +244,7 @@ physically and conceptually located.
 *** Today's Calendar and Diary
 
 #+BEGIN_SRC emacs-lisp
-  (my-load-init-file "my-eshell-today.org")
+  (my-require 'my-eshell-today)
 #+END_SRC
 
 *** Fortune teller
@@ -476,7 +476,8 @@ Start a shell in a directory outside of a project.
         "^[^.]")))))
 #+END_SRC
 
-#+BEGIN_SRC emacs-lisp :noweb tangle
+* The End
+#+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)
   ;;; <<base-name()>>.el ends here

@@ -1,7 +1,7 @@
 #+TITLE: My Cycle Spacing
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Thu Aug 15 21:01:31 EDT 2024>
+#+DATE: <Thu Sep 12 01:36:51 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -217,8 +217,8 @@ the =restore= action, but that can be replicated with an undo.
 #+END_SRC
 
 
-* Footer
-#+BEGIN_SRC emacs-lisp :noweb tangle
+* The End
+#+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)
   ;;; <<base-name()>>.el ends here
