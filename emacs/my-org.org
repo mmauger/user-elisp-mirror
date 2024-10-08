@@ -1,6 +1,6 @@
 #+TITLE: My Org
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Thu Sep 12 01:38:54 EDT 2024>
+#+DATE: <Mon Sep 30 21:29:48 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -233,19 +233,19 @@ features, I just want these bindings to go away.
 
 #+END_SRC
 
-** COMMENT Org Bullets
+** Org Bullets
 #+BEGIN_SRC emacs-lisp
   (use-package org-bullets
     :after (org)
     :init
-    (setq org-bullets-bullet-list
-          (mapcar #'string (number-sequence ?\N{CIRCLED DIGIT ONE}
-                                            ?\N{CIRCLED NUMBER TWELVE})))
+    (setopt org-bullets-bullet-list
+            (mapcar #'string (number-sequence ?\N{CIRCLED DIGIT ONE}
+                                              ?\N{CIRCLED NUMBER TWELVE})))
     :hook (org-mode))
 
 #+END_SRC
 
-*** COMMENT Prettify BEGIN/END blocks
+** Prettify BEGIN/END blocks
 Make BEGIN/END blocks in Org look prettier.
 
 Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#source-code-blocks][Diego Zamboni init.el Org Prettify]]
