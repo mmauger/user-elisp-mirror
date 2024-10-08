@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Sep 12 01:36:29 EDT 2024>
+#+DATE: <Mon Oct  7 20:25:16 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -86,8 +86,6 @@ archive.
 
 ** Initialize the Package Manager
 #+BEGIN_SRC emacs-lisp
-  (package-initialize)
-
   ;; Restore existing packages
   (unless package-archive-contents
     (package-refresh-contents))
@@ -107,6 +105,17 @@ archive.
   (setq use-package-always-ensure t)
 
 #+END_SRC
+
+** Enable regular package upgrades
+Do this before we use ~use-package~ to insure we use up-to-date packages
+every week.
+#+BEGIN_SRC emacs-lisp
+  (use-package auto-package-update
+     :config
+     (auto-package-update-maybe))
+
+#+END_SRC
+
 
 
 * Customize
@@ -133,41 +142,57 @@ the message with an indicator character.
 #+BEGIN_SRC emacs-lisp
   (require 'backtrace)
 
-  (defun 📜 (fmt &rest args)
+  (defun my-trace-frame ()
+    "Display the meaningful caller."
+    (catch 'caller
+      ;; go back thru frames starting with caller of the log function
+      (dolist (frame (cdr (backtrace-frames 'message)))
+        (let* ((fun (cadr frame))
+               (arg (caddr frame))
+               (nam (prin1-to-string fun)))
+          (and (symbolp fun)
+               (cond
+                ;; ignore `my-trace-frame'
+                ((eq fun 'my-trace-frame)
+                 nil)
+                ;; did we C-x C-e the expression
+                ((eq fun 'elisp--eval-last-sexp)
+                 (throw 'caller 'eval))
+                ;; Is the caller a "my-…" function
+                ((or (string-prefix-p "my-" nam)
+                     (string-prefix-p "xx-" nam)
+                     (string-prefix-p "xyzxx-" nam))
+                 (throw 'caller (cons fun arg)))
+                ;; Is the caller not part of the Emacs C core
+                ((symbol-file fun)
+                 (throw 'caller (cons fun arg)))))))))
+
+  (defmacro 📜 (fmt &rest args)
     "Display message FMT/ARGS preceded by an emoji and the function name."
-    (let ((message-truncate-lines t)
-  	  (print-length)
-  	  (print-level)
-            (retval))
+    (let (retval)
       ;; Treat (📜 '(asdf hjkl)) as print the (asdf hjkl) value and return it
       ;; this allows scroll to be easily be incorporated in the midst of expressions
-      (when (and (not args)
-                 (not (and (stringp fmt)
-                           (string-match-p fmt "%[sdoxXefgcS]"))))
-        (setq args (list fmt)
-              retval fmt
-              fmt "%S"))
+      ;; Treat (📜 =abc) as print "abc=<value of abc>" and return the value of abc
+      ;; this is less useful in the midst of expression but easier to parse in *Messages*
+      (when (not args)
+        (let* ((fmt-str (prin1-to-string fmt))
+               (has-eq  (string-prefix-p "=" fmt-str))
+               (eq-fmt  (when has-eq (substring fmt-str 1))))
+          (if (and (symbolp fmt) has-eq)
+              (setq args   (list eq-fmt (intern eq-fmt))
+                    retval (intern eq-fmt)
+                    fmt    "%s=%S")
+            (setq args   (list fmt)
+                  retval fmt
+                  fmt    "%S"))))
       ;; print msg with caller's name
-      (apply #'message
-  	     (concat "📜 %S  \N{Long Rightwards Arrow From Bar}  " fmt)
-  	     (catch 'my-func
-  	       ;; go back thru frames starting with caller of the log function
-  	       (dolist (frame (cdr (backtrace-frames '📜)))
-  		 (let ((fun (cadr frame))
-  		       (arg (caddr frame)))
-  		   (when (and (symbolp fun)
-  			      (cond
-  			       ;; did we C-x C-e the expression
-  			       ((eq fun 'elisp--eval-last-sexp)
-  				(throw 'my-func 'eval))
-  			       ;; Is the caller a "my-…" function
-  			       ((string-prefix-p "my-" (symbol-name fun))
-  				(throw 'my-func (cons fun arg)))
-  			       ;; Is the caller not part of Emacs core
-  			       ((symbol-file fun)
-  				(throw 'my-func (cons fun arg)))))))))
-  	     args)
-      retval))
+      `(let ((message-truncate-lines t)
+             print-length
+             print-level)
+         (message ,(concat "📜 %S  \N{Long Rightwards Arrow From Bar}  " fmt)
+                  (my-trace-frame) ,@args)
+         ,retval)))
+
 #+END_SRC
 
 
@@ -183,6 +208,7 @@ reference. List locations in most recent first basis in each section.
 #+BEGIN_SRC emacs-lisp
   ;; Saved in a separate (more private) file.
   (my-require 'my-location)
+
 #+END_SRC
 
 ** Define the current location
@@ -190,23 +216,23 @@ Lookup a location and set global variable accordingly.
 #+BEGIN_SRC emacs-lisp
   (defvar my-location           nil  "Symbol from `my-location-alist'.")
   (defvar my-location-descr     nil  "Description of where I am.")
-  (defvar my-location-address   nil  "My physical address.")
+  (defvar my-location-address   nil  "My physical address (full address, street, city, state and zip).")
+  (defvar my-location-city      nil  "Address City")
+  (defvar my-location-state     nil  "Address State")
+  (defvar my-location-zip       nil  "Address Zip Code")
   (defvar my-location-image     nil  "Graphic for my location.")
   (defvar my-location-latitude  nil  "Location's latitude.")
   (defvar my-location-longitude nil  "Location's longitude.")
   (defvar my-location-noaa-station
                                 nil  "NOAA Tide Predicition location (ID . NAME).")
+
 #+END_SRC
 
 Lookup a location and set appropriate globals to reflect the setting.
 #+BEGIN_SRC emacs-lisp
-  (defun my--location-name (descr address)
-    "Get the name of the location from DESCR and ADDRESS.
-
-  Grab city and state from the address."
-
-    (let ((city-st (nreverse (seq-take (nreverse (string-split address ", ")) 2))))
-      (format "%s, %s" (nth 0 city-st) (nth 1 city-st))))
+  (defun my--location-name (city state)
+    "Get the name of the location from CITY and STATE."
+    (format "%s, %s" city state))
 
 #+END_SRC
 
@@ -219,7 +245,7 @@ Lookup a location and set appropriate globals to reflect the setting.
                                         (mapcar (lambda (loc)
                                                   (list (car loc)
                                                         (or (plist-get (cdr loc) :descr)
-                                                            (plist-get (cdr loc) :addr))))
+                                                            (plist-get (plist-get (cdr loc) :addr) :street))))
                                                 my-location-alist)
                                         nil t)))
     (setq location1  (or (getenv "MY_EMACS_LOCATION")
@@ -233,12 +259,20 @@ Lookup a location and set appropriate globals to reflect the setting.
                                   (string-equal-ignore-case
                                    (symbol-name loc)
                                    entry)))))
-           (locinfo    (cdr location1)))
+           (locinfo    (cdr location1))
+           (addr       (plist-get locinfo :addr)))
       (setq my-location               (car location1)
             my-location-descr         (and locinfo
                                            (or (plist-get locinfo :descr)
                                                "Home! Sweet Home!"))
-            my-location-address       (plist-get locinfo :addr)
+            my-location-address       (format "%s, %s, %s %s"
+                                              (plist-get addr :street)
+                                              (plist-get addr :city)
+                                              (plist-get addr :state)
+                                              (plist-get addr :zipcode))
+            my-location-city          (plist-get addr :city)
+            my-location-state         (plist-get addr :state)
+            my-location-zip           (plist-get addr :zipcode)
             my-location-image         (plist-get locinfo :image)
             my-location-latitude      (plist-get locinfo :latitude)
             my-location-longitude     (plist-get locinfo :longitude)
@@ -246,9 +280,9 @@ Lookup a location and set appropriate globals to reflect the setting.
 
       (setq calendar-latitude         my-location-latitude
             calendar-longitude        my-location-longitude
-            calendar-location-name    (my--location-name my-location-descr
-                                                         my-location-address))
-      
+            calendar-location-name    (my--location-name my-location-city
+                                                         my-location-state))
+
     (when (called-interactively-p)
       (message "Welcome to %s" my-location-descr))
     my-location))
@@ -691,7 +725,9 @@ whitespace and make sure that files end in newlines.
     (setq show-trailing-whitespace (my-is-file-buffer-p)))
 
   (add-hook 'text-mode-hook #'my-show-trailing-whitespace)
-#+END_SRC
+  (add-hook 'prog-mode-hook #'my-show-trailing-whitespace)
+
+  #+END_SRC
 
 **** Full Whitespace visualization
 #+BEGIN_SRC emacs-lisp
@@ -1444,42 +1480,59 @@ Transient based UI to existing Emacs features.
 
 
 ** Tree Sitter
-*** Identify the TS Grammars
+Tree Sitter has become an important feature for Emacs starting with
+version 29. Previously, it was necessary to manually assemble the
+configuration of ~treesit~ and it's wiring into the Emacs machinery.
+
+There is now a ~treesit-auto~ package that automates this wiring and
+makes LSP packages available on demand.
+
 #+BEGIN_SRC emacs-lisp
-  (setq treesit-language-source-alist
-        '((bash "https://github.com/tree-sitter/tree-sitter-bash")
-          (css "https://github.com/tree-sitter/tree-sitter-css")
-          (elisp "https://github.com/Wilfred/tree-sitter-elisp")
-          (html "https://github.com/tree-sitter/tree-sitter-html")
-          (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master" "src")
-          (json "https://github.com/tree-sitter/tree-sitter-json")
-          (make "https://github.com/alemuller/tree-sitter-make")
-          (markdown "https://github.com/ikatyang/tree-sitter-markdown")
-          (python "https://github.com/tree-sitter/tree-sitter-python")
-          (sql "https://github.com/DerekStride/tree-sitter-sql" "gh-pages" "src")
-          (yaml "https://github.com/ikatyang/tree-sitter-yaml")))
+  (use-package treesit-auto
+    :custom
+    (treesit-auto-install 'prompt)
+    :config
+    (treesit-auto-add-to-auto-mode-alist 'all)
+    (global-treesit-auto-mode +1))
+
 #+END_SRC
 
-*** Install the grammars
-#+BEGIN_SRC emacs-lisp
-  (add-hook 'after-init-hook
-  	  (lambda ()
-  	    (mapc #'treesit-install-language-grammar
-  		  (mapcar #'car treesit-language-source-alist))))
-#+END_SRC
-
-*** Use TS modes by default
-#+BEGIN_SRC emacs-lisp
-  (setq major-mode-remap-alist
-        (remq nil (mapcar
-                   (lambda (lang)
-                     (let* ((major-ts-mode (intern (format "%S-ts-mode" lang)))
-                            (major-mode (or (cadr (derived-mode-all-parents major-ts-mode))
-                                            (intern (format "%S-mode" lang)))))
-                       (when (and (fboundp major-mode) (fboundp major-ts-mode))
-                         (cons major-mode major-ts-mode))))
-                   (mapcar #'car treesit-language-source-alist))))
-#+END_SRC
+# *** Identify the TS Grammars
+# #+BEGIN_SRC emacs-lisp
+#   (setq treesit-language-source-alist
+#         '((bash "https://github.com/tree-sitter/tree-sitter-bash" "master")
+#           (css "https://github.com/tree-sitter/tree-sitter-css" "master")
+#           (elisp "https://github.com/Wilfred/tree-sitter-elisp" "main")
+#           (html "https://github.com/tree-sitter/tree-sitter-html" "master")
+#           (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master")
+#           (json "https://github.com/tree-sitter/tree-sitter-json" "master")
+#           (make "https://github.com/alemuller/tree-sitter-make" "main")
+#           (markdown "https://github.com/ikatyang/tree-sitter-markdown" "master")
+#           (python "https://github.com/tree-sitter/tree-sitter-python" "master")
+#           (sql "https://github.com/DerekStride/tree-sitter-sql" "gh-pages")
+#           (yaml "https://github.com/ikatyang/tree-sitter-yaml" "master")))
+# #+END_SRC
+#
+# *** Install the grammars
+# #+BEGIN_SRC emacs-lisp
+#   (add-hook 'after-init-hook
+#   	  (lambda ()
+#   	    (mapc #'treesit-install-language-grammar
+#   		  (mapcar #'car treesit-language-source-alist))))
+# #+END_SRC
+#
+# *** Use TS modes by default
+# #+BEGIN_SRC emacs-lisp
+#   (setq major-mode-remap-alist
+#         (remq nil (mapcar
+#                    (lambda (lang)
+#                      (let* ((major-ts-mode (intern (format "%S-ts-mode" lang)))
+#                             (major-mode (or (cadr (derived-mode-all-parents major-ts-mode))
+#                                             (intern (format "%S-mode" lang)))))
+#                        (when (and (fboundp major-mode) (fboundp major-ts-mode))
+#                          (cons major-mode major-ts-mode))))
+#                    (mapcar #'car treesit-language-source-alist))))
+# #+END_SRC
 
 
 * Mode specific behavior
@@ -2027,34 +2080,36 @@ simulate the embedded commas.
 
 ** Pretty Symbols
 #+BEGIN_SRC emacs-lisp
-  (defvar my-prettify-symbols nil
-    "List of modes and corresponding `prettify-symbols-alist' entries.")
+   (defvar my-prettify-symbols nil
+     "List of modes and corresponding `prettify-symbols-alist' entries.")
 
-  (defmacro my-mode-prettify-symbols (mode alist)
-    "Add ALIST items the `my-prettify-symbols' for a MODE."
-    (declare (indent 2))
-    `(push my-prettify-symbols (cons ',mode ',alist)))
+   (defmacro my-mode-prettify-symbols (mode alist)
+     "Add ALIST items the `my-prettify-symbols' for a MODE."
+     (declare (indent 2))
+     `(push (cons ',mode ',alist) my-prettify-symbols))
 
-  ;; <<emacs-lisp-prettify-symbols>>
-  ;; <<python-prettify-symbols>>
+   <<emacs-lisp-prettify-symbols>>
+   <<python-prettify-symbols>>
 
-  (defun my-add-prettify-symbols ()
-    "Add `prettify-symbols-alist' for the current `major-mode'."
-    (mapc (lambda (pair)
-            (push pair prettify-symbols-alist))
-          (cdr (assoc major-mode my-prettify-symbols))))
+   (defun my-add-prettify-symbols ()
+     "Add `prettify-symbols-alist' for the current `major-mode'."
+     (mapc (lambda (pair)
+             (push pair prettify-symbols-alist))
+           (cdr (assq major-mode my-prettify-symbols))))
 
-  (when (fboundp 'prettify-symbols-mode)
-    (global-prettify-symbols-mode +1)
-    (setq prettify-symbols-unprettify-at-point 'right-edge)
+   (when (fboundp 'prettify-symbols-mode)
+     (global-prettify-symbols-mode +1)
+     (setq prettify-symbols-unprettify-at-point 'right-edge)
 
-    (add-hook 'prog-mode-hook #'my-add-prettify-symbols))
+     (add-hook 'prog-mode-hook #'my-add-prettify-symbols)
+     (add-hook 'org-src-mode-hook #'my-add-prettify-symbols))
+
 #+END_SRC
 
 *** Emacs-Lisp prettify symbols
 #+NAME: emacs-lisp-prettify-symbols
 #+BEGIN_SRC emacs-lisp :tangle no
-  (my-mode-prettify-symbols emacs-lisp
+  (my-mode-prettify-symbols emacs-lisp-mode
       (;; Syntax
        ("lambda" . ?\N{GREEK SMALL LETTER LAMBDA}) ; λ  #x03bb
        ("t"      . ?\N{GREEK SMALL LETTER TAU}) ; τ  #x03c4
@@ -2071,7 +2126,7 @@ simulate the embedded commas.
 *** Python prettify symbols
 #+NAME: python-prettify-symbols
 #+BEGIN_SRC emacs-lisp :tangle no
-  (my-mode-prettify-symbols python
+  (my-mode-prettify-symbols python-mode
       (;; Syntax
        ("def" .      ?\N{SCRIPT CAPITAL F}) ; ℱ  #x2131
        ;; ("not" .      ?\N{HEAVY EXCLAMATION MARK SYMBOL}) ; ❗  #x2757
@@ -2185,15 +2240,11 @@ simulate the embedded commas.
     (blamer-idle-time 0.3)
     (blamer-min-offset 70)
     (blamer-posframe-configurations
-     '(:internal-border-width 1
+     `(:internal-border-width 1
        :internal-border-color "gray65"
        :lines-truncate t
        :accept-focus nil
-       :override-parameters
-       ((left-fringe . 4)
-        (right-fringe . 4)
-        (alpha)
-        (background-color . "gray15"))))
+       :override-parameters ,my-posframe-parameters))
     :custom-face
     (blamer-face ((t :foreground "gray45"
                       :background nil
@@ -2238,7 +2289,7 @@ Narrow dired to match filter
     (global-dash-fontify-mode +1))
 #+END_SRC
 
-** Highlight Inent Guides
+** Highlight Indent Guides
 #+BEGIN_SRC emacs-lisp
   (use-package highlight-indent-guides
     :disabled
@@ -2382,7 +2433,7 @@ Make sure all scripts witha shebang line are made executable
       "" ?\n
       "PROG=\"$( basename \"$0\" )\"" ?\n
       "PDIR=\"$( cd \"$( dirname \"$0\" )\" && pwd )\"" ?\n ?\n
-      "if (( $# > 0 )) && [[ $1 =~ [-]+[Hh](elp)? ]]; then" ?\n
+      "if (( $# > 0 )) && [[ $1 =~ \\'[-]+[Hh](elp)?\\' ]]; then" ?\n
       "    cat >&2 <<-ENDHELP" ?\n
       "\tusage: ${PROG} ..." ?\n
       "\tOPTIONS" ?\n
@@ -2390,6 +2441,8 @@ Make sure all scripts witha shebang line are made executable
       "\tENDHELP" ?\n
       "    exit 2" ?\n
       "fi" ?\n
+      ?\n
+      "#" ?\n
       ))
 #+END_SRC
 
@@ -2620,6 +2673,7 @@ Or, ~eshell~ within a project
 
 ** Org Mode
 #+BEGIN_SRC emacs-lisp
+  (message "M Y - O R G")
   (my-require 'my-org)
 #+END_SRC
 
@@ -2671,9 +2725,12 @@ Language Server Protocol support.
 *** Diary
 #+BEGIN_SRC emacs-lisp
   (use-package calendar
-      :config
-      (add-hook 'calendar-today-visible-hook #'calendar-mark-today)
-      (add-hook 'calendar-move-hook (lambda () (diary-view-entries 1))))
+    :init
+    (setq diary-show-holidays-flag t
+          diary-list-include-blanks t)
+    :config
+    (add-hook 'calendar-today-visible-hook #'calendar-mark-today)
+    (add-hook 'calendar-move-hook (lambda () (diary-view-entries 1))))
 
   (setq calendar-view-diary-initially-flag t
         diary-number-of-entries [0 2 2 2 2 4 1]
@@ -2683,6 +2740,8 @@ Language Server Protocol support.
 
 *** Cloud calendar
 #+BEGIN_SRC emacs-lisp
+  (require 'icalendar)
+
   (defun my-import-calendar (diary-name cloud-ics &rest params)
     "Import CLOUD-ICS into `diary-file'."
     (let ((diary (file-name-concat (file-name-directory diary-file) (concat diary-name ".diary"))))
@@ -2692,7 +2751,7 @@ Language Server Protocol support.
           (let ((delete-by-moving-to-trash t))
             (delete-file diary t)))
         (unless (icalendar-import-buffer diary t)
-          (switch-to-buffer "*icalendar-errors*")))))
+          (pop-to-buffer "*icalendar-errors*" t)))))
 
 #+END_SRC
 
