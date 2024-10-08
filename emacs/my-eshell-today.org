@@ -1,6 +1,6 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Mon Oct  7 20:32:00 EDT 2024>
+#+DATE: <Tue Oct  8 14:20:12 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -792,7 +792,7 @@ GnuPlot and then generate the graphics.
       ;; Generate graphics
       (let ((tide-data (my-eshell-today--tides-clean-data data)))
         (with-temp-file script
-          (insert "set terminal svg enhanced font '" ffam ",11' background '" bg "' size 450,150\n"
+          (insert "set terminal svg enhanced font '" ffam ",11' background '" bg "' size 350,150\n"
                   "set output '" plot "'\n"
                   "set title 'Tides at " name " (" (prin1-to-string station-id) ")' "
                   "  font '" ffam ":Bold,14' textcolor '" hfg "'\n"
@@ -804,8 +804,9 @@ GnuPlot and then generate the graphics.
                   "set border 0\n"
                   (my-eshell-today--sunrise-sunset-gnuplot date ffam)
                   (my-eshell-today--tide-parameters-gnuplot date tide-data)
-                  "plot $TIDES using 1:2 smooth csplines linecolor rgb '" hfg "' notitle, \\\n"
-                  "     '' using 1:2:3 with labels center offset 0,-0.75 textcolor rgb '" hfg "' notitle\n")))
+                  "plot $TIDES using 1:2 smooth csplines linecolor rgb '" hfg "' notitle \\\n"
+                  "   , ''     using 1:2:(stringcolumn(3) eq 'H' ? column(4) : '') with labels center offset 0,-0.75 textcolor rgb '" hfg "' notitle \\\n"
+                  "   , ''     using 1:2:(stringcolumn(3) eq 'L' ? column(4) : '') with labels center offset 0,0.75 textcolor rgb '" hfg "' notitle\n")))
       ;; create the image file
       (if (zerop (call-process gnuplot-program script))
           (with-temp-buffer
@@ -862,29 +863,32 @@ saving time.
 #+BEGIN_SRC emacs-lisp :tangle no
   (defun my-eshell-today--sunrise-sunset-gnuplot (date ffam)
     "Generate vertical lines to represent sun rise and sunset on DATE."
-    (cl-flet ((to-hh:mm (hours)
-                (let* ((hh (floor hours))
-                       (mm (* (- hours hh) 60)))
-                  (format "%02d:%02d" hh mm))))
-      (let* ((sun-data (solar-sunrise-sunset date))
-             (dt-str   (apply #'format "%3$04d-%1$02d-%2$02d" date))
-             (sunrise  (concat dt-str "T" (to-hh:mm (car (nth 0 sun-data)))))
-             (sunset   (concat dt-str "T" (to-hh:mm (car (nth 1 sun-data)))))
-             (midday   (concat dt-str "T"
-                               (if (string-match-p "ST$" (cadar sun-data))
-                                   "12:00" "13:00"))))
+    (cl-flet ((to-hh:mm (hours &optional fmt)
+                (format-time-string (or fmt "%H:%M")
+                                    (* 3600 (nth 0 hours))
+                                    (or (nth 1 hours) (current-time-zone)))))
+      (let* ((sun-data  (solar-sunrise-sunset date))
+             (mid-data  (solar-exact-local-noon date))
+             (dt-str    (apply #'format "%3$04d-%1$02d-%2$02d" date))
+             (sunrise   (concat dt-str "T" (to-hh:mm (nth 0 sun-data))))
+             (sunset    (concat dt-str "T" (to-hh:mm (nth 1 sun-data))))
+             (midday    (concat dt-str "T" (to-hh:mm (list (nth 1 mid-data) nil))))
+             (mid-label (downcase (string-trim (to-hh:mm (list (nth 1 mid-data) nil) "%l:%M%p")))))
         (concat "set arrow from '" sunrise "', graph 0 to '" sunrise "', graph 1"
                 "  nohead linecolor rgb 'gray'\n"
                 "set label '\N{White Sun}' center at '" sunrise "', graph 1"
                 "  textcolor rgb 'yellow' font '" ffam ",16'\n"
-
+                ;;
                 "set arrow from '" sunset "', graph 0 to '" sunset "', graph 1"
                 "  nohead linecolor rgb 'gray'\n"
                 "set label '\N{Last Quarter Moon}' center at '" sunset "', graph 1"
                 "  textcolor rgb 'white' font '" ffam ",16'\n"
-
+                ;;
                 "set arrow from '" midday "', graph 0 to '" midday "', graph 1"
-                "  nohead dashtype '.' linecolor rgb 'gray'\n"))))
+                "  nohead dashtype '.' linecolor rgb 'gray'\n"
+                "set label '" mid-label "' center at '" midday "', graph 0"
+                "  textcolor rgb 'gray' font '" ffam ",8'\n"
+                ))))
 
 #+END_SRC
 
@@ -910,15 +914,11 @@ of interest and only label the the tide times.
               ")\n"
               "$TIDES << EOD\n"
               (dolist (tide tide-data (string-join (nreverse data-lines)))
-                ;; (push (format "%sT%s %6.3f \"%s %0.3f'\"\n"
-                (push (format "%sT%s %6.3f \"%0.1f'\"\n"
+                (push (format "%sT%s %6.3f %s \"%0.1f'\"\n"
                               (tide-date-str tide)
                               (tide-time24-str tide)
                               (tide-height tide)
-                              ;; (pcase (tide-type tide)
-                              ;;   ("H" "\N{Upwards White Arrow}")
-                              ;;   ("L" "\N{Downwards White Arrow}")
-                              ;;   (_   (tide-type tide)))
+                              (tide-type tide)
                               (tide-height tide))
                       data-lines))
               "EOD\n")))
