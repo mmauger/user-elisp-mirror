@@ -1,6 +1,6 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Thu Sep 12 01:38:15 EDT 2024>
+#+DATE: <Fri Oct  4 21:44:44 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -30,7 +30,8 @@ Include a file and try rendering it with Org markdown.
 
 #+END_SRC
 
-* Sort a list of strings
+* Compare a list of strings
+This is useful for sorting lists of string-lists.
 #+BEGIN_SRC emacs-lisp
   (defun string-list-lessp (a b)
     "Compare lists of strings A and B and return 'Is A < B?'"
@@ -68,6 +69,22 @@ Include a file and try rendering it with Org markdown.
          (rectangle-next-line -1)
          (kill-rectangle (point-min) (point)))
        (yank-rectangle)))
+
+#+END_SRC
+
+* Fetch a JSON file
+Fetch a file specified by an URL and interpret the response as a JSON
+file. The result of this function is designed for use by =let-alist=.
+#+BEGIN_SRC emacs-lisp
+  (defun my-fetch-json (url)
+    "Fetch URL and return the JSON data retrieved."
+    (with-temp-buffer
+      (insert-file-contents (url-file-local-copy url))
+      (goto-char (point-min))
+      (let ((json-object-type 'alist)
+            (json-array-type 'list) ;; so `let-alist' can be used on the result
+            (json-key-type nil))
+        (json-read))))
 
 #+END_SRC
 

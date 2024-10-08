@@ -57,5 +57,7 @@
       (setq mode (plist-get (symbol-plist mode) 'derived-mode-parent)))
     (nreverse mode-list)))
 
+(my-require 'my-email)
+
 (provide 'home-config)
 ;;; home-config.el ends here

@@ -1,6 +1,6 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Mon Sep 23 02:23:20 EDT 2024>
+#+DATE: <Mon Oct  7 15:12:25 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -237,7 +237,10 @@ physically and conceptually located.
                  "\n\n"
                  (my-eshell--divider)))))
         (t
-         (error "(XKCD is not available - %S.)" err)))))
+         (insert (propertize "\nXKCD is not available\n"
+                             'face '( :inherit warning ))
+                 err))))
+    )
 
 #+END_SRC
 
@@ -374,6 +377,9 @@ But appears that Emacs 30 is essentially equivalent, so this is disabled.
   (my-eshell-alias "cal"  "calendar")
   (my-eshell-alias ".."   "cd" "..")
   (my-eshell-alias "..."  "cd" "../..")
+
+  (my-eshell-alias "today" "(my-today)")
+
 #+END_SRC
 
 *** SQL invocation

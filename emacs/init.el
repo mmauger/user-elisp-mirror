@@ -27,6 +27,27 @@
 
 ;;; Code:
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; check acceptable load suffixes
+(defvar my-auto-compression-mode  auto-compression-mode)
+(defvar my-load-file-rep-suffixes load-file-rep-suffixes)
+(message "📜 %s: load-file-rep-suffixes=%S  auto-compression-mode=%S 🥺"
+         "init" load-file-rep-suffixes auto-compression-mode)
+(defun my-check-load-suffixes (fn)
+  "Verify `load-file-rep-suffixes' is not just a list of the empty string."
+  (if (and (equal my-auto-compression-mode  auto-compression-mode)
+           (equal my-load-file-rep-suffixes load-file-rep-suffixes))
+      nil
+      ;; (message "📜 %s: load-file-rep-suffixes=%S  auto-compression-mode=%S ✅"
+      ;;          (file-name-nondirectory fn) load-file-rep-suffixes auto-compression-mode)
+    (message "📜 %s: load-file-rep-suffixes=%S  auto-compression-mode=%S ❌"
+             (file-name-nondirectory fn) load-file-rep-suffixes auto-compression-mode)
+    (message "⮱ loading: %s" fn)
+    (auto-compression-mode -1)
+    (auto-compression-mode my-auto-compression-mode)))
+(add-hook 'after-load-functions #'my-check-load-suffixes)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (require 'org)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -49,9 +70,9 @@
     (when (or (my--seq-rfind data '...)
               (my--seq-rfind data '\...))
       (error "❗org-persist in data: %S" data))
-    (message "📜 calling %S" orig-func)
+    (message "📜 calling %S" (if (symbolp orig-func) orig-func "(org-persist--write-elisp-file)"))
     (apply orig-func file data others)
-    (message "📜 returned from %S" orig-func)
+    (message "📜 returned from %S" (if (symbolp orig-func) orig-func "(org-persist--write-elisp-file)"))
     (if (file-exists-p file)
         (let ((file-data (with-temp-buffer
                            (insert-file-contents file)
@@ -84,19 +105,7 @@ configures Emacs for the \"XYZ\" enviironment.")
   "Directory where my configuration files are located.")
 
 ;; add my init dir and subdirs to the start of the `load-path'
-(setq load-path
-      (let* ((save-load-path    load-path)
-             (load-path         nil)
-             (default-directory my-init-dir-name)
-             (normal-top-level-add-subdirs-inode-list nil))
-
-        (normal-top-level-add-subdirs-to-load-path)
-        (add-to-list 'load-path my-init-dir-name)
-        (mapc
-         (lambda (p)
-           (add-to-list 'load-path p t))
-         save-load-path)
-        load-path))
+(add-to-list 'load-path (expand-file-name my-init-dir-name))
 
 ;; make sure our Library Of Babel has been loaded into `org-babel-library-of-babel'
 (require 'ob-lob)
