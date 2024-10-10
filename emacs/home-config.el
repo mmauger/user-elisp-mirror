@@ -57,6 +57,9 @@
       (setq mode (plist-get (symbol-plist mode) 'derived-mode-parent)))
     (nreverse mode-list)))
 
+;; Load up my edits
+(load-file "~/Projects/emacs/lisp/progmodes/sql.el")
+
 (my-require 'my-email)
 
 (provide 'home-config)
