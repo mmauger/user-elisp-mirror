@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Oct  7 20:25:16 EDT 2024>
+#+DATE: <Wed Oct  9 13:52:31 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -2216,6 +2216,37 @@ simulate the embedded commas.
     )
 #+END_SRC
 
+** Dired
+#+BEGIN_SRC emacs-lisp
+  (use-package emacs
+    :config
+    (require 'dired)
+    (put 'dired-find-alternate-file 'disabled nil)
+
+    (defun my-dired-find-file ()
+      "If dired file is a directory, then open in place, otherwise find-file."
+      (interactive)
+      (let ((file (dired-get-file-for-visit)))
+        (if (file-directory-p file)
+  	  (dired-find-alternate-file)
+          (dired-find-file))))
+
+    ;; From https://www.emacswiki.org/emacs/OperatingOnFilesInDired 6/25/2020
+    (defvar my-external-open (or (executable-find "xdg-open")
+  			       (executable-find "open")))
+    (defun my-dired-external-open-file ()
+      "In dired, externally open the file named on this line."
+      (interactive)
+      (let* ((file (dired-get-filename nil t)))
+        (call-process my-external-open nil 0 nil file)))
+
+    :bind ( :map dired-mode-map
+  	  ("\C-m" . my-dired-find-file)
+  	  ("\C-return" . my-dired-external-open-file))
+    )
+
+#+END_SRC
+
 ** Dired GIT Info
 #+BEGIN_SRC emacs-lisp
   (use-package dired-git-info
@@ -2304,11 +2335,11 @@ Narrow dired to match filter
       "Set the indent-guides fonts to make them visible."
       (set-face-attribute 'highlight-indent-guides-stack-even-face
                           frame
-                          ;; :foreground "grey65"
+                          :foreground "grey65"
                           :inherit 'fixed-pitch)
       (set-face-attribute 'highlight-indent-guides-stack-odd-face
                           frame
-                          ;; :foreground "yellow"
+                          :foreground "yellow"
                           :inherit 'fixed-pitch))
 
     :config
@@ -2446,6 +2477,34 @@ Make sure all scripts witha shebang line are made executable
       ))
 #+END_SRC
 
+** COMMENT AI Code Assistant
+This is an initial test of embedding AI into the development process.
+
+To use ~aider~, we must first install it with:
+#+begin_example
+  python -m pip install -U aider-chat
+#+end_example
+
+#+BEGIN_SRC emacs-lisp
+      (use-package aider
+        ;; buggy--
+        ;;  + references to deepseek,
+        ;;  + missing requires of comint, which-func,
+        ;;  + generates rate errors on ChatGPT on first request
+        :disabled
+        :vc (:url "https://github.com/tninja/aider.el")
+        :init
+        (setq deepseek-api-key nil
+              aider-args '("--model" "gpt-4o-mini"))
+        (setenv "OPENAI_API_KEY"
+                (let ((secret (auth-source-search :host "openai.com"
+                                                  :user "openai.e5d3g@aleeas.com")))
+                  (when (and secret (not (cdr secret)))
+                    (funcall (plist-get (car secret) :secret)))))
+        :bind ("C-c a" . aider-transient-menu))
+
+#+END_SRC
+
 ** Client/Server mode
 Enable use of =emacsclient= with this Emacs instance.
 #+BEGIN_SRC emacs-lisp
@@ -2461,28 +2520,14 @@ Enable use of =emacsclient= with this Emacs instance.
 Custom configuration for =sql=.  This will eventually feed changes to be
 made to the distributed module.
 
-*** =sql.el= changes
-#+BEGIN_SRC emacs-lisp
-  (use-package sql
-    :config
-    (defun sql-add-connection (connection params)
-      "Add a new connection to `sql-connection-alist'.
-
-  If CONNECTION already exists, it is replaced with PARAMS."
-      (setq sql-connection-alist
-            (assoc-delete-all connection sql-connection-alist))
-      (push
-       (cons connection params)
-       sql-connection-alist)))
-#+END_SRC
-
 *** PostgreSQL configuration
 Common configuration settings.
 
 **** Missed PostgreSQL settings
 #+BEGIN_SRC emacs-lisp
   (use-package sql
-    :init
+    :disabled
+    :config
     (setenv "PGUSER" "mmauger")
     (setq sql-product 'postgres)
     (sql-set-product-feature 'postgres :prompt-length 0)
@@ -2671,6 +2716,7 @@ Or, ~eshell~ within a project
 
 #+END_SRC
 
+
 ** Org Mode
 #+BEGIN_SRC emacs-lisp
   (message "M Y - O R G")
@@ -2774,6 +2820,7 @@ Get the URL as follows:
 
 #+END_SRC
 
+
 ** Guile
 Support for GNU Guile/Scheme scripting.
 
@@ -2807,6 +2854,7 @@ version 2.0.9 which is lacking support in Geiser.
       ))
 #+END_SRC
 
+
 * Re-establist compression
 For some reason the ~.gz~ suffix is not being recognized after my
 config. I believe it is caused by an add-in since, I do not think, I
@@ -2817,6 +2865,7 @@ reestablish the ~gzip~ recognition.
   (auto-compression-mode -1)
   (auto-compression-mode +1)
 #+END_SRC
+
 
 * COMMENT Powersets
 Generate all combinations of members of a list
@@ -2832,6 +2881,7 @@ Generate all combinations of members of a list
                    (cons (car list) e))
                  ps)))))
 #+END_SRC
+
 
 * The End
 #+BEGIN_SRC emacs-lisp :noweb tangle
