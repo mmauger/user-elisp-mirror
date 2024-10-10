@@ -1,6 +1,6 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Tue Oct  8 14:20:12 EDT 2024>
+#+DATE: <Thu Oct 10 19:32:20 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -34,6 +34,9 @@ tidal chart.
 Get my library functions loaded
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-lib)
+
+  (require 'calendar)
+  (require 'diary-lib)
 
   (use-package gnuplot-mode)
   (use-package graphviz-dot-mode)
@@ -102,6 +105,7 @@ dedicated window on demand.
         ;;   (replace-match ""))
         (shrink-window-if-larger-than-buffer)
         (goto-char (point-min))
+        (font-lock-mode +1)
         (read-only-mode +1))
       (display-buffer buf #'display-buffer-pop-up-window)
       buf))
@@ -130,7 +134,6 @@ dedicated window on demand.
         ;; Add some lines and return it
         (goto-char (point-max))
         (insert "\n\n")
-        (font-lock-update) (font-lock-ensure)
         (buffer-substring (point-min) (point-max)))))
 
 #+END_SRC
@@ -183,11 +186,18 @@ anticipate life…
     (unless (car (diary-display-no-entries)) ; no entries
       (with-current-buffer my-eshell-today--diary-buffer
         (let ((date (list 0 0 0))
+              (nentries nil)
               holiday-list cc)
           (dolist (entry diary-entries-list)
             (unless (calendar-date-equal date (car entry))
-              (setq date (car entry))
-              (setq holiday-list (calendar-check-holidays date))
+              (when nentries
+                (when (zerop nentries)
+                  (insert (propertize "(nothing scheduled)"
+                                      'font-lock-face '(:slant italic))
+                          ?\n)))
+              (setq date (car entry)
+                    nentries 0
+                    holiday-list (calendar-check-holidays date))
               (when-let ((lunar (my-eshell-today--lunar-cycle date)))
                 (push lunar holiday-list))
               ;; Display the date (and holidays)
@@ -202,14 +212,14 @@ anticipate life…
               (insert ?\n))
             ;; Display the diary entry
             (let ((this-entry (nth 1 entry)))
-              (insert
-               (if (string-empty-p this-entry)
-                   (propertize "(nothing scheduled)"
-                               'font-lock-face 'italic
-                               'face 'italic
-                               'fontified t)
-                 (my-eshell-today--diary-format-time this-entry))
-               ?\n)))))))
+              (unless (string-empty-p this-entry)
+                (insert (my-eshell-today--diary-format-time this-entry) ?\n)
+                (cl-incf nentries))))
+          (when nentries
+            (when (zerop nentries)
+              (insert (propertize "(nothing scheduled)"
+                                  'font-lock-face '(:slant italic))
+                      ?\n)))))))
 
 #+END_SRC
 
@@ -220,28 +230,30 @@ reformatted into the format configured by
 #+NAME: diary-format-time
 #+BEGIN_SRC emacs-lisp
   (defun my-eshell-today--diary-format-time (entry)
-    "Reformat times at the beginning of ENTRY to use the standard format
-  specified by `calendar-time-display-form'."
-    (cl-flet ((pretty-time (tm)
-                (solar-time-string
-                 (let ((hhmm (string-split tm ":")))
-                   (+ (string-to-number (car hhmm))
-                      (/ (string-to-number (cadr hhmm)) 60)))
-                 nil)))
+    "Reformat times in ENTRY to use the standard format specified by
+  `calendar-time-display-form'."
+    (cl-flet ((display-time (tm)
+                (let* ((hhmm (diary-entry-time tm))
+                       (hh   (/ hhmm 100))
+                       (mm   (% hhmm 100)))
+                  (if (= hhmm diary-unknown-time)
+                      tm
+                    (solar-time-string (+ hh (/ mm 60.0)) nil)))))
       (if (string-match
-           (rx-let ((hh:mm-rx (seq (? (any ?\s (?0 . ?2))) digit ":" (any (?0 . ?5)) digit)))
-             (rx bos
-                 (group-n 1 hh:mm-rx)
-                 (? "-" (group-n 2 hh:mm-rx))
-                 " " (group-n 3 (0+ anychar))
-                 eos))
+           (rx (or bos (* space))
+               (group-n 1 (regexp diary-time-regexp))
+               (? "-" (group-n 2 (regexp diary-time-regexp)))
+               " " (group-n 3 (0+ anychar))
+               eos)
            entry)
-          (let ((g1 (match-string 1 entry))
-                (g2 (match-string 2 entry))
-                (g3 (match-string 3 entry)))
-            (concat (if g1 (pretty-time g1) g1)
-                    (if g2 (concat "-" (pretty-time g2)) g2)
-                    (if g3 (concat " " g3) g3)))
+          (let ((stime (match-string 1 entry))
+                (etime (match-string 2 entry))
+                (desc  (match-string 3 entry)))
+            (concat (propertize (concat (display-time stime)
+                                        (when etime
+                                          (concat "-" (display-time etime))))
+                                'face 'diary-time)
+                    (concat " " desc)))
         entry)))
 
 #+END_SRC
@@ -379,7 +391,7 @@ on those used by NWS on [[weather.gov]], they are not as fine-grained as
 those on the website.
 
 #+NAME: weather-temperature-color
-#+BEGIN_SRC emacs-lisp
+#+BEGIN_SRC emacs-lisp :tangle no
   (defun my-eshell-today--temperature-color (temp-f)
     "Background color to be applicable to TEMP-F."
     (let ((temp/10 (floor (/ temp-f 10))))
