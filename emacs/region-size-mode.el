@@ -20,50 +20,32 @@
 
 ;;; Commentary:
 
-;; Add lighter to mode line to display region size
+;; Adds a lighter to mode line to display region size
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'rect)
 
 (define-minor-mode region-size-mode
-  "Toggle Region Size Mode With arg, turn Region Size mode on iff
-arg is positive.  When Region Size mode is enabled, the size of
-the selected region is displayed on the mode line."
+  "Toggle Region Size Mode With arg, turn mode on iff arg is positive.
+When Region Size mode is enabled, the size of the selected region is
+displayed on the mode line."
   :init-value t
   :group 'region-size)
 
-;; (defcustom region-size-use-unicode-punctuation t
-;;   "When non-nil, use Unicode characters to decorate indicator in mode-line."
-;;   :type 'boolean
-;;   :group 'region-size)
-
-;; (defun region-size--punct (fancy alt-str)
-;;   "Return Unicode FANCY character or fallback ALT-STR."
-;;   (if region-size-use-unicode-punctuation
-;;       (if (eval (append '(and) (mapcar (lambda (ch) (char-displayable-p ch)) fancy)))
-;;           fancy)
-;;     alt-str)
-;;   alt-str)
-
 (defcustom region-size-enclose-selection
-  ;; (list (region-size--punct "\N{HALFWIDTH LEFT CORNER BRACKET}"  "[")
-  ;;       (region-size--punct "  "  " /")
-  ;;       (region-size--punct "\N{HALFWIDTH RIGHT CORNER BRACKET}" "]"))
-  (list "\N{HALFWIDTH LEFT CORNER BRACKET}"
+  (list "\N{Halfwidth Left Corner Bracket}"
         " /"
-        "\N{HALFWIDTH RIGHT CORNER BRACKET}")
+        "\N{Halfwidth Right Corner Bracket}")
   "List of displayed selection open, separator, and close tokens."
   :type '(list string string string)
   :group 'region-size)
 
 (defcustom region-size-enclose-rectangle-selection
-  ;; (list (region-size--punct "\N{LEFT WHITE SQUARE BRACKET}"      "[[")
-  ;;       (region-size--punct " \N{VECTOR OR CROSS PRODUCT} "      " x ")
-  ;;       (region-size--punct "\N{RIGHT WHITE SQUARE BRACKET}"     "]]"))
-  (list "\N{LEFT WHITE SQUARE BRACKET}"
-        " \N{VECTOR OR CROSS PRODUCT} "
-        "\N{RIGHT WHITE SQUARE BRACKET}")
+  (list "\N{Left White Square Bracket}"
+        " \N{Vector Or Cross Product} "
+        "\N{Right White Square Bracket}")
   "List of displayed rectangular selection open, separator, and close tokens."
   :type '(list string string string)
   :group 'region-size)
