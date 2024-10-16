@@ -29,21 +29,32 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; check acceptable load suffixes
-(defvar my-auto-compression-mode  auto-compression-mode)
-(defvar my-load-file-rep-suffixes load-file-rep-suffixes)
-(message "📜 %s: load-file-rep-suffixes=%S  auto-compression-mode=%S 🥺"
-         "init" load-file-rep-suffixes auto-compression-mode)
-(defun my-check-load-suffixes (fn)
-  "Verify `load-file-rep-suffixes' is not just a list of the empty string."
+(load-file "~/Projects/emacs/lisp/jka-cmpr-hook.el")
+(load-file "~/Projects/emacs/lisp/jka-compr.el")
+(load-file "~/Projects/emacs/lisp/url/url-domsuf.el")
+
+(defvar my-auto-compression-mode   nil)
+(defvar my-load-file-rep-suffixes  nil)
+(defvar my-jka-compr-load-suffixes nil)
+(message "📜 init: auto-compression-mode=%S  load-file-rep-suffixes=%S  jka-compr-load-suffixes=%S  🥺"
+         (setq my-auto-compression-mode   auto-compression-mode)
+         (setq my-load-file-rep-suffixes  (seq-copy load-file-rep-suffixes))
+         (setq my-jka-compr-load-suffixes (seq-copy jka-compr-load-suffixes)))
+
+(defun my-check-load-suffixes (fn &optional loc)
+  "Verify compression settings after FN (or at LOC) is loaded."
   (if (and (equal my-auto-compression-mode  auto-compression-mode)
-           (equal my-load-file-rep-suffixes load-file-rep-suffixes))
-      nil
-      ;; (message "📜 %s: load-file-rep-suffixes=%S  auto-compression-mode=%S ✅"
-      ;;          (file-name-nondirectory fn) load-file-rep-suffixes auto-compression-mode)
-    (message "📜 %s: load-file-rep-suffixes=%S  auto-compression-mode=%S ❌"
-             (file-name-nondirectory fn) load-file-rep-suffixes auto-compression-mode)
+           (equal my-load-file-rep-suffixes load-file-rep-suffixes)
+           (equal my-jka-compr-load-suffixes jka-compr-load-suffixes))
+      ;; nil
+      (message "📜 %s: auto-compression-mode=%S  load-file-rep-suffixes=%S  jka-compr-load-suffixes=%S  ✅"
+               (if fn (file-name-nondirectory fn) loc) auto-compression-mode load-file-rep-suffixes jka-compr-load-suffixes)
+    (message "📜 %s: auto-compression-mode=%S%s  load-file-rep-suffixes=%S%s  jka-compr-load-suffixes=%S%s  ❌"
+             (if fn (file-name-nondirectory fn) loc)
+             auto-compression-mode    (if (equal my-auto-compression-mode   auto-compression-mode)   "" (format "❗[%S]" my-auto-compression-mode))
+             load-file-rep-suffixes   (if (equal my-load-file-rep-suffixes  load-file-rep-suffixes)  "" (format "❗[%S]" my-load-file-rep-suffixes))
+             jka-compr-load-suffixes  (if (equal my-jka-compr-load-suffixes jka-compr-load-suffixes) "" (format "❗[%S]" my-jka-compr-load-suffixes)))
     (message "⮱ loading: %s" fn)
-    (auto-compression-mode -1)
     (auto-compression-mode my-auto-compression-mode)))
 (add-hook 'after-load-functions #'my-check-load-suffixes)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -130,10 +141,13 @@ configures Emacs for the \"XYZ\" enviironment.")
       (_     (load-file file-name)))))
 (defalias 'my-load-init-file #'my-load-file)
 
-(defun my-require (my-feature)
-  "Load MY-FEATURE; generate from .org if necessary."
+(defun my-require (my-feature &optional force)
+  "Load MY-FEATURE; generate from .org if necessary.
+
+If FORCE is non-nil, load even if it already has been."
   (let ((file-name my-feature))
-    (unless (and (symbolp my-feature)
+    (unless (and (not force)
+                 (symbolp my-feature)
                  (memq my-feature features))
       (when (symbolp my-feature)
         (setq file-name (symbol-name my-feature)))
@@ -143,7 +157,7 @@ configures Emacs for the \"XYZ\" enviironment.")
             (my-load-file org-file)
           (my-load-file (concat file-name ".el")))))))
 
-(my-load-file "my-config.org")
-(my-load-file (concat my-config-env "-config"))
+(my-require "my-config")
+(my-require (concat my-config-env "-config"))
 
 ;;; init.el ends here

@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Oct  9 13:52:31 EDT 2024>
+#+DATE: <Wed Oct 16 16:08:16 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -141,6 +141,10 @@ the message with an indicator character.
 
 #+BEGIN_SRC emacs-lisp
   (require 'backtrace)
+
+  ;; Make sure we don't loose any messages
+  (setq messages-buffer-max-lines t)
+  (my-check-load-suffixes nil "my-config.org")
 
   (defun my-trace-frame ()
     "Display the meaningful caller."
