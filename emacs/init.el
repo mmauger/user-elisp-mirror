@@ -27,38 +27,6 @@
 
 ;;; Code:
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; check acceptable load suffixes
-(load-file "~/Projects/emacs/lisp/jka-cmpr-hook.el")
-(load-file "~/Projects/emacs/lisp/jka-compr.el")
-(load-file "~/Projects/emacs/lisp/url/url-domsuf.el")
-
-(defvar my-auto-compression-mode   nil)
-(defvar my-load-file-rep-suffixes  nil)
-(defvar my-jka-compr-load-suffixes nil)
-(message "📜 init: auto-compression-mode=%S  load-file-rep-suffixes=%S  jka-compr-load-suffixes=%S  🥺"
-         (setq my-auto-compression-mode   auto-compression-mode)
-         (setq my-load-file-rep-suffixes  (seq-copy load-file-rep-suffixes))
-         (setq my-jka-compr-load-suffixes (seq-copy jka-compr-load-suffixes)))
-
-(defun my-check-load-suffixes (fn &optional loc)
-  "Verify compression settings after FN (or at LOC) is loaded."
-  (if (and (equal my-auto-compression-mode  auto-compression-mode)
-           (equal my-load-file-rep-suffixes load-file-rep-suffixes)
-           (equal my-jka-compr-load-suffixes jka-compr-load-suffixes))
-      ;; nil
-      (message "📜 %s: auto-compression-mode=%S  load-file-rep-suffixes=%S  jka-compr-load-suffixes=%S  ✅"
-               (if fn (file-name-nondirectory fn) loc) auto-compression-mode load-file-rep-suffixes jka-compr-load-suffixes)
-    (message "📜 %s: auto-compression-mode=%S%s  load-file-rep-suffixes=%S%s  jka-compr-load-suffixes=%S%s  ❌"
-             (if fn (file-name-nondirectory fn) loc)
-             auto-compression-mode    (if (equal my-auto-compression-mode   auto-compression-mode)   "" (format "❗[%S]" my-auto-compression-mode))
-             load-file-rep-suffixes   (if (equal my-load-file-rep-suffixes  load-file-rep-suffixes)  "" (format "❗[%S]" my-load-file-rep-suffixes))
-             jka-compr-load-suffixes  (if (equal my-jka-compr-load-suffixes jka-compr-load-suffixes) "" (format "❗[%S]" my-jka-compr-load-suffixes)))
-    (message "⮱ loading: %s" fn)
-    (auto-compression-mode my-auto-compression-mode)))
-(add-hook 'after-load-functions #'my-check-load-suffixes)
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 (require 'org)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

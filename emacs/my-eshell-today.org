@@ -1,6 +1,6 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Wed Oct 16 16:34:46 EDT 2024>
+#+DATE: <Wed Oct 16 19:35:08 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -40,7 +40,6 @@ Get my library functions loaded
 
   (use-package gnuplot)                   ; `gnuplot.el' is replacement for `gnuplot-mode.el'
   (use-package graphviz-dot-mode)
-  (📜 "font-lock-reference-face=%S" (symbol-plist 'font-lock-reference-face))
   (defvar font-lock-reference-face 'font-lock-reference-face)
 
   ;; Create folder for our generated graphic files

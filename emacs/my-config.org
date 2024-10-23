@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Oct 16 16:08:16 EDT 2024>
+#+DATE: <Thu Oct 17 23:39:22 EDT 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -144,7 +144,6 @@ the message with an indicator character.
 
   ;; Make sure we don't loose any messages
   (setq messages-buffer-max-lines t)
-  (my-check-load-suffixes nil "my-config.org")
 
   (defun my-trace-frame ()
     "Display the meaningful caller."
@@ -692,6 +691,15 @@ type of file/mode.
   (auto-insert-mode +1)
 #+END_SRC
 
+*** Go To (web) address
+Always highlight web addresses, but in programming buffers, only
+highlight them in strings and comments.
+#+BEGIN_SRC emacs-lisp
+  (require 'goto-addr)
+  (global-goto-address-mode +1)
+  (add-hook 'prog-code-hook #'goto-address-prog-mode)
+
+#+END_SRC
 *** Delete Selection
 Delete selected text when we type text.
 #+BEGIN_SRC emacs-lisp
@@ -745,11 +753,11 @@ whitespace and make sure that files end in newlines.
     (([(shift f12)] . whitespace-mode)))
 #+END_SRC
 
-*** Pretty print in *​scratch* buffer
-In *​scratch* buffer:
+*** Pretty print in ~*​scratch*~ buffer
+In ~*​scratch*~ buffer:
 - =C-x C-e= will show truncated evaluation in the message line
 - =C-j= will pretty print the result of the evaluated expression in the
-  *​scratch* buffer itself
+  ~*​scratch*~ buffer itself
 
 #+BEGIN_SRC emacs-lisp
   (setq eval-expression-print-length 12
@@ -2524,6 +2532,44 @@ Enable use of =emacsclient= with this Emacs instance.
 Custom configuration for =sql=.  This will eventually feed changes to be
 made to the distributed module.
 
+*** List defined connections
+#+BEGIN_SRC emacs-lisp
+  (defun sql-get-connection-setting (connection setting)
+    "Fetch the SETTING from CONNECTION."
+    (let* ((conn (cond
+                  ((listp connection)
+                   (cond
+                    ((listp (car connection)) connection)
+                    ((stringp (car connection)) (cdr connection))))
+                  ((stringp connection) (cdr (assoc-string connection connection)))))
+           (value (assq setting conn)))
+      (pcase value
+        (`(quote ,prod) prod)
+        ((rx bos "'") (intern (substring (symbol-name value) 1)))
+        ((pred symbolp) value)
+        (_ value))))
+
+  (defun sql-list-connections (&optional name-re)
+    "List all connection whose name matches NAME-RE."
+    (let (connections)
+      (dolist (c sql-connection-alist (nreverse connections))
+        (let* ((name (car c))
+               (conn (cdr c))
+               (sql-user "")
+               (sql-database "")
+               (sql-server "")
+               (sql-port 0))
+          (let `,(mapcar (lambda (s) (list s (sql-get-connection-setting conn s))) conn)
+            (📜 "%S" (list sql-product sql-server sql-port sql-database sql-user))
+            (push
+             (format "<%s>  %s:%s"
+                     name
+                     (sql-get-product-feature pproduct :name)
+                     (sql-make-alternate-buffer-name pproduct))
+             connections))))))
+
+#+END_SRC
+
 *** PostgreSQL configuration
 Common configuration settings.
 
@@ -2723,7 +2769,6 @@ Or, ~eshell~ within a project
 
 ** Org Mode
 #+BEGIN_SRC emacs-lisp
-  (message "M Y - O R G")
   (my-require 'my-org)
 #+END_SRC
 
