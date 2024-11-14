@@ -1,6 +1,6 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Thu Sep 12 01:39:14 EDT 2024>
+#+DATE: <Wed Nov  6 14:09:41 EST 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -76,7 +76,7 @@ The URL string with =%s= for the URL encoded search string.
 
 #+END_SRC
 
-** Default web search context
+** Web search context
 This is a buffer local string that initializes the search string to
 simplify establishing the context of the search.
 #+BEGIN_SRC emacs-lisp
@@ -87,15 +87,34 @@ simplify establishing the context of the search.
 
 *** Set search prefix in different modes
 #+BEGIN_SRC emacs-lisp
+  (defun my-websearch-set-context (&rest context)
+    "Set the WebSearch context based on the CONTEXT items."
+    (let ((first-context (or (car context)
+                             (default-value 'my-websearch-context)))
+          (rest-context  (cdr context)))
+      (setq-local my-websearch-context
+                  (string-trim
+                   (mapconcat (lambda (cxt) (prin1-to-string cxt t))
+                              (cons first-context rest-context)
+                              " ")))))
+
   (mapc (lambda (mode-search)
-          (add-hook (car mode-search)
-                    `(lambda ()
-                       (unless (local-variable-p 'my-websearch-context)
-                         (setq-local my-websearch-context ,(cdr mode-search))))))
-        '((prog-mode-hook  . (format "%s %s" (default-value 'my-websearch-context) major-mode))
-          (text-mode-hook  . (format "%s %s" (default-value 'my-websearch-context) major-mode))
-          (shell-mode-hook . (file-name-nondirectory sh-shell-file))
-          (sql-mode-hook   . (sql-get-product-feature sql-product :name))))
+          "Add MODE-SEARCH as web search context."
+          (let* ((mode (car mode-search))
+                 (hook (intern (format "%s-hook" mode)))
+                 (context (cdr mode-search)))
+            (unless (eq (plist-get (symbol-plist hook) 'custom-type) 'hook)
+              (error "%S is not a hook for setting the web search context" hook))
+            (add-hook hook `(lambda () (my-websearch-set-context ,@context)))))
+        '((emacs-lisp-mode        nil "elisp")
+          (lisp-interaction-mode  nil "elisp")
+          (shell-mode             system-type
+                                  (file-name-nondirectory sh-shell-file))
+          (sql-interactive-mode   (sql-get-product-feature sql-product :name)
+                                  (sql-get-product-feature sql-product :sqli-program))
+          (sql-mode               (sql-get-product-feature sql-product :name))
+          (prog-mode              nil major-mode)
+          (text-mode              nil major-mode)))
 
 #+END_SRC
 
@@ -105,8 +124,9 @@ simplify establishing the context of the search.
 
   (defun my-websearch-ask-query ()
     "Prompt the user for a query string."
-    (let ((ival (when my-websearch-context
-                  (format "%s " my-websearch-context))))
+    (let ((ival (when (and my-websearch-context
+                           (not (string-empty-p my-websearch-context)))
+                  (concat my-websearch-context "\s"))))
       (string-trim
        (read-from-minibuffer "Query: " ival nil nil 'my-websearch-history ival))))
 
@@ -121,6 +141,7 @@ simplify establishing the context of the search.
        (assoc my-websearch-browser
               my-websearch-browser-alist
               (if use-alt-browser #'neq #'eq)))))
+
 #+END_SRC
 
 ** Run a Web Search
@@ -133,6 +154,20 @@ simplify establishing the context of the search.
            (query (url-build-query-string `(("q" ,(downcase raw-query))))))
       (funcall browser (concat my-websearch-query "?" query))))
   (define-key global-map [f7] #'my-websearch-run-query)
+
+#+END_SRC
+
+** In PostgreSQL buffers, use ~pgdoc.link~ to search the documentation
+#+BEGIN_SRC emacs-lisp
+  (defun my-websearch-use-pgdoc.link ()
+    "Buffer hook to use `pgdoc.link' for PostgreSQL searches."
+    (when (and (derived-mode-p '(sql-mode sql-interactive-mode))
+               (memq sql-product '(postgres postgresql)))
+      (setq-local my-websearch-query "https://pgdoc.link/"
+                  my-websearch-context "")))
+
+  (add-hook 'sql-mode-hook             #'my-websearch-use-pgdoc.link 90)
+  (add-hook 'sql-interactive-mode-hook #'my-websearch-use-pgdoc.link 90)
 
 #+END_SRC
 
