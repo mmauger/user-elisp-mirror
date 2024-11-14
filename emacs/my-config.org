@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Oct 17 23:39:22 EDT 2024>
+#+DATE: <Wed Nov 13 20:19:27 EST 2024>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -53,6 +53,7 @@ Load up libraries we know we need.
   (require 'org)                                ; we know its loaded, but still…
 
   (my-require 'my-lib)
+
 #+END_SRC
 
 
@@ -60,6 +61,7 @@ And we should make sure that we know who we are
 #+BEGIN_SRC emacs-lisp
   (setq user-full-name    "<<config("author")>>"
         user-mail-address "<<config("email")>>")
+
 #+END_SRC
 
 
@@ -82,6 +84,7 @@ archive.
   (setq package-archive-priorities '(("gnu" . 100)
                                      ("melpa" . 20)
                                      ("melpa-dev" . 10)))
+
 #+END_SRC
 
 ** Initialize the Package Manager
@@ -131,6 +134,7 @@ configuration and removed from the custom file.
   (setq custom-file (locate-library "my-custom"))
   (when (and custom-file (file-exists-p custom-file))
     (load custom-file))
+
 #+END_SRC
 
 
@@ -141,9 +145,6 @@ the message with an indicator character.
 
 #+BEGIN_SRC emacs-lisp
   (require 'backtrace)
-
-  ;; Make sure we don't loose any messages
-  (setq messages-buffer-max-lines t)
 
   (defun my-trace-frame ()
     "Display the meaningful caller."
@@ -304,18 +305,21 @@ Some basic set-up for our display.
     :config
     (diminish 'auto-fill-function)
     (diminish 'flyspell-mode))
+
 #+END_SRC
 
 *** Tool Bar
 #+BEGIN_SRC emacs-lisp
   ;; Disable Tool bar
   (tool-bar-mode -1)
+
 #+END_SRC
 
 *** Menu Bar
 #+BEGIN_SRC emacs-lisp
   ;; Enable Menu bar (good for explorartion)
   (menu-bar-mode +1)
+
 #+END_SRC
 
 *** Scroll Bar
@@ -324,6 +328,7 @@ Some basic set-up for our display.
   (require 'scroll-bar)
   (scroll-bar-mode +1)
   (set-scroll-bar-mode 'left)
+
 #+END_SRC
 
 *** Tool Tip
@@ -331,12 +336,7 @@ Some basic set-up for our display.
   ;; Disable Tool tips
   (require 'tooltip)
   (tooltip-mode -1)
-#+END_SRC
 
-*** Tab Bar
-#+BEGIN_SRC emacs-lisp
-  ;; Enable Tab bar
-  (tab-bar-mode +1)
 #+END_SRC
 
 *** Visible Bell
@@ -345,6 +345,7 @@ sound.
 
 #+BEGIN_SRC emacs-lisp
   (setq visible-bell t)
+
 #+END_SRC
 
 *** Ruler
@@ -352,16 +353,18 @@ sound.
   (use-package ruler-mode
     :init
     (setq ruler-mode-set-goal-column-ding-flag nil
-	  ruler-mode-show-tab-stops t)
+  	ruler-mode-show-tab-stops t)
 
     :hook (prog-mode))
+
 #+END_SRC
 
 *** Mouse Avoidance
 Make sure the mouse cursor stays out of our way
 #+BEGIN_SRC emacs-lisp
   (require 'avoid)
-  (mouse-avoidance-mode 'exile)
+  (mouse-avoidance-mode 'banish)
+
 #+END_SRC
 
 *** Mouse Disable
@@ -380,6 +383,7 @@ And disable the mouse entirely in a text/programming buffer
 
   (add-hook 'text-mode-hook #'my-disable-mouse)
   (add-hook 'prog-mode-hook #'my-disable-mouse)
+
 #+END_SRC
 
 *** Scrolling and Refresh
@@ -397,6 +401,7 @@ And disable the mouse entirely in a text/programming buffer
 
   (add-hook 'comint-mode-hook #'my-shell-scrolling)
   (add-hook 'eshell-mode-hook #'my-shell-scrolling)
+
 #+END_SRC
 
 *** Highlight current line
@@ -404,11 +409,13 @@ And disable the mouse entirely in a text/programming buffer
   (use-package emacs
     :hook ((text-mode prog-mode) . hl-line-mode)
     )
+
 #+END_SRC
 
 *** Column Numbers
 #+BEGIN_SRC emacs-lisp
   (column-number-mode +1)
+
 #+END_SRC
 
 *** Display Region Size
@@ -417,6 +424,7 @@ line.
 #+BEGIN_SRC emacs-lisp
   (require 'region-size-mode)
   (region-size-mode +1)
+
 #+END_SRC
 
 *** EOL indicators
@@ -433,6 +441,7 @@ delimiter.
       (let ((sp " ")) ; "\N{THIN SPACE}"
         (set (car eol) (concat sp (cdr eol) sp))))
     )
+
 #+END_SRC
 
 *** Text cursor color and shape
@@ -444,7 +453,7 @@ identifies the state for the user.
   ;; Transform colors based on FUNC
   (defun my-color-adjust (func color pct)
     "Call FUNC with COLOR and PCT arguments."
-    (when-let
+    (when-let*
         ((rgb  (color-name-to-rgb color))
          (hsl  (apply #'color-rgb-to-hsl rgb))
          (h    (nth 0 hsl))
@@ -550,6 +559,7 @@ Adjust the cursor depending on where we are.
 Skip the initial splash screen.
 #+BEGIN_SRC emacs-lisp
   (setq inhibit-startup-screen t)
+
 #+END_SRC
 
 
@@ -558,12 +568,14 @@ Skip the initial splash screen.
 Disable the creation of lock files (~#filename#~)
 #+BEGIN_SRC emacs-lisp
   (setq create-lockfiles nil)
+
 #+END_SRC
 
 *** Minibuffer
 #+BEGIN_SRC emacs-lisp
 (minibuffer-electric-default-mode +1)
 (setq max-mini-window-height 2)
+
 #+END_SRC
 
 *** Auto Save files
@@ -586,6 +598,7 @@ tramp auto saves there as well.
                            (cddr xform))
                  xform))
              as-fn-xforms)))
+
 #+END_SRC
 
 *** Auto Revert
@@ -601,12 +614,14 @@ tramp auto saves there as well.
 
     :config
     (global-auto-revert-mode t))
+
 #+END_SRC
 
 *** Backup (tilde) files
 #+BEGIN_SRC emacs-lisp
   (customize-set-variable 'backup-directory-alist
   		        `(("." . ,(locate-user-emacs-file "backup/"))))
+
 #+END_SRC
 
 *** Save Places
@@ -615,6 +630,7 @@ tramp auto saves there as well.
    (setq save-place-file (locate-user-emacs-file "save-place"))
 
    (save-place-mode +1)
+
 #+END_SRC
 
 *** Delete Trailing Whitespace
@@ -632,14 +648,8 @@ with it.
         (delete-trailing-whitespace))))
 
   (add-hook 'write-file-functions #'my-cleanup-file-on-write)
-#+END_SRC
 
-# *** Follow hyperlinks
-# Use the Shift/right mouse button to follow links
-# #+BEGIN_SRC emacs-lisp
-#   (global-set-key [(shift mouse-2)] #'browse-url-at-mouse)
-# #+END_SRC
-#
+#+END_SRC
 
 
 ** Editing behavior
@@ -651,6 +661,7 @@ don't get in my way.
   (put 'downcase-region   'disabled nil)
   (put 'narrow-to-region  'disabled nil)
   (put 'scroll-left       'disabled nil)
+
 #+END_SRC
 
 *** Tabs vs Spaces
@@ -664,11 +675,13 @@ No tabs!
   (require 'org-src)
   (add-hook 'org-mode-hook #'my-tab-settings)
   (add-hook 'org-src-mode-hook #'my-tab-settings)
+
 #+END_SRC
 
 *** Newline on the last line
 #+BEGIN_SRC emacs-lisp
   (setq require-final-newline t)
+
 #+END_SRC
 
 *** Merge logical/physical lines
@@ -679,6 +692,7 @@ the cursor.
   (setq-default truncate-lines t
                 truncate-partial-width-windows nil
                 auto-hscroll-mode t)
+
 #+END_SRC
 
 *** Auto Insert
@@ -689,10 +703,11 @@ type of file/mode.
   		        (locate-user-emacs-file "auto-insert/")
                           "Auto Insert templates")
   (auto-insert-mode +1)
+
 #+END_SRC
 
 *** Go To (web) address
-Always highlight web addresses, but in programming buffers, only
+Always highlight web addresses, but in programming buffers only
 highlight them in strings and comments.
 #+BEGIN_SRC emacs-lisp
   (require 'goto-addr)
@@ -710,16 +725,19 @@ Delete selected text when we type text.
 **** Indent
 #+BEGIN_SRC emacs-lisp
   (electric-indent-mode +1)
+
 #+END_SRC
 
 **** Nested Pairs
 #+BEGIN_SRC emacs-lisp
   (electric-pair-mode +1)
+
 #+END_SRC
 
 **** Layout
 #+BEGIN_SRC emacs-lisp
   (electric-layout-mode +1)
+
 #+END_SRC
 
 *** Whitespace handling
@@ -739,7 +757,7 @@ whitespace and make sure that files end in newlines.
   (add-hook 'text-mode-hook #'my-show-trailing-whitespace)
   (add-hook 'prog-mode-hook #'my-show-trailing-whitespace)
 
-  #+END_SRC
+#+END_SRC
 
 **** Full Whitespace visualization
 #+BEGIN_SRC emacs-lisp
@@ -751,6 +769,7 @@ whitespace and make sure that files end in newlines.
                  newline-mark))
     :bind
     (([(shift f12)] . whitespace-mode)))
+
 #+END_SRC
 
 *** Pretty print in ~*​scratch*~ buffer
@@ -769,6 +788,7 @@ In ~*​scratch*~ buffer:
                  (newline)
                  (let (print-level print-length)
                    (pp-eval-last-sexp t))))
+
 #+END_SRC
 
 
@@ -787,6 +807,7 @@ In ~*​scratch*~ buffer:
     (global-set-key [?\C-x ?\C-v] (key-binding [?\C-x ?\C-r])) ; view file
 
     (global-set-key [?\C-h ?\C-f] #'find-function-other-window))
+
 #+END_SRC
 
 *** Find recent files
@@ -820,34 +841,29 @@ Locate files that you have touched recently.
       (mapc (apply-partially #'add-to-list 'recentf-exclude)
             (list (rx bos (literal rf-init-dir-name) "/my-" (0+ anychar) ".el" eos)
                   (rx bos (literal rf-user-emacs-dir))
-                  (when rf-cache-home (rx bos (literal rf-cache-home))))))
+                  (when rf-cache-home (rx bos (literal rf-cache-home)))
+                  (rx bos "/usr/share/")
+                  )))
 
     (recentf-mode +1))
-  #+END_SRC
 
-*** Compare buffer with file on disk
+#+END_SRC
+
+*** COMMENT Compare buffer with file on disk
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :init
-    (defun my-diff-buffer-with-file ()
-      "Compare a buffer with it's file."
-      (interactive)
-      (when (buffer-file-name)
-        (diff-buffer-with-file (current-buffer))))
+    ;; (defun my-diff-buffer-with-file ()
+    ;;   "Compare a buffer with it's file."
+    ;;   (interactive)
+    ;;   (when (buffer-file-name)
+    ;;     (diff-buffer-with-file (current-buffer))))
 
     :bind
-    ([?\C-c ?=] . my-diff-buffer-with-file)
+    ([?\C-c ?=] . diff-buffer-with-file)
     )
+
 #+END_SRC
-#
-#   (defun my-toggle-debug ()
-#     (interactive)
-#     (let ((debug-on (or (default-value 'debug-on-quit)
-#                         (default-value 'debug-on-error))))
-#       (set-default 'debug-on-quit  (not debug-on))
-#       (set-default 'debug-on-error (not debug-on))))
-#   ([(shift pause)] #'my-toggle-debug)
-#
 
 *** Cancel =isearch= queries
 #+BEGIN_SRC emacs-lisp
@@ -855,6 +871,7 @@ Locate files that you have touched recently.
     :bind ( :map isearch-mode-map
             ([?\C-g] . isearch-cancel))
     )
+
 #+END_SRC
 
 *** Use =ibuffer=
@@ -862,33 +879,10 @@ Locate files that you have touched recently.
   (use-package ibuffer
     :bind ([remap list-buffers] . ibuffer)
     )
+
 #+END_SRC
 
-# *** Numeric Keypad
-# Remap the keypad keys to the cooresponding keys
-# #+BEGIN_SRC emacs-lisp :noweb tangle
-#   <<power-set>>
-#
-#   (let ((modifiers (my-powerset '(control meta shift super hyper)))
-#         (keys '((kp-up . up)         (kp-down . down)
-#                 (kp-right . right)   (kp-left . left)
-#                 (kp-begin . begin)   (kp-home . home)     (kp-end . end)
-#                 (kp-next . next)     (kp-prior . prior)
-#                 (kp-insert . insert) (kp-delete . delete) (kp-enter . enter)
-#                 (kp-add . +)         (kp-subtract . -)
-#                 (kp-multiply . *)    (kp-divide . /)
-#                 (kp-decimal . .)
-#                 (kp-1 . ?1) (kp-2 . ?2) (kp-3 . ?3) (kp-4 . ?4) (kp-5 . ?5)
-#                 (kp-6 . ?6) (kp-7 . ?7) (kp-8 . ?8) (kp-9 . ?9) (kp-0 . ?0))))
-#     (dolist (pair keys)
-#       (dolist (mod modifiers)
-#         (define-key function-key-map
-#           (vector (append mod (list (car pair))))
-#           (vector (append mod (list (cdr pair))))))))
-# #+END_SRC
-
 *** Copy Next/Prev line
-
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :init
@@ -921,39 +915,8 @@ Locate files that you have touched recently.
     ([(control ?c) up]   . my-copy-rest-of-prev-line)
     ([(control ?c) down] . my-copy-rest-of-next-line)
     )
+
 #+END_SRC
-
-# (defvar my-delete-char-next-line-count nil)
-
-# (defun my-delete-char-next-line (n)
-#   "Delete N characters and then move to next line."
-#   (interactive "*P"
-#    ;; (when buffer-read-only )
-#                )
-
-#   ;; If we are repeating the command, reuse the prefix value
-#   (setq n
-#         (if n
-#             (prefix-numeric-value n)
-#           (if (eq last-command 'my-delete-char-next-line)
-#               my-delete-char-next-line-count
-#             1)))
-
-#   ;; Save the repeat value for the next iteration
-#   (setq my-delete-char-next-line-count n
-#         last-command 'my-delete-char-next-line)
-
-#   ;; Delete a bunch of characters
-#   (let (delete-active-region)
-#     (delete-forward-char n nil))
-#   ;; Move to the next line
-#   (let ((line-move-visual nil)
-#         (goal-column (current-column))
-#         (last-command nil))
-#     (next-line)))
-#
-# (global-set-key [(control ?c) (control ?d)]   'my-delete-char-next-line)
-# ;;}}}
 
 *** CamelCase
 #+BEGIN_SRC emacs-lisp
@@ -970,12 +933,14 @@ Locate files that you have touched recently.
         (delete-region b e)
         (insert (camel-case s))))
     )
+
 #+END_SRC
 
 *** Space cycling/Just One Space
 Use new =cycle-spacing= and =cycle-spacing-actions=.
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-cycle-spacing)
+
 #+END_SRC
 
 *** Transpose Windows
@@ -1000,6 +965,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     ( :map ctl-x-4-map
       ("t" . my-transpose-windows) )
     )
+
 #+END_SRC
 
 *** Shrink Other Window to fit a Buffer
@@ -1015,6 +981,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     :bind
     ( :map ctl-x-4-map
       ("-" . my-shrink-other-window-if-larger-than-buffer) ))
+
 #+END_SRC
 
 *** Copy filename to the kill ring
@@ -1034,6 +1001,21 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     :bind
     ( :map ctl-x-map
       ([(meta w)] . my-copy-file-name-to-kill-ring) ))
+
+#+END_SRC
+
+*** Grep/Find settings
+#+BEGIN_SRC emacs-lisp
+  (use-package grep
+    :config
+    (mapc
+     (lambda (ext)
+       (cl-pushnew ext grep-files-aliases
+                   :test #'equal))
+     '(("org" . "*.org")
+       ("sql" . "*.sql")
+       ("scm" . "*.scm"))))
+
 #+END_SRC
 
 *** FFAP and VFAP
@@ -1089,6 +1071,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     ([f9] . my-ffap)
     ([(control f9)] . my-vfap)
     )
+
 #+END_SRC
 
 *** Compare a buffer to it's file
@@ -1115,6 +1098,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 
     (global-set-key [(shift pause)] #'my-toggle-debug)
 
+
 #+END_SRC
 
 ** Display Effects
@@ -1128,6 +1112,7 @@ Keep track of our preference for dark/light.
     (cond ((eq my-display-theme 'dark) d)
           ((eq my-display-theme 'light) l)
           (t d)))
+
 #+END_SRC
 
 Select a theme based on our prefernce for =dark= or =light=.
@@ -1155,6 +1140,7 @@ Select a theme based on our prefernce for =dark= or =light=.
     (set-face-attribute 'tab-bar-tab nil :height 1.2)
     (set-face-attribute 'tab-bar-tab-inactive nil :height 1.1)
     )
+
 #+END_SRC
 
 *** COMMENT N A N O  Theme
@@ -1166,6 +1152,7 @@ Base theme
     :config
     (load-theme (my-dark-or-light 'nano-dark 'nano-light) t)
     )
+
 #+END_SRC
 
 Modeline theme
@@ -1194,6 +1181,7 @@ Modeline theme
     ;; (add-hook 'org-capture-mode-hook     #'nano-modeline-org-capture-mode)
     ;; (add-hook 'org-agenda-mode-hook      #'nano-modeline-org-agenda-mode)
     )
+
 #+END_SRC
 
 Tab bar theme
@@ -1212,6 +1200,7 @@ Tab bar theme
 
     :config
     (modern-tab-bar-mode +1))
+
 #+END_SRC
 
 
@@ -1244,6 +1233,7 @@ Add tilde in the fringe for all lines after the last line of a buffer.
           '(empty-line . my-tilde)))
 
   (fringe-mode 15)
+
 #+END_SRC
 
 
@@ -1257,6 +1247,7 @@ First we need to simplify selecting an available font family.
       (cl-find-if (lambda (fam)
                     (car (member-ignore-case fam avail-families)))
                   family-names)))
+
 #+END_SRC
 
 *** Format a Font Name
@@ -1266,6 +1257,7 @@ Format a family and size into a GNOME style font name.
     "Return a GNOME style font specification"
     (when name
       (format "%s %d" name size)))
+
 #+END_SRC
 
 *** Clear face attributes
@@ -1278,6 +1270,7 @@ Clear out a face to all unspecified attributes.
          (set-face-attribute face frame (car attr) 'unspecified)))
      (face-all-attributes face frame))
     face)
+
 #+END_SRC
 
 *** Copy font attributes
@@ -1289,6 +1282,7 @@ workflows)
      (lambda (x)
        (set-face-attribute dst frame (car x) (cdr x)))
      (face-all-attributes src frame)))
+
 #+END_SRC
 
 *** Configure frames
@@ -1307,6 +1301,7 @@ created.
       (add-hook 'after-init-hook
               (lambda ()
                 (my--do-frame-configuration config-func)))))
+
 #+END_SRC
 
 *** Default font family
@@ -1332,6 +1327,7 @@ Basic editing face. Generally I want a sans serif monospaced font family.
      "Monospace"
      "Consolas"
      ))
+
 #+END_SRC
 
 *** Fixed font family
@@ -1345,6 +1341,7 @@ Fixed pitch for text deliberately presented as fixed.
      "FreeMono"
      "Courier New"
      ))
+
 #+END_SRC
 
 *** Variable font family
@@ -1365,6 +1362,7 @@ characters; This and the =fixed-font= should be compatible.
      "Calibri"
      "Gill Sans"
      ))
+
 #+END_SRC
 
 *** Font size
@@ -1372,6 +1370,7 @@ characters; This and the =fixed-font= should be compatible.
   (defvar my-font-size (pcase system-type
                          ('darwin 16)
                          (_ 12)))
+
 #+END_SRC
 
 *** Make fonts enabled
@@ -1396,12 +1395,14 @@ characters; This and the =fixed-font= should be compatible.
         (set-face-font 'fixed-pitch fixed-name frame))
       (when variable-name
         (set-face-font 'variable-pitch variable-name frame))))
+
 #+END_SRC
 
 *** Frame base setup
 Configure each frame
 #+BEGIN_SRC emacs-lisp
   (my-frame-configuration #'my-set-faces)
+
 #+END_SRC
 
 
@@ -1412,6 +1413,7 @@ Transient based UI to existing Emacs features.
 #+BEGIN_SRC emacs-lisp
   (setq-default casual-lib-use-unicode t
                 casual-lib-hide-navigation t)
+
 #+END_SRC
 
 *** Casual Calc
@@ -1429,6 +1431,7 @@ Transient based UI to existing Emacs features.
             calc-alg-map
             ("<f2>" . casual-calc-tmenu))
     :after (calc))
+
 #+END_SRC
 
 *** Casual Dired
@@ -1439,6 +1442,7 @@ Transient based UI to existing Emacs features.
     :bind ( :map dired-mode-map
             ("<f2>" . casual-dired-tmenu)
             ("s" . casual-dired-sort-by-tmenu)))
+
 #+END_SRC
 
 *** Casual ISearch
@@ -1448,6 +1452,7 @@ Transient based UI to existing Emacs features.
     ;; :vc (:url "https://github.com/kickingvegas/casual-isearch")
     :bind ( :map isearch-mode-map
             ("C-o" . casual-isearch-tmenu)))
+
 #+END_SRC
 
 *** Casual Info
@@ -1457,6 +1462,7 @@ Transient based UI to existing Emacs features.
     ;; :vc (:url "https://github.com/kickingvegas/casual-info")
     :bind ( :map Info-mode-map
             ("<f2>" . casual-info-tmenu)))
+
 #+END_SRC
 
 *** Casual IBuffer
@@ -1473,6 +1479,7 @@ Transient based UI to existing Emacs features.
             ("F" . casual-ibuffer-filter-tmenu)
             ("s" . casual-ibuffer-sortby-tmenu))
     :after (ibuffer))
+
 #+END_SRC
 
 *** Casual Bookmarks
@@ -1488,6 +1495,7 @@ Transient based UI to existing Emacs features.
             ("S" . casual-bookmarks-sortby-tmenu)
             ("J" . bookmark-jump) )
     :after (bookmark))
+
 #+END_SRC
 
 
@@ -1558,6 +1566,7 @@ makes LSP packages available on demand.
                                      (border-width . 1)
                                      (alpha)
                                      (background-color . "gray15"))))
+
 #+END_SRC
 
 ** ElDoc Mode
@@ -1568,6 +1577,7 @@ Display documentation where it is available.
     :init
     (setq eldoc-documentation-strategy #'eldoc-documentation-enthusiast)
     (global-eldoc-mode +1))
+
 #+END_SRC
 
 ** Describe Char (add to ElDoc)
@@ -1581,6 +1591,7 @@ Display documentation where it is available.
       (add-function :before-until (local 'eldoc-documentation-function)
                     #'describe-char-eldoc))
     (add-hook 'after-change-major-mode-hook #'my-describe-char-eldoc-func))
+
 #+END_SRC
 
 ** Which Function Mode
@@ -1590,6 +1601,7 @@ Display help information about functions while you program.
     :diminish nil
     :init
     (which-function-mode +1))
+
 #+END_SRC
 
 ** Which Key
@@ -1600,6 +1612,7 @@ Display help information about functions while you program.
     (setq which-key-lighter nil)
     :init
     (which-key-mode +1))
+
 #+END_SRC
 
 Use a posframe if available
@@ -1611,6 +1624,7 @@ Use a posframe if available
     (setq which-key-posframe-poshandler my-posframe-poshandler
           which-key-posframe-parameters my-posframe-parameters)
     (which-key-posframe-mode +1))
+
 #+END_SRC
 
 ** Vertico
@@ -1628,6 +1642,7 @@ Vertical selection
     (setq vertico-cycle t)
 
     (vertico-mode +1))
+
 #+END_SRC
 
 Use posframe if available
@@ -1639,14 +1654,16 @@ Use posframe if available
           vertico-posframe-parameters my-posframe-parameters)
 
     (vertico-posframe-mode +1))
+
 #+END_SRC
 
 *** Save history
-;; Persist history over Emacs restarts. Vertico sorts by history position.
+Persist history over Emacs restarts. Vertico sorts by history position.
 #+BEGIN_SRC emacs-lisp
-(use-package savehist
-  :init
-  (savehist-mode +1))
+  (use-package savehist
+    :init
+    (savehist-mode +1))
+
 #+END_SRC
 
 *** Completing Read (Multiple)
@@ -1665,6 +1682,7 @@ Use posframe if available
     (advice-add #'completing-read-multiple
                 :filter-args #'crm-indicator)
     )
+
 #+END_SRC
 
 *** Minibuffer control
@@ -1676,6 +1694,7 @@ Do not allow the cursor in the minibuffer prompt
           '(read-only t cursor-intangible t face minibuffer-prompt))
     (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode)
     )
+
 #+END_SRC
 
 Emacs 28: Hide commands in M-x which do not work in the current mode.
@@ -1686,6 +1705,7 @@ Vertico commands are hidden in normal buffers.
     (setq read-extended-command-predicate
           #'command-completion-default-include-p)
     )
+
 #+END_SRC
 
 Enable recursive minibuffers
@@ -1694,6 +1714,7 @@ Enable recursive minibuffers
     :init
     (setq enable-recursive-minibuffers t)
     )
+
 #+END_SRC
 
 ** Ordeless
@@ -1704,6 +1725,7 @@ Match selection regardless of te order of matched words.
     (completion-styles '(orderless basic))
     (completion-category-defaults nil)
     (completion-category-overrides '((file (styles basic partial-completion)))))
+
 #+END_SRC
 
 ** Marginalia
@@ -1720,6 +1742,7 @@ Enable rich annotations using the Marginalia package
     ;; The :init section is always executed.
     :init
     (marginalia-mode +1))
+
 #+END_SRC
 
 ** Embark
@@ -1746,6 +1769,7 @@ Mini-Buffer Actions Rooted in Keymaps
                  '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
                    nil
                    (window-parameters (mode-line-format . none)))))
+
 #+END_SRC
 
 ** COMMENT Company
@@ -1865,6 +1889,7 @@ Completion of programming names
 
     (my-frame-configuration #'my-company-set-face)
     )
+
 #+END_SRC
 
 Use posframe if available.
@@ -1876,25 +1901,26 @@ Use posframe if available.
           company-posframe-show-params my-posframe-parameters)
 
     (company-posframe-mode +1))
+
 #+END_SRC
 
-** Shell Elisp (shelisp)
+** COMMENT Shell Elisp (shelisp)
 Yep, I had my hand in this one.
 #+BEGIN_SRC emacs-lisp
   (use-package shelisp
     :diminish nil
-    :config
-    (add-to-list 'shelisp-commands '("man" . "(man \"%s %s %s %s %s %s %s %s %s\")"))
     :hook
     (shell-mode term-mode vterm-mode))
+
 #+END_SRC
 
-** Green Bar output
+** COMMENT Green Bar output
 Yep, another one
 #+BEGIN_SRC emacs-lisp
   (use-package greenbar
     :diminish nil
     :hook (comint-mode))
+
 #+END_SRC
 
 ** Flyspell
@@ -1904,6 +1930,7 @@ Yep, another one
     (setq flyspell-mode-line-string nil)
     :init
     (flyspell-mode +1))
+
 #+END_SRC
 
 ** Flyspell Correct
@@ -1913,6 +1940,7 @@ Yep, another one
     :after flyspell
     :bind ( :map flyspell-mode-map
             ("C-;" . flyspell-correct-wrapper) ))
+
 #+END_SRC
 
 ** Markdown-mode
@@ -1923,6 +1951,7 @@ Yep, another one
     :mode "\\.md\\'"
     :hook
     ((markdown-mode-hook . visual-line-mode)))
+
 #+END_SRC
 
 # ** WS Butler
@@ -1948,6 +1977,7 @@ Leave ethereal notes in files.
     ;; (set-face-attribute 'annotate-annotation nil :inherit 'variable-pitch)
     ;; (set-face-attribute 'annotate-annotation-secondary nil :inherit 'variable-pitch)
     :hook (prog-mode))
+
 #+END_SRC
 
 ** COMMENT Parenthesis editing
@@ -1956,12 +1986,14 @@ Leave ethereal notes in files.
     :disabled
     :init
     (paredit-mode +1))
+
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
   (use-package paredit-everywhere
     :after paredit
     :hook (prog-mode))
+
 #+END_SRC
 
 ** FlyCheck
@@ -1977,6 +2009,7 @@ Leave ethereal notes in files.
       (setq-local flycheck-disabled-checkers
                   (append '(emacs-lisp-checkdoc) flycheck-disabled-checkers)))
     (add-hook 'org-src-mode-hook #'my-org-flycheck-setup))
+
 #+END_SRC
 
 ** FlyLisp
@@ -1986,6 +2019,7 @@ Detect errors in LISP code as you type.
     :diminish nil
     :hook
     (emacs-lisp-mode))
+
 #+END_SRC
 
 ** EDiff
@@ -2006,6 +2040,7 @@ Organize the window reasonably for the current frame.
   (with-eval-after-load 'ediff-wind
     (setq-default ediff-window-setup-function #'ediff-setup-windows-plain
                   ediff-split-window-function #'my-ediff-split-window))
+
 #+END_SRC
 
 ** Difference Highlight
@@ -2022,6 +2057,7 @@ Organize the window reasonably for the current frame.
     (set-face-attribute 'diff-hl-change nil
                         :foreground "blue2"
                         :background "blue4"))
+
 #+END_SRC
 
 ** CSV
@@ -2043,6 +2079,7 @@ Organize the window reasonably for the current frame.
 
     :hook (csv-mode . my-csv-buffer-config)
     :mode "\\.[ctp]sv\\'")
+
 #+END_SRC
 
 ** FIC
@@ -2055,6 +2092,7 @@ KLUDGE)
     :config
     (my-copy-face 'warning 'fic-face)
     :hook (prog-mode))
+
 #+END_SRC
 
 ** Num3
@@ -2081,6 +2119,7 @@ simulate the embedded commas.
 
     :hook (comint-mode prog-mode)
     )
+
 #+END_SRC
 
 ** Highlight Quoted Symbols
@@ -2088,6 +2127,7 @@ simulate the embedded commas.
   (use-package highlight-quoted
     :diminish nil
     :hook (emacs-lisp-mode))
+
 #+END_SRC
 
 ** Pretty Symbols
@@ -2162,42 +2202,23 @@ simulate the embedded commas.
        ("Iterable" . ?\N{MATHEMATICAL FRAKTUR CAPITAL G}) ; 𝔊  #x1d50a
        ("Any" .      ?\N{WHITE QUESTION MARK ORNAMENT}) ; ❔  #x2754
        ("Union" .    ?\N{N-ARY UNION}) ; ⋃  #x22c3
-       ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
+       ("->"     .   ?\N{RIGHT ARROW}) ; →  #x2192
        ))
 
 #+END_SRC
-
-# ** Mini Map
-# (my-package-setup minimap
-#   (require 'minimap)
-#   (setq minimap-width-fraction 0.01     ; way too small
-#         minimap-minimum-width  23)      ; columns
-#   (set-face-background 'minimap-active-region-background "grey35")
-#   (add-to-list 'minimap-major-modes 'groovy-mode)
-#   (setq minimap-hide-fringes t
-#         minimap-hide-scroll-bar t)
-#
-#   (defun my-minimap-setup ()
-#     (when (bound-and-true-p minimap-line-overlay)
-#       (overlay-put minimap-line-overlay 'face '(:background "grey55"))
-#       (overlay-put minimap-line-overlay 'priority 6)))
-#   (add-hook 'minimap-mode-hook #'my-minimap-setup)
-#   ;; (setq-default minimap-sb-mode t)
-#   (with-current-buffer "*scratch*"
-#     (minimap-mode +1)))
 
 ** Magit
 #+BEGIN_SRC emacs-lisp
   (use-package magit
     :bind (([?\C-x ?g] . magit-status))
-    :init
-    (add-to-list 'shelisp-commands '("magit" . "(magit-status)")))
+    )
 
   (use-package forge
     :disabled
     :after magit
     ;; see https://practical.li/spacemacs/source-control/forge-configuration.html
     )
+
 #+END_SRC
 
 ** S Merge
@@ -2226,6 +2247,7 @@ simulate the embedded commas.
                       (put def 'repeat-map map)))
                   (symbol-value map)))
     )
+
 #+END_SRC
 
 ** Dired
@@ -2268,6 +2290,7 @@ simulate the embedded commas.
             (")" . (lambda () (interactive) (dired-git-info-mode -1))) )
     :hook
     (dired-after-readin-hook . dired-git-info-auto-enable))
+
 #+END_SRC
 
 ** Blamer
@@ -2295,17 +2318,19 @@ simulate the embedded commas.
                       :italic t)))
     :config
     (global-blamer-mode +1))
+
 #+END_SRC
 
 ** Transient PosFrame
 #+BEGIN_SRC emacs-lisp
-(use-package transient-posframe
-  :after (transient posframe)
-  :config
-  (setq transient-posframe-poshandler my-posframe-poshandler
-        transient-posframe-parameters my-posframe-parameters)
+  (use-package transient-posframe
+    :after (transient posframe)
+    :config
+    (setq transient-posframe-poshandler my-posframe-poshandler
+          transient-posframe-parameters my-posframe-parameters)
 
-  (transient-posframe-mode +1))
+    (transient-posframe-mode +1))
+
 #+END_SRC
 
 ** Dired DU
@@ -2313,6 +2338,7 @@ simulate the embedded commas.
   (use-package dired-du
     :disabled
     :hook (dired-mode))
+
 #+END_SRC
 
 ** Dired Narrow
@@ -2322,6 +2348,7 @@ Narrow dired to match filter
     :diminish nil
     :bind ( :map dired-mode-map
             ("/" . dired-narrow) ))
+
 #+END_SRC
 
 ** Dash library
@@ -2330,6 +2357,7 @@ Narrow dired to match filter
     :diminish nil
     :config
     (global-dash-fontify-mode +1))
+
 #+END_SRC
 
 ** Highlight Indent Guides
@@ -2365,6 +2393,7 @@ Narrow dired to match filter
   (use-package expand-region
     :diminish nil
     :bind ("C-=" . er/expand-region))
+
 #+END_SRC
 
 ** BASH Completion
@@ -2373,6 +2402,7 @@ Narrow dired to match filter
     :disabled
     :init
     (bash-completion-setup))
+
 #+END_SRC
 
 ** Treemacs
@@ -2409,17 +2439,20 @@ Narrow dired to match filter
       ("C-x t B"   . treemacs-bookmark)
       ("C-x t C-t" . treemacs-find-file)
       ("C-x t M-t" . treemacs-find-tag) ))
+
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs-icons-dired
     :after (treemacs dired)
     :hook (dired-mode . treemacs-icons-dired-enable-once))
+
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs-magit
     :after (treemacs magit))
+
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
@@ -2428,12 +2461,14 @@ Narrow dired to match filter
     :if tab-bar-mode
     :config
     (treemacs-set-scope-type 'Tabs))
+
 #+END_SRC
 
 ** Repeat Mode
 Allow some keys in nested keymaps to be easily repeated.
 #+BEGIN_SRC emacs-lisp
   (repeat-mode +1)
+
 #+END_SRC
 
 ** GoTo Address
@@ -2441,12 +2476,14 @@ Enable URL llinks.
 #+BEGIN_SRC emacs-lisp
   (add-hook 'prog-mode-hook #'goto-address-prog-mode)
   (add-hook 'text-mode-hook #'goto-address-mode)
+
 #+END_SRC
 
 ** Line Numbers
 Display line numbers next to each line.
 #+BEGIN_SRC emacs-lisp
   (add-hook 'prog-mode-hook #'display-line-numbers-mode)
+
 #+END_SRC
 
 ** Parenthesis
@@ -2456,6 +2493,7 @@ Keeping track of parenthesis is vital in programming.
   (setq show-paren-when-point-inside-paren t
         show-paren-when-point-in-periphery t)
   (show-paren-mode +1)
+
 #+END_SRC
 
 ** Shell Scripting
@@ -2463,6 +2501,7 @@ Make sure all scripts witha shebang line are made executable
 #+BEGIN_SRC emacs-lisp
   (add-hook 'after-save-hook
             #'executable-make-buffer-file-executable-if-script-p)
+
 #+END_SRC
 
 ** BASH Script auto-insert
@@ -2487,6 +2526,7 @@ Make sure all scripts witha shebang line are made executable
       ?\n
       "#" ?\n
       ))
+
 #+END_SRC
 
 ** COMMENT AI Code Assistant
@@ -2526,6 +2566,7 @@ Enable use of =emacsclient= with this Emacs instance.
       (server-start)))
 
   (add-hook 'after-init-hook #'my-server-mode)
+
 #+END_SRC
 
 ** SQL
@@ -2541,8 +2582,8 @@ made to the distributed module.
                    (cond
                     ((listp (car connection)) connection)
                     ((stringp (car connection)) (cdr connection))))
-                  ((stringp connection) (cdr (assoc-string connection connection)))))
-           (value (assq setting conn)))
+                  ((stringp connection) (cdr (assoc-string connection sql-connection-alist)))))
+           (value (nth 1 (assq setting conn))))
       (pcase value
         (`(quote ,prod) prod)
         ((rx bos "'") (intern (substring (symbol-name value) 1)))
@@ -2559,14 +2600,14 @@ made to the distributed module.
                (sql-database "")
                (sql-server "")
                (sql-port 0))
-          (let `,(mapcar (lambda (s) (list s (sql-get-connection-setting conn s))) conn)
-            (📜 "%S" (list sql-product sql-server sql-port sql-database sql-user))
-            (push
-             (format "<%s>  %s:%s"
-                     name
-                     (sql-get-product-feature pproduct :name)
-                     (sql-make-alternate-buffer-name pproduct))
-             connections))))))
+          (eval 
+           (list 'let conn
+                 '(push
+                   (format "<%s>  %s:%s"
+                           name
+                           (sql-get-product-feature sql-product :name)
+                           (sql-make-alternate-buffer-name))
+                   connections)))))))
 
 #+END_SRC
 
@@ -2584,6 +2625,7 @@ Common configuration settings.
     (sql-set-product-feature 'postgres :prompt-regexp "^.*[[:punct:]][#>] ")
     (sql-set-product-feature 'postgres :prompt-cont-regexp "^.*[[:punct:]][#>] ")
     )
+
 #+END_SRC
 
 **** Automatic connection declarations
@@ -2623,11 +2665,14 @@ non VC marker detection to allow quick local projects to be worked on
 without having to commit to a full VC infrastructure.
 
 #+BEGIN_SRC emacs-lisp
-  (defvar project-vc-extra-root-markers
-    '(".project.el"
-      ".projectile"
-      ".dir-locals.el")
-    "List of files names of dominating projects that are not VC related.")
+  (use-package project
+    :config
+    (setq project-vc-extra-root-markers
+          '(".project.el"
+            ".projectile"
+            ".dir-locals.el")
+          project-vc-merge-submodules t))
+
 #+END_SRC
 
 *** Format buffer name
@@ -2635,14 +2680,14 @@ Replaces the existing version with one that conforms to my preferred
 naming convention.
 
 #+BEGIN_SRC emacs-lisp
-  (defun my-mode-buffer-name (mode &optional bufname)
+  (defun my-mode-buffer-name (mode &optional bufname is-project)
     "Create name with MODE and current project/directory."
     (concat "*"
             (capitalize mode)
             ": "
-            (or bufname
-                (if-let ((proj (project-current nil)))
-                    (concat "\N{Mathematical Script Capital P}-" (downcase (project-name proj)))
+            (if is-project
+                (concat "\N{Mathematical Script Capital P}-" (downcase bufname))
+              (or bufname
                   (downcase
                    (file-name-nondirectory
                     (directory-file-name default-directory)))))
@@ -2657,7 +2702,7 @@ Invoke a generic shell
     "Invoke a shell under the specified DIR."
     (let* ((default-directory dir))
       (with-current-buffer (shell (generate-new-buffer-name (concat dir "-shell")))
-        (rename-buffer (my-mode-buffer-name "shell" bufname) t))))
+        (rename-buffer (my-mode-buffer-name "shell" bufname nil) t))))
 
 #+END_SRC
 
@@ -2665,14 +2710,15 @@ Invoke a ~shell~ within a project
 #+BEGIN_SRC emacs-lisp
   (defun my-project-shell (proj)
     "Invoke a shell under the current project."
-    (let* ((pdir (pcase proj
+    (let* ((proj (pcase proj
                    ((and (pred stringp)
                          (pred file-accessible-directory-p))
-                    proj)
-                   (_ (project-root proj))))
+                    (project-current nil proj))
+                   (_ proj)))
+           (pdir (project-root proj))
            (default-directory pdir))
       (with-current-buffer (project-shell)
-        (rename-buffer (my-mode-buffer-name "shell") t))))
+        (rename-buffer (my-mode-buffer-name "shell" (project-name proj) t) t))))
 
 #+END_SRC
 
@@ -2680,17 +2726,152 @@ Or, ~eshell~ within a project
 #+BEGIN_SRC emacs-lisp
   (defun my-project-eshell (proj)
     "Invoke an eshell under the current project."
-    (let* ((pdir (pcase proj
+    (let* ((proj (pcase proj
                    ((and (pred stringp)
                          (pred file-accessible-directory-p))
-                    proj)
-                   (_ (project-root proj))))
+                    (project-current nil proj))
+                   (_ proj)))
+           (pdir (project-root proj))
            (default-directory pdir))
       (with-current-buffer (project-eshell)
-        (rename-buffer (my-mode-buffer-name "eshell") t))))
+        (rename-buffer (my-mode-buffer-name "eshell" (project-name proj) t) t))))
 
         #+END_SRC
 
+** COMMENT shell set-up
+
+#+BEGIN_SRC emacs-lisp
+  (setq-default my-comint-mode-line-config nil)
+  (defun my-comint-reset-mode-line (proc string)
+    (with-current-buffer (process-buffer proc)
+      (unless (comint-check-proc (current-buffer))
+        (when (buffer-local-value 'my-comint-mode-line-config (current-buffer))
+          (face-remap-add-relative 'mode-line-buffer-id
+                                   '((:foreground "dark red"
+                                      :background "white"
+                                      :inverse-video t)
+                                     mode-line-buffer-id))))))
+  (defun my-comint-set-mode-line ()
+    (setq-local my-comint-mode-line-config t)
+    (face-remap-add-relative 'mode-line-buffer-id
+                             '((:foreground "dark green"
+                                :background "white"
+                                :inverse-video t)
+                               mode-line-buffer-id))
+    (let ((proc (get-buffer-process (current-buffer))))
+      (when (and proc (comint-check-proc (current-buffer)))
+        (if (process-sentinel proc)
+            (add-function :before (process-sentinel proc) #'my-comint-reset-mode-line)
+          (set-process-sentinel proc #'my-comint-reset-mode-line)))))
+  (add-hook 'comint-mode-hook #'my-comint-set-mode-line)
+
+  (defun my-file-name-localname (f)
+    (if (file-remote-p f)
+        (tramp-file-name-localname (tramp-dissect-file-name f))
+      f))
+
+  (defun my-shell-merge-input-ring (proc event)
+    (with-current-buffer (process-buffer proc)
+      (when (not buffer-read-only)
+        (goto-char (point-max))
+        (insert "\n"
+                (propertize " " 'font-lock-face 'underline 'fontified t 'display `(space :align-to ,(window-width)))
+                "\n"
+                (capitalize event)))
+
+      ;; (message "»my-shell-merge-input-ring (proc=%S,event=%S)" proc (replace-regexp-in-string "[\n]$" "" event))
+      (when (or (string-prefix-p "finished" event)
+                (string-prefix-p "exited abnormally with code" event))
+        (my-comint-reset-mode-line proc event)
+        (if (file-exists-p comint-input-ring-file-name)
+            (let* ((tramp-verbose 2)
+                   (remote-default default-directory)
+                   (remote-host (file-remote-p remote-default))
+                   (orig-input-ring-file-name comint-input-ring-file-name)
+                   (temp-input-ring-file-name
+                    (let ((temporary-file-directory (concat remote-host "/tmp")))
+                      (make-temp-file "comint-input-ring."))))
+              (let ((comint-input-ring-file-name temp-input-ring-file-name))
+                (comint-write-input-ring))
+              ;; (copy-file orig-input-ring-file-name
+              ;;            (concat orig-input-ring-file-name ".bak") t t t t)
+              (with-temp-buffer
+                (let ((default-directory remote-default))
+                  (process-file diff-command nil t nil
+                                "--line-format" "%L"
+                                (my-file-name-localname orig-input-ring-file-name)
+                                (my-file-name-localname temp-input-ring-file-name))
+                  (delete-file temp-input-ring-file-name)
+                  ;; remove all the diff cruft
+                  (goto-char (point-min))
+                  (while (re-search-forward "\\(^\\(+\\{3\\}\\|-\\{3\\}\\|@@ \\).*\n\\|^[-+ ]\\|^ *\n\\)" nil t)
+                    (replace-match ""))
+                  (write-region (point-min) (point-max)
+                                orig-input-ring-file-name))))
+          (comint-write-input-ring))
+        ;; (when (file-remote-p comint-input-ring-file-name)
+        ;;   (let ((shell-input-dir (expand-file-name user-emacs-directory "shell/")))
+        ;;     (make-directory shell-input-dir t)
+        ;;     (copy-file comint-input-ring-file-name (expand-file-name () shell-input-dir))))
+        )))
+
+  (defvar my-shell-setup-commands
+    `("TERM=eterm" "PS1=$ "
+      "printf '\\n\\e[1;7m'"
+      "source $HOME/.bashrc"
+      "echo `uname -sr` ' ' `uptime`"
+      "LESSOPEN="  ;; Fixes potential security risk
+      ;; ,(format "PS1='\\n\\[\\e[;%sm\\]\\u@\\h\\[\\e[0m\\]  \\[\\e[;%sm\\]\\w\\[\\e[0m\\]\\n\\$ '"
+      ;;          (my-dark-or-light "32" "34")      ;; green   - blue
+      ;;          (my-dark-or-light "1;33" "1;35")) ;; /yellow - /magenta
+      ;; ,(format "LS_COLORS='%s'" (getenv "LS_COLORS"))
+      "PAGER=cat"
+      "alias less=cat"
+      "export TERM LESSOPEN PAGER"
+      "stty sane -echo"
+      "shopt -s globstar extglob"
+      ;; "alias top=\"cd $(pwd); printf '\\\\e_#EMACS# (dirs) \\\\e\\\\\\\\'\""  ; generates Blocking call to accept-process-output with quit inhibited!! sometimes??
+      ;; "alias top=\"cd $(pwd); echo '#' M-x dirs RET\""
+      "[ -d .git ] && COLUMNS=72 git status --short --branch"
+      "printf '\\e[m'"))
+
+  (defun my-comint-filter-common-commands (str)
+    (not (or (string-match "\\`\\s *\\'" str)
+             (member str '("exit" "pwd" "ll" "ls")))))
+
+  (defun my-shell-setup ()
+    ;; Set up .<me>_bash_history as the shell input ring
+    (let* ((proc     (get-buffer-process (current-buffer)))
+           (remwd    (file-remote-p default-directory))
+           (histfile (format ".%s_bash_history"
+                             (if remwd
+                                 "mmauger" ; user-login-name
+                               (file-name-nondirectory
+                                (directory-file-name
+                                 (file-name-directory default-directory)))))))
+
+      (setq comint-input-ring-file-name  (file-truename (concat (or remwd user-emacs-directory) histfile))
+            comint-input-filter          #'my-comint-filter-common-commands)
+
+      ;; Load the input-ring and schedule it to be unloaded
+      (call-process "touch" nil nil nil comint-input-ring-file-name)
+      (comint-read-input-ring)
+
+      ;; Insert our cleanup of the input ring
+      (set-process-sentinel proc #'my-shell-merge-input-ring)
+
+      ;; Show some status, set up prompt
+      (comint-send-string
+       proc
+       (format "%s\n" (mapconcat #'identity my-shell-setup-commands "; ")))
+
+      (let ((setup-script (car (directory-files "." nil "^[.]my-shell-setup\\([.]sh\\)?$"))))
+        ;; (message "my-shell-setup: %s exists? %s" setup-script (file-exists-p setup-script))
+        (when (and setup-script (file-exists-p setup-script))
+          (comint-send-string proc (format "source ./%s\n" setup-script))))))
+
+  (add-hook 'shell-mode-hook #'my-shell-setup)
+#+END_SRC
 
 ** Quick switch between buffers
 *** Switch to Shell/SQL buffers
@@ -2770,17 +2951,20 @@ Or, ~eshell~ within a project
 ** Org Mode
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-org)
+
 #+END_SRC
 
 ** Eshell
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-eshell)
+
 #+END_SRC
 
 ** Web Search
 Search a topic on the web (in Duck Duck Go) all within Emacs.
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-websearch)
+
 #+END_SRC
 
 ** Eglot
@@ -2788,6 +2972,7 @@ Language Server Protocol support.
 
 #+BEGIN_SRC emacs-lisp
   (use-package eglot)
+
 #+END_SRC
 
 ** Calendar and Diary
@@ -2815,6 +3000,7 @@ Language Server Protocol support.
 
     (add-hook 'diary-list-entries-hook #'diary-include-other-diary-files)
     (add-hook 'diary-list-entries-hook #'diary-sort-entries t))
+
 #+END_SRC
 
 *** Diary
@@ -2901,18 +3087,7 @@ version 2.0.9 which is lacking support in Geiser.
       "(define (main args)" ?\n
       "  )" ?\n
       ))
-#+END_SRC
 
-
-* Re-establist compression
-For some reason the ~.gz~ suffix is not being recognized after my
-config. I believe it is caused by an add-in since, I do not think, I
-am messing with such things. But the following code seems to
-reestablish the ~gzip~ recognition.
-
-#+BEGIN_SRC emacs-lisp
-  (auto-compression-mode -1)
-  (auto-compression-mode +1)
 #+END_SRC
 
 
@@ -2929,6 +3104,7 @@ Generate all combinations of members of a list
                  (lambda (e)
                    (cons (car list) e))
                  ps)))))
+
 #+END_SRC
 
 
