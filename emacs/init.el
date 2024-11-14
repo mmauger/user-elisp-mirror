@@ -27,6 +27,9 @@
 
 ;;; Code:
 
+;; Make sure we don't loose any messages
+(setq messages-buffer-max-lines t)
+
 (require 'org)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -111,7 +114,6 @@ configures Emacs for the \"XYZ\" enviironment.")
 
 (defun my-require (my-feature &optional force)
   "Load MY-FEATURE; generate from .org if necessary.
-
 If FORCE is non-nil, load even if it already has been."
   (let ((file-name my-feature))
     (unless (and (not force)
@@ -121,7 +123,7 @@ If FORCE is non-nil, load even if it already has been."
         (setq file-name (symbol-name my-feature)))
       (if (file-name-extension file-name)
 	  (my-load-file file-name)
-        (if-let ((org-file (locate-library (concat file-name ".org"))))
+        (if-let* ((org-file (locate-library (concat file-name ".org"))))
             (my-load-file org-file)
           (my-load-file (concat file-name ".el")))))))
 
