@@ -57,10 +57,27 @@
       (setq mode (plist-get (symbol-plist mode) 'derived-mode-parent)))
     (nreverse mode-list)))
 
-;; Load up my edits
+;;{{ Load up my edits
+(push "~/Projects/elpa/packages/shelisp/"  load-path)
+(load-file "~/Projects/elpa/packages/shelisp/shelisp.el")
+(mapc
+ (lambda (h) (add-hook h #'shelisp-mode))
+ '(shell-mode-hook
+   term-mode-hook
+   vterm-mode-hook))
+
+(push "~/Projects/elpa/packages/greenbar/" load-path)
+(load-file "~/Projects/elpa/packages/greenbar/greenbar.el")
+(mapc
+ (lambda (h) (add-hook h #'greenbar-mode))
+ '(comint-mode-hook))
+
 (load-file "~/Projects/emacs/lisp/progmodes/sql.el")
+;;}}
 
 (my-require 'my-email)
+
+(my-sql-add-postgres-connections)
 
 (provide 'home-config)
 ;;; home-config.el ends here
