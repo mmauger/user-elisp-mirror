@@ -1,6 +1,6 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Mon Oct  7 15:12:25 EDT 2024>
+#+DATE: <Mon Nov 11 14:34:52 EST 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -109,20 +109,14 @@ Make eshell the only window in a maximized frame.
         (sit-for 0)
         (recenter -1))))
 
-  (defun my-eshell (&optional frame maximized)
-    "Open an `eshell' buffer."
+  (defun my-eshell (&optional new-instance)
+    "Open, or reopen, an `eshell' buffer."
     (interactive "P")
-    (when (equal frame '(4))
-      (setq frame nil
-            maximized 'maximized))
-    (when frame
-      (select-frame frame 'norecord))
-    (prog1
-        (eshell)
-      (when maximized
-        (unless (frame-parameter nil 'fullscreen)
-          (toggle-frame-maximized))
-        (my-eshell-single-window))))
+    (when (eq new-instance '(4))
+      (ignore-errors
+        (kill-buffer "*eshell*")))
+    (eshell)
+    (my-eshell-single-window))
 
 #+END_SRC
 
@@ -133,7 +127,11 @@ Start in =eshell= on a GUI; in =*scratch*= on a TUI.
     (interactive)
     (let ((this-frame (or frame (selected-frame))))
       (if (display-graphic-p this-frame)
-          (my-eshell this-frame 'maximize)
+          (prog1
+              (eshell)
+            (unless (frame-parameter nil 'fullscreen)
+              (toggle-frame-maximized))
+            (my-eshell-single-window))
         (get-buffer "*scratch*"))))
   (my-frame-configuration #'my-eshell-or-scratch)
 
@@ -178,10 +176,10 @@ physically and conceptually located.
                  'face '((:inherit variable-pitch
                           :height 1.1
                           :inverse-video t)))
-     (when-let (((display-graphic-p))
-                (my-location-image)
-                (image-file (locate-library (file-name-concat "../images" my-location-image)))
-                (image-type (intern (file-name-extension image-file))))
+     (when-let* (((display-graphic-p))
+                 (my-location-image)
+                 (image-file (locate-library (file-name-concat "../images" my-location-image)))
+                 (image-type (intern (file-name-extension image-file))))
        (propertize " "
                    'display        `(image
                                      :type ,image-type
@@ -259,10 +257,19 @@ something offensive.
     :init
     (defun my-eshell-fortune ()
       "Get a fortune told."
-      (when (executable-find fortune-program)
-        (with-temp-buffer
-          (call-process fortune-program nil (current-buffer) nil)
-          (concat (string-trim (buffer-string)) "\n\n")))))
+      (let* ((fortune (executable-find fortune-program))
+             (cowsay  (executable-find "cowsay"))
+             (lolcat  (executable-find "lolcat"))
+             (cmd     (string-join
+                       (append
+                        (when fortune (list fortune))
+                        (when cowsay  (list (format "%s -r" cowsay)))
+                        (when lolcat  (list (format "%s --force-color --random" lolcat))))
+                       " | ")))
+        (when fortune
+          (with-temp-buffer
+            (shell-command cmd (current-buffer) nil)
+            (concat (string-trim (buffer-string)) "\n\n"))))))
 
 #+END_SRC
 

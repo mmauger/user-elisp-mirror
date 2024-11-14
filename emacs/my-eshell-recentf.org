@@ -1,6 +1,6 @@
 #+TITLE: My Eshell Recentf
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Thu Sep 12 01:37:53 EDT 2024>
+#+DATE: <Sun Nov 10 21:57:27 EST 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -94,7 +94,11 @@ format:
                     (tmp  (string-prefix-p temporary-file-directory f))
                     (nam  (file-name-nondirectory f))
                     (prj  (unless (string= (abbreviate-file-name dir) "~/")
-                            (project-current nil dir)))
+                            (let ((subgit (file-name-concat dir ".git")))
+                              (if (and (file-exists-p subgit)
+                                       (not (file-directory-p subgit)))
+                                  (project-current nil (file-name-parent-directory dir))
+                                (project-current nil dir)))))
                     (rot  (when prj
                             (project-root prj)))
                     (ins  (file-name-directory (locate-library "subr")))
@@ -150,9 +154,9 @@ Each item in the hierarchy is a detail list.
     (let* ((n (nth 0 item))
            (root (nth 1 item))
            (folder (nth 2 item))
-           (parent (when-let ((fol folder)
-                              (pnt (file-name-parent-directory fol))
-                              (not-at-top (not (string= pnt "./"))))
+           (parent (when-let* ((fol folder)
+                               (pnt (file-name-parent-directory fol))
+                               (not-at-top (not (string= pnt "./"))))
                      (abbreviate-file-name pnt)))
            (filen (nth 3 item))
            (full-fn (nth 4 item))
@@ -215,7 +219,8 @@ Format a single recent entry
          'face '( :inherit (button org-verbatim)
                   :height 0.9 )
          'action 'find-file
-         'button-data full-fn)
+         'button-data full-fn
+         'help-echo (format "Open `%s'" full-fn))
         (insert "\n"))
 
        (folder
@@ -225,7 +230,8 @@ Format a single recent entry
          'face (list :inherit '(org-verbatim)
                      :foreground (face-foreground 'org-level-1 nil t))
          'action 'dired
-         'button-data full-fn)
+         'button-data full-fn
+         'help-echo (format "Dired `%s'" full-fn))
         (insert "\n"))
 
        ((string= n "1") ; a project
@@ -236,7 +242,8 @@ Format a single recent entry
          (my-eshell-recentf--icon ".sh") ;; shell icon
          'face 'default ;; avoid underlining
          'action 'my-project-shell
-         'button-data full-fn)
+         'button-data full-fn
+         'help-echo (format "Shell-mode `%s'" full-fn))
         (insert "\n"))
 
        (t
