@@ -1,6 +1,6 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Fri Oct  4 21:44:44 EDT 2024>
+#+DATE: <Sat Oct 26 21:06:42 EDT 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -76,15 +76,22 @@ This is useful for sorting lists of string-lists.
 Fetch a file specified by an URL and interpret the response as a JSON
 file. The result of this function is designed for use by =let-alist=.
 #+BEGIN_SRC emacs-lisp
+  (require 'json)
+
   (defun my-fetch-json (url)
     "Fetch URL and return the JSON data retrieved."
     (with-temp-buffer
       (insert-file-contents (url-file-local-copy url))
       (goto-char (point-min))
-      (let ((json-object-type 'alist)
-            (json-array-type 'list) ;; so `let-alist' can be used on the result
-            (json-key-type nil))
-        (json-read))))
+      (if (fboundp 'json-parse-buffer)
+          (json-parse-buffer
+           :object-type 'alist
+           :array-type 'list ;; so `let-alist' can be used on the result
+           :null-object nil)
+        (let ((json-object-type 'alist)
+              (json-array-type 'list) ;; so `let-alist' can be used on the result
+              (json-key-type nil))
+          (json-read)))))
 
 #+END_SRC
 
