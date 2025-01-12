@@ -1,6 +1,6 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Wed Nov  6 14:09:41 EST 2024>
+#+DATE: <Sun Dec 29 15:36:22 EST 2024>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -52,9 +52,15 @@ Lets make sure we have our browsers available.
 
 Define how to navigate to each browser.
 #+BEGIN_SRC emacs-lisp
+  (use-package browse-url
+    :custom
+    (browse-url-firefox-program (or (executable-find "librewolf")
+                                    browse-url-firefox-program)))
+
   (defvar my-websearch-browser-alist
     '((eww . eww-browse-url)
-      (w3m . w3m-goto-url))
+      (w3m . w3m-goto-url)
+      (ext . browse-url-firefox))
     "An alist of functions used to invoke each web browser.")
 
 #+END_SRC
@@ -101,8 +107,11 @@ simplify establishing the context of the search.
   (mapc (lambda (mode-search)
           "Add MODE-SEARCH as web search context."
           (let* ((mode (car mode-search))
+  	       (mode-fcn (symbol-function mode))
                  (hook (intern (format "%s-hook" mode)))
                  (context (cdr mode-search)))
+  	  (when (autoloadp mode-fcn)
+  	    (autoload-do-load mode-fcn))
             (unless (eq (plist-get (symbol-plist hook) 'custom-type) 'hook)
               (error "%S is not a hook for setting the web search context" hook))
             (add-hook hook `(lambda () (my-websearch-set-context ,@context)))))
@@ -113,6 +122,7 @@ simplify establishing the context of the search.
           (sql-interactive-mode   (sql-get-product-feature sql-product :name)
                                   (sql-get-product-feature sql-product :sqli-program))
           (sql-mode               (sql-get-product-feature sql-product :name))
+          (scheme-mode            "scheme" "guile")
           (prog-mode              nil major-mode)
           (text-mode              nil major-mode)))
 
