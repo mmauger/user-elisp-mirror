@@ -58,6 +58,8 @@
     (nreverse mode-list)))
 
 ;;{{ Load up my edits
+
+;;; ShElisp
 (push "~/Projects/elpa/packages/shelisp/"  load-path)
 (load-file "~/Projects/elpa/packages/shelisp/shelisp.el")
 (mapc
@@ -66,18 +68,18 @@
    term-mode-hook
    vterm-mode-hook))
 
+;;; GreenBar
 (push "~/Projects/elpa/packages/greenbar/" load-path)
 (load-file "~/Projects/elpa/packages/greenbar/greenbar.el")
 (mapc
  (lambda (h) (add-hook h #'greenbar-mode))
  '(comint-mode-hook))
 
-(load-file "~/Projects/emacs/lisp/progmodes/sql.el")
 ;;}}
 
 (my-require 'my-email)
 
-(my-sql-add-postgres-connections)
+(sql-add-postgres-connections)
 
 (provide 'home-config)
 ;;; home-config.el ends here
