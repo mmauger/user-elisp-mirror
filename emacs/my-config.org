@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Nov 13 20:19:27 EST 2024>
+#+DATE: <Sat Jan 11 21:20:26 EST 2025>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -119,6 +119,18 @@ every week.
 
 #+END_SRC
 
+** Native compilation
+#+BEGIN_SRC emacs-lisp
+  (setopt native-comp-async-report-warnings-errors nil  ;; Silence compiler warnings as they can be disruptive
+          native-comp-jit-compilation              t    ;; Enable async native compilation
+          package-native-compile                   t    ;; Compile installed packages
+
+          native-comp-compiler-options             ;; native compiler uses same config as actual build
+          (let ((cflags-re (rx ?\' "CFLAGS=" (group (* (not ?\'))) ?\')))
+            (when (string-match cflags-re system-configuration-options)
+              (string-split (match-string 1 system-configuration-options)))))
+
+#+END_SRC
 
 
 * Customize
@@ -573,8 +585,8 @@ Disable the creation of lock files (~#filename#~)
 
 *** Minibuffer
 #+BEGIN_SRC emacs-lisp
-(minibuffer-electric-default-mode +1)
-(setq max-mini-window-height 2)
+  (minibuffer-electric-default-mode +1)
+  (setq max-mini-window-height 2)
 
 #+END_SRC
 
@@ -1508,51 +1520,21 @@ There is now a ~treesit-auto~ package that automates this wiring and
 makes LSP packages available on demand.
 
 #+BEGIN_SRC emacs-lisp
+  (require 'treesit)
+
   (use-package treesit-auto
     :custom
     (treesit-auto-install 'prompt)
     :config
-    (treesit-auto-add-to-auto-mode-alist 'all)
+    (setq treesit-auto-langs
+          '( awk bash clojure commonlisp dockerfile elixir javascript
+             json make markdown org perl python r ruby rust scala sql yaml))
+
+    (treesit-auto-install-all)
+    (treesit-auto-add-to-auto-mode-alist)
     (global-treesit-auto-mode +1))
 
 #+END_SRC
-
-# *** Identify the TS Grammars
-# #+BEGIN_SRC emacs-lisp
-#   (setq treesit-language-source-alist
-#         '((bash "https://github.com/tree-sitter/tree-sitter-bash" "master")
-#           (css "https://github.com/tree-sitter/tree-sitter-css" "master")
-#           (elisp "https://github.com/Wilfred/tree-sitter-elisp" "main")
-#           (html "https://github.com/tree-sitter/tree-sitter-html" "master")
-#           (javascript "https://github.com/tree-sitter/tree-sitter-javascript" "master")
-#           (json "https://github.com/tree-sitter/tree-sitter-json" "master")
-#           (make "https://github.com/alemuller/tree-sitter-make" "main")
-#           (markdown "https://github.com/ikatyang/tree-sitter-markdown" "master")
-#           (python "https://github.com/tree-sitter/tree-sitter-python" "master")
-#           (sql "https://github.com/DerekStride/tree-sitter-sql" "gh-pages")
-#           (yaml "https://github.com/ikatyang/tree-sitter-yaml" "master")))
-# #+END_SRC
-#
-# *** Install the grammars
-# #+BEGIN_SRC emacs-lisp
-#   (add-hook 'after-init-hook
-#   	  (lambda ()
-#   	    (mapc #'treesit-install-language-grammar
-#   		  (mapcar #'car treesit-language-source-alist))))
-# #+END_SRC
-#
-# *** Use TS modes by default
-# #+BEGIN_SRC emacs-lisp
-#   (setq major-mode-remap-alist
-#         (remq nil (mapcar
-#                    (lambda (lang)
-#                      (let* ((major-ts-mode (intern (format "%S-ts-mode" lang)))
-#                             (major-mode (or (cadr (derived-mode-all-parents major-ts-mode))
-#                                             (intern (format "%S-mode" lang)))))
-#                        (when (and (fboundp major-mode) (fboundp major-ts-mode))
-#                          (cons major-mode major-ts-mode))))
-#                    (mapcar #'car treesit-language-source-alist))))
-# #+END_SRC
 
 
 * Mode specific behavior
@@ -1561,9 +1543,9 @@ makes LSP packages available on demand.
   (use-package posframe
     :init
     (defvar my-posframe-poshandler #'posframe-poshandler-frame-center)
-    (defvar my-posframe-parameters '((left-fringe . 4)
-                                     (right-fringe . 4)
-                                     (border-width . 1)
+    (defvar my-posframe-parameters '((left-fringe . 8)
+                                     (right-fringe . 8)
+                                     (border-width . 4)
                                      (alpha)
                                      (background-color . "gray15"))))
 
@@ -1609,7 +1591,8 @@ Display help information about functions while you program.
   (use-package which-key
     :diminish nil
     :config
-    (setq which-key-lighter nil)
+    (setopt which-key-lighter ""
+            which-key-sort-order 'which-key-description-order)
     :init
     (which-key-mode +1))
 
@@ -2276,7 +2259,7 @@ simulate the embedded commas.
 
     :bind ( :map dired-mode-map
   	  ("\C-m" . my-dired-find-file)
-  	  ("\C-return" . my-dired-external-open-file))
+  	  ("\C-RET" . my-dired-external-open-file))
     )
 
 #+END_SRC
@@ -2464,6 +2447,31 @@ Narrow dired to match filter
 
 #+END_SRC
 
+** ElFeed
+Read RSS feeds in Emacs
+#+BEGIN_SRC emacs-lisp
+  (use-package elfeed
+    :custom
+    (elfeed-search-filter "@2-week-ago +unread")
+    (elfeed-feeds '(("https://sachachua.com/blog/feed" emacs sacha)
+                    ("https://emacs.tv/videos.rss" emacs emacs.tv)
+                    ("https://planet.postgresql.org/rss20.xml" postgresql pg.org)
+                    ("https://postgresconf.org/blog/feed.rss" postgresql conf)
+                    ("https://blog.crunchydata.com/blog/rss.xml" postgresql crunchydata)
+                    ("https://www.enterprisedb.com/blog/rss.xml" postgresql edb)
+                    ("https://www.pgmustard.com/blog?format=rss" postgresql pgmustard)
+                    ("https://medium.com/tag/postgres" postgresql medium)
+                    ("https://www.2ndquadrant.com/en/blog/feed/" postgresql 2ndq)
+                    ("https://dev.to/feed" dev.to)
+                    ("https://fedoramagazine.org/feed/" fedora mag)
+                    ("http://communityblog.fedoraproject.org/?feed=rss2" fedora blog)
+                    ("https://thisweek.gnome.org/index.xml" gnome)))
+    :bind
+    ( :map elfeed-search-mode-map
+      ("U" . elfeed-update)))
+
+#+END_SRC
+
 ** Repeat Mode
 Allow some keys in nested keymaps to be easily repeated.
 #+BEGIN_SRC emacs-lisp
@@ -2538,22 +2546,22 @@ To use ~aider~, we must first install it with:
 #+end_example
 
 #+BEGIN_SRC emacs-lisp
-      (use-package aider
-        ;; buggy--
-        ;;  + references to deepseek,
-        ;;  + missing requires of comint, which-func,
-        ;;  + generates rate errors on ChatGPT on first request
-        :disabled
-        :vc (:url "https://github.com/tninja/aider.el")
-        :init
-        (setq deepseek-api-key nil
-              aider-args '("--model" "gpt-4o-mini"))
-        (setenv "OPENAI_API_KEY"
-                (let ((secret (auth-source-search :host "openai.com"
-                                                  :user "openai.e5d3g@aleeas.com")))
-                  (when (and secret (not (cdr secret)))
-                    (funcall (plist-get (car secret) :secret)))))
-        :bind ("C-c a" . aider-transient-menu))
+  (use-package aider
+    ;; buggy--
+    ;;  + references to deepseek,
+    ;;  + missing requires of comint, which-func,
+    ;;  + generates rate errors on ChatGPT on first request
+    :disabled
+    :vc (:url "https://github.com/tninja/aider.el")
+    :init
+    (setq deepseek-api-key nil
+          aider-args '("--model" "gpt-4o-mini"))
+    (setenv "OPENAI_API_KEY"
+            (let ((secret (auth-source-search :host "openai.com"
+                                              :user "openai.e5d3g@aleeas.com")))
+              (when (and secret (not (cdr secret)))
+                (funcall (plist-get (car secret) :secret)))))
+    :bind ("C-c a" . aider-transient-menu))
 
 #+END_SRC
 
@@ -2600,7 +2608,7 @@ made to the distributed module.
                (sql-database "")
                (sql-server "")
                (sql-port 0))
-          (eval 
+          (eval
            (list 'let conn
                  '(push
                    (format "<%s>  %s:%s"
@@ -2611,50 +2619,62 @@ made to the distributed module.
 
 #+END_SRC
 
-*** PostgreSQL configuration
-Common configuration settings.
-
-**** Missed PostgreSQL settings
+*** Load it up
+If a local elisp module is present, defer to it so that I can make
+development changes.
 #+BEGIN_SRC emacs-lisp
-  (use-package sql
-    :disabled
-    :config
-    (setenv "PGUSER" "mmauger")
-    (setq sql-product 'postgres)
-    (sql-set-product-feature 'postgres :prompt-length 0)
-    (sql-set-product-feature 'postgres :prompt-regexp "^.*[[:punct:]][#>] ")
-    (sql-set-product-feature 'postgres :prompt-cont-regexp "^.*[[:punct:]][#>] ")
-    )
+  (if-let*
+      ((local-sql (car (directory-files-recursively source-directory "\\`sql\\.el$"))))
+      (load-file local-sql)
+    (use-package sql))
+
+  (defun my-sql-eglot ()
+    "Invoke `eglot' in `sql-mode' buffers."
+    (call-interactively #'eglot))
+  (add-hook 'sql-mode-hook #'my-sql-eglot -90)
 
 #+END_SRC
 
-**** Automatic connection declarations
-Create a connection for all PostgreSQL databases.
-
+*** Tree Sitter sub-mode
+This will eventually migrate to ~sql.el~.
 #+BEGIN_SRC emacs-lisp
-  (use-package sql
-    :config
-    (defun my-sql-add-postgres-connections (&optional user defdir port)
-      "Create a SQL connection for each PostgreSQL database."
-      (dolist (db (cl-delete-if
-                   (lambda (db)
-                     (or (string-equal "postgres" db)
-                         (string-match-p "^template" db)))
-                   (sql-postgres-list-databases)))
-        (sql-add-connection
-         db
-         `((sql-product   'postgres)
-           (sql-user      ,(or user
-                               (getenv "PGUSER")
-                               user-login-name))
-           (sql-database  ,db)
-           (sql-server    "")
-           (sql-port      ,(or port 5432))
-           (sql-default-directory ,(or defdir "~"))
-           (sql-input-ring-file-name ,(locate-user-emacs-file (format "sql-history-%s" db))))))))
+  (defvar sql--treesit-font-lock-feature-list
+    "Treesit font-lock levels."
+    ;;  Level 1: comments and function names in function definitions.
+    '(( comment function)
+      ;; Level 2: keywords, strings, and data types.
+      ( command declaration-command keyword string)
+      ;; Level 3: assignments, numbers, etc. (default)
+      ( builtin-variable constant number string-interpolation variable)
+      ;; Level 4: operators, delimiters, brackets, other punctuation, function
+      ;;          names in function calls, property look ups, variables, etc."
+      ( delimiter misc-punctuation operator)))
+
+  (defvar sql--treesit-font-lock-settings
+    (treesit-font-lock-rules
+     :feature 'comment
+     :language 'sql
+     '((comment) @font-lock-comment-face)
+     ))
+
+  (defvar sql--treesit-thing-settings
+    `((sql
+       (sentence ,(regexp-opt '("comment"))))))
+
+  (defvar sql--treesit-defun-type-regexp nil)
+
+  (define-derived-mode sql-ts-mode sql-mode "SQL"
+    "Major mode for editing SQL scripts."
+    :syntax-table sql-mode-syntax-table
+    (when (treesit-ready-p 'sql)
+      (setq treesit-primary-parser (treesit-parser-create 'sql))
+      (setq-local treesit-font-lock-feature-list  sql--treesit-font-lock-feature-list
+                  treesit-font-lock-settings      sql--treesit-font-lock-settings
+                  treesit-thing-settings          sql--treesit-thing-settings
+                  treesit-defun-type-regexp       sql--treesit-defun-type-regexp)
+      (treesit-major-mode-setup)))
 
 #+END_SRC
-
 
 ** Project
 Use =project= facilities to enable multiple parallel projects to be
@@ -2672,6 +2692,48 @@ without having to commit to a full VC infrastructure.
             ".projectile"
             ".dir-locals.el")
           project-vc-merge-submodules t))
+
+  (defvar my-project-tree (cl-find-if
+                           (lambda (d)
+                             (let ((l (downcase d)))
+                               (cond
+                                ((file-directory-p d) d)
+                                ((file-directory-p l) l))))
+                           '("~/Projects"
+                             "~/Project"
+                             "~/Development"
+                             "~/Develop"
+                             "~"))
+    "Directory where projects are likely to be found.")
+
+  (defun my-project-current (pdir)
+    "Identify the root of the PDIR project."
+    (when (project-current nil pdir)
+      (while-let
+          ((d-next (file-name-parent-directory pdir))
+           (p-next (project-current nil d-next)))
+        (setq pdir d-next))
+      (project-current nil pdir)))
+
+#+END_SRC
+
+*** Make a new project
+Create the project folder.  And we cheat by setting up =eshell= before
+we do that for the established projects.
+#+BEGIN_SRC emacs-lisp
+  (defun my-make-project (name)
+    "Create a new project called NAME."
+    (interactive "sProject name: ")
+    (let* ((proj-name (downcase name))
+           (proj-root (file-name-concat my-project-tree proj-name))
+           (proj-file (car project-vc-extra-root-markers))
+           (proj-mark (file-name-concat proj-root proj-file)))
+      (when (file-directory-p proj-root)
+        (error "Project %S already exists." name))
+      (make-directory proj-root)
+      (with-temp-file proj-mark
+        (insert ";; " proj-file))
+      (my-eshell--shell-alias proj-name proj-root "project-shell")))
 
 #+END_SRC
 
@@ -2702,7 +2764,8 @@ Invoke a generic shell
     "Invoke a shell under the specified DIR."
     (let* ((default-directory dir))
       (with-current-buffer (shell (generate-new-buffer-name (concat dir "-shell")))
-        (rename-buffer (my-mode-buffer-name "shell" bufname nil) t))))
+        (rename-buffer (my-mode-buffer-name "shell" bufname nil) t)
+        (my-shell-setup))))
 
 #+END_SRC
 
@@ -2718,7 +2781,8 @@ Invoke a ~shell~ within a project
            (pdir (project-root proj))
            (default-directory pdir))
       (with-current-buffer (project-shell)
-        (rename-buffer (my-mode-buffer-name "shell" (project-name proj) t) t))))
+        (rename-buffer (my-mode-buffer-name "shell" (project-name proj) t) t)
+        (my-shell-setup))))
 
 #+END_SRC
 
@@ -2738,6 +2802,35 @@ Or, ~eshell~ within a project
 
         #+END_SRC
 
+** Shell Variables
+#+BEGIN_SRC emacs-lisp
+  (defvar my-shell-setup-commands
+    `("TERM=eterm-color"
+      "export TERM"
+      "PS1=$ "
+      "tput rev setaf 7"
+      ;; "printf '\\n\\e[1;7m'"
+      "source $HOME/.bashrc"
+      "echo `uname -sr` ' ' `uptime`"
+      "LESSOPEN="  ;; Fixes potential security risk
+      "export LESSOPEN"
+      "PAGER=cat"
+      "export PAGER"
+      "alias less=cat"
+      "stty sane -echo"
+      "[ -d .git ] && COLUMNS=72 git status --short --branch"
+      "tput sgr0"
+      ;; "printf '\\e[m'"
+      ))
+
+  (defun my-shell-setup ()
+    "Set-up shell buffer."
+    (let* ((proc (get-buffer-process (current-buffer))))
+      (comint-send-string
+       proc
+       (format "%s\n" (mapconcat #'identity my-shell-setup-commands "; ")))))
+
+#+END_SRC
 ** COMMENT shell set-up
 
 #+BEGIN_SRC emacs-lisp
@@ -2814,26 +2907,6 @@ Or, ~eshell~ within a project
         ;;     (make-directory shell-input-dir t)
         ;;     (copy-file comint-input-ring-file-name (expand-file-name () shell-input-dir))))
         )))
-
-  (defvar my-shell-setup-commands
-    `("TERM=eterm" "PS1=$ "
-      "printf '\\n\\e[1;7m'"
-      "source $HOME/.bashrc"
-      "echo `uname -sr` ' ' `uptime`"
-      "LESSOPEN="  ;; Fixes potential security risk
-      ;; ,(format "PS1='\\n\\[\\e[;%sm\\]\\u@\\h\\[\\e[0m\\]  \\[\\e[;%sm\\]\\w\\[\\e[0m\\]\\n\\$ '"
-      ;;          (my-dark-or-light "32" "34")      ;; green   - blue
-      ;;          (my-dark-or-light "1;33" "1;35")) ;; /yellow - /magenta
-      ;; ,(format "LS_COLORS='%s'" (getenv "LS_COLORS"))
-      "PAGER=cat"
-      "alias less=cat"
-      "export TERM LESSOPEN PAGER"
-      "stty sane -echo"
-      "shopt -s globstar extglob"
-      ;; "alias top=\"cd $(pwd); printf '\\\\e_#EMACS# (dirs) \\\\e\\\\\\\\'\""  ; generates Blocking call to accept-process-output with quit inhibited!! sometimes??
-      ;; "alias top=\"cd $(pwd); echo '#' M-x dirs RET\""
-      "[ -d .git ] && COLUMNS=72 git status --short --branch"
-      "printf '\\e[m'"))
 
   (defun my-comint-filter-common-commands (str)
     (not (or (string-match "\\`\\s *\\'" str)
@@ -2969,9 +3042,186 @@ Search a topic on the web (in Duck Duck Go) all within Emacs.
 
 ** Eglot
 Language Server Protocol support.
+#+BEGIN_SRC emacs-lisp
+  (require 'eglot)
+  (use-package eglot
+    :bind ( :map eglot-mode-map
+  	  ("C-c C-d" . eglot-help-at-point)
+  	  ("C-c C-r" . eglot-code-actions)))
+  (📜 "eglot?=%S" (featurep 'eglot))
+
+#+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-  (use-package eglot)
+  ;; From https://www.reddit.com/r/emacs/comments/ijbvwv/eglot_sqls_sql_client/
+  (defclass eglot-sqls (eglot-lsp-server) ()
+    :documentation "SQL's Language Server using sqls")
+
+  (cl-defmethod eglot-execute-command ((server eglot-sqls) (command (eql executeQuery)) arguments)
+    "For executeQuery."
+    ;; (ignore-errors
+    (let* ((beg (eglot--pos-to-lsp-position (if (use-region-p) (region-beginning) (point-min))))
+           (end (eglot--pos-to-lsp-position (if (use-region-p) (region-end) (point-max))))
+           (res (jsonrpc-request server :workspace/executeCommand
+                                 `( :command ,(format "%s" command)
+                                    :arguments ,arguments
+                                    :timeout 0.5
+                                    :range (:start ,beg :end ,end))))
+           (buffer (generate-new-buffer "*sqls*")))
+      (with-current-buffer buffer
+        (eglot--apply-text-edits `[( :range ( :start (:line 0 :character 0)
+                                              :end (:line 0 :character 0))
+                                     :newText ,res)])
+        (org-mode))
+      (pop-to-buffer buffer)))
+
+  (cl-defmethod eglot-execute-command ((server eglot-sqls) (_cmd (eql switchDatabase)) arguments)
+    "For switchDatabase."
+    (let* ((res (jsonrpc-request server :workspace/executeCommand
+                                 `( :command "showDatabases"
+                                    :arguments ,arguments
+                                    :timeout 0.5)))
+           (menu-items (split-string res "\n"))
+           (menu `("Eglot code actions:" ("dummy" ,@menu-items)))
+           (db (if (listp last-nonmenu-event)
+                   (x-popup-menu last-nonmenu-event menu)
+                 (completing-read "[eglot] Pick an database: "
+                                  menu-items nil t
+                                  nil nil (car menu-items))
+                 )))
+      (jsonrpc-request server :workspace/executeCommand
+                       `( :command "switchDatabase"
+                          :arguments [,db]
+                          :timeout 0.5))))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (add-to-list 'display-buffer-alist
+               '("\\*sqls\\*"
+                 (display-buffer-reuse-window display-buffer-at-bottom)
+                 (reusable-frames . visible)
+                 (window-height . 0.3)))
+
+  (push `((sql-ts-mode sql-mode) . (eglot-sqls "sqls")) eglot-server-programs)
+
+#+END_SRC
+
+** Liquibase
+Liquibase uses SQL scripts to apply changes to a database.
+#+BEGIN_SRC emacs-lisp
+  ;;{{{ SQL liquibase files
+  (define-auto-insert
+    "\.sql\\'"
+    '(nil
+      "-- liquibase formatted sql" ?\n
+      "-- changeset  OBJECT-TYPE:OBJECT-NAME  context:SCHEMA-NAME  labels:TAGS  endDelimiter:\"\"" ?\n
+      ?\n
+      _ ?\n
+      ?\n
+      "--" ?\n
+      ))
+
+  (with-eval-after-load "sql"
+    (defface lqb-changeset
+      '((((background light)) :overline "gray10" :background "DarkSlateGray1" :extend t)
+        (((background dark))  :overline "gray90" :background "DarkSlateGray4" :extend t))
+      "Liquibase ChangeSet header.")
+
+    (defface lqb-changeset-name
+      '((t (:weight bold :inverse-video t :inherit lqb-changeset)))
+      "Liquibase ChangeSet name.")
+
+    (defface lqb-changeset-always
+      '((t (:weight bold :foreground "dark red" :inherit lqb-changeset)))
+      "Liquibase ChangeSet runAlways")
+
+    (defface lqb-changeset-on-change
+      '((t (:foreground "dark blue" :inherit lqb-changeset)))
+      "Liquibase ChangeSet runOnChange")
+
+    (font-lock-add-keywords
+     'sql-mode
+     `((,
+        (rx-let ((colon (seq (0+ blank) ?: (0+ blank)))
+                 (name  (seq symbol-start (1+ (or (syntax word) (syntax symbol))) symbol-end))
+                 (value (or (seq ?\" (* (not ?\")) ?\")
+                            (+? (not ?\s)))))
+          (rx
+           bol "--" (0+ blank) "changeset" (1+ blank)
+           (group name colon value)       ; changeset name
+           (0+
+            (seq (1+ blank)               ; sequence of name:value pairs but
+                 symbol-start             ;    call out runAlways and runOnChange
+                 (or
+                  (group (seq "runAlways" colon value))
+                  (group (seq "runOnChange" colon value))
+                  (seq name colon value))))
+           (opt (seq blank (0+ nonl)))    ; optional garbage
+           eol ?\n))
+        (0 'lqb-changeset t)
+        (1 'lqb-changeset-name t)
+        (2 'lqb-changeset-always t t)
+        (3 'lqb-changeset-on-change t t))))
+
+    (add-to-list 'sql-imenu-generic-expression
+                 (list
+                  "Liquibase ChangeSet"
+                  (rx bol "--" (0+ blank) "changeset" (1+ blank)
+                      (group (1+ (not blank)) (0+ blank) ":"  (0+ blank) (1+ (not blank))))
+                  1)
+                 t))
+
+  (defun my-liquibase-p ()
+    "Is current buffer a Liquibase SQL file?"
+        (and
+         (derived-mode-p 'sql-mode)
+         (save-excursion
+           (save-restriction
+             (widen)
+             (goto-char (point-min))
+             (looking-at (rx bol "--" (0+ blank) "liquibase" (1+ blank) "formatted" (1+ blank) "sql" eow))))))
+
+  (defun my-liquibase-bounds-of-changeset-at-point ()
+    "Return the start and end points of a Liquibase ChangeSet at the current point."
+    (when (my-liquibase-p)
+      (save-excursion
+        (let* ((re (rx bol "--" (0+ blank) "changeset" blank))
+               (st (re-search-backward re nil t)))
+          (if st
+              (cons st
+                    (or (progn
+                          (goto-char st)
+                          (forward-line)
+                          (when (re-search-forward re nil t)
+                            (1- (match-beginning 0))))
+                        (point-max)))
+            nil)))))
+
+  (put 'changeset 'bounds-of-thing-at-point
+       'my-liquibase-bounds-of-changeset-at-point)
+
+  (defun my-mark-changeset ()
+    "Position poind at start of, and mark at end of a changeset."
+    (interactive)
+    (when-let* ((lqb (my-liquibase-p))
+                (bnd (bounds-of-thing-at-point 'changeset)))
+      (push-mark (cdr bnd) t t)
+      (goto-char (car bnd))))
+
+  (defun my-narrow-to-changeset ()
+    "Narrow to the current changeset."
+    (interactive)
+    (when-let* ((lqb (my-liquibase-p))
+                (bnd (bounds-of-thing-at-point 'changeset)))
+      (narrow-to-region (car bnd) (cdr bnd))))
+
+  (add-hook 'sql-mode-hook
+            (lambda ()
+              (when (my-liquibase-p)
+                (define-key narrow-map [?C] #'my-narrow-to-changeset))))
+
+  ;;}}}
 
 #+END_SRC
 
@@ -3109,7 +3359,7 @@ Generate all combinations of members of a list
 
 
 * The End
-#+BEGIN_SRC emacs-lisp :noweb tangle
+#+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)
   ;;; <<base-name()>>.el ends here
