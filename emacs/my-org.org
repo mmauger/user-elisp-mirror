@@ -1,6 +1,6 @@
 #+TITLE: My Org
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Mon Sep 30 21:29:48 EDT 2024>
+#+DATE: [Sat Jan 11 21:51:50 EST 2025]
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -98,6 +98,21 @@ literate code for processing.
    '(("S" . "SRC")
      ("E" . "SRC emacs-lisp")
      ("x" . "export"))))
+
+#+END_SRC
+
+** Suppress Babel Error Output if there is no error
+#+BEGIN_SRC emacs-lisp
+  (require 'ob-eval)
+
+  (defun my-org-babel-eval-error-notify (orig-func &rest args)
+    "Only display error buffer if there is no error."
+    (let* ((wincfg (current-window-configuration))
+           (exit-code (car args))
+           (result (apply orig-func args)))
+      (if (zerop (or exit-code 0))
+          (set-window-configuration wincfg t t))))
+  (advice-add 'org-babel-eval-error-notify :around #'my-org-babel-eval-error-notify)
 
 #+END_SRC
 
@@ -353,8 +368,9 @@ Use Org to drive a presentation; each section is a slide.
     'org-mode
     '(nil
        "#+TITLE: " (capitalize (replace-regexp-in-string "[-_. ]\+" " " (file-name-base (buffer-file-name)))) ?\n
+       "#+SUBTITLE: " ?\n
        "#+AUTHOR: " (user-full-name) ?\n
-       "#+DATE: <>" ?\n
+       "#+DATE: []" ?\n
        "#+STARTUP: showeverything inlineimages" ?\n
        "#+OPTIONS: toc:nil" ?\n
        "#+OPTIONS: ^:{}" ?\n
@@ -384,8 +400,8 @@ file.
   (defun my-org-time-stamp ()
     "Enable time-stamp in Org."
     (my--enable-time-stamp 12
-                           "^#[+][dD][aA][tT][eE]:[\s\t]*[<\"]"
-                           "%3a %3b %2d %02H:%02M:%02S %Z %Y" "[>\"]"))
+                           "^#[+][dD][aA][tT][eE]:[\s\t]*[[<\"]"
+                           "%3a %3b %2d %02H:%02M:%02S %Z %Y" "[]>\"]"))
 
   (add-hook 'org-mode-hook #'my-org-time-stamp)
 #+END_SRC
