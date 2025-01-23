@@ -1,6 +1,6 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Sat Oct 26 21:06:42 EDT 2024>
+#+DATE: <Tue Jan 21 11:45:49 EST 2025>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -81,17 +81,22 @@ file. The result of this function is designed for use by =let-alist=.
   (defun my-fetch-json (url)
     "Fetch URL and return the JSON data retrieved."
     (with-temp-buffer
-      (insert-file-contents (url-file-local-copy url))
+      (let ((inhibit-message t))
+        (insert-file-contents (url-file-local-copy url)))
       (goto-char (point-min))
-      (if (fboundp 'json-parse-buffer)
-          (json-parse-buffer
-           :object-type 'alist
-           :array-type 'list ;; so `let-alist' can be used on the result
-           :null-object nil)
-        (let ((json-object-type 'alist)
-              (json-array-type 'list) ;; so `let-alist' can be used on the result
-              (json-key-type nil))
-          (json-read)))))
+      (condition-case e
+          (if (fboundp 'json-parse-buffer)
+              (json-parse-buffer
+               :object-type 'alist
+               :array-type 'list ;; so `let-alist' can be used on the result
+               :null-object nil)
+            (let ((json-object-type 'alist)
+                  (json-array-type 'list) ;; so `let-alist' can be used on the result
+                  (json-key-type nil))
+              (json-read)))
+        (t (message "JSON: %s" e)
+           (pop-to-buffer (current-buffer))
+           nil))))
 
 #+END_SRC
 
