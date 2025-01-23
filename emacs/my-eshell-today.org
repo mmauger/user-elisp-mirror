@@ -1,6 +1,6 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Tue Nov 12 19:02:45 EST 2024>
+#+DATE: <Thu Jan 16 16:21:09 EST 2025>
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -127,6 +127,7 @@ dedicated window on demand.
           (dd     (nth 1 date))
           (yyyy   (nth 2 date)))
       (with-temp-buffer
+        (my-refresh-calendar-diary)
         (calendar-generate-month mm yyyy 0)
         ;; highlight today
         (goto-char (point-min))
@@ -398,7 +399,7 @@ then fetching the most recent forecast and observations.
                       :wind-chill-f (as-fahrenheit .windChill)
                       :heat-index-c (as-celsius .heatIndex)
                       :heat-index-f (as-fahrenheit .heatIndex)))
-                  (message "my-weather:  data for %S is not available; got %s" date w-date)
+                  (message "my-weather: data for %S is not available; got %s" date w-date)
                   nil))))))))
 
 #+END_SRC
@@ -458,7 +459,7 @@ is an "UV Alert" issued (what "UV Alert" means we do not yet know).
                    :uv-index uv-index
                    :uv-alert (string-to-number .UV_ALERT)
                    :uv-color (=uv-color uv-index))
-                (message "my-eshell-today--get-uv-data: UV Index data for %S is not available; got %s" date .DATE)
+                ;; (message "my-eshell-today--get-uv-data: UV Index data for %S is not available; got %s" date .DATE)
                 nil)))
         (message "my-eshell-today--get-uv-data: UV Index is not available or badly formed: %S." uvi)
         nil)))
@@ -722,8 +723,9 @@ location data. We get the UV Index and a UV Alert flag.
                     :time-str (format-time-string "%Y-%m-%dT%H:%M" time)
                     :uv-index uv-index)
                    uvi)
-                (message "my-eshell-today--tides-uv-data: UV Index hourly data for %S is not available; got %s"
-                         date .DATE_TIME))))))))
+                ;; (message "my-eshell-today--tides-uv-data: UV Index hourly data for %S is not available; got %s"
+                ;;          date .DATE_TIME)
+                )))))))
 
 #+END_SRC
 
