@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sat Jan 11 21:20:26 EST 2025>
+#+DATE: <Thu Jan 23 14:37:07 EST 2025>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -2197,9 +2197,8 @@ simulate the embedded commas.
     )
 
   (use-package forge
-    :disabled
     :after magit
-    ;; see https://practical.li/spacemacs/source-control/forge-configuration.html
+    ;; see https://practical.li/spacemacs/source-control/magit/forge/
     )
 
 #+END_SRC
@@ -2631,7 +2630,7 @@ development changes.
   (defun my-sql-eglot ()
     "Invoke `eglot' in `sql-mode' buffers."
     (call-interactively #'eglot))
-  (add-hook 'sql-mode-hook #'my-sql-eglot -90)
+  ;(add-hook 'sql-mode-hook #'my-sql-eglot -90)
 
 #+END_SRC
 
@@ -3048,7 +3047,6 @@ Language Server Protocol support.
     :bind ( :map eglot-mode-map
   	  ("C-c C-d" . eglot-help-at-point)
   	  ("C-c C-r" . eglot-code-actions)))
-  (📜 "eglot?=%S" (featurep 'eglot))
 
 #+END_SRC
 
@@ -3103,125 +3101,47 @@ Language Server Protocol support.
                  (reusable-frames . visible)
                  (window-height . 0.3)))
 
-  (push `((sql-ts-mode sql-mode) . (eglot-sqls "sqls")) eglot-server-programs)
+  (push `((sql-ts-mode sql-mode) . (eglot-sqls "~/go/bin/sqls")) eglot-server-programs)
 
 #+END_SRC
 
 ** Liquibase
 Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
-  ;;{{{ SQL liquibase files
-  (define-auto-insert
-    "\.sql\\'"
-    '(nil
-      "-- liquibase formatted sql" ?\n
-      "-- changeset  OBJECT-TYPE:OBJECT-NAME  context:SCHEMA-NAME  labels:TAGS  endDelimiter:\"\"" ?\n
-      ?\n
-      _ ?\n
-      ?\n
-      "--" ?\n
-      ))
+  (defvar my-sql-object-types '( Table View Procedure Function Package
+                                 Cluster Index Trigger Sequence Rule User
+                                 Database Server Schema SQL )
+    "List of object types.")
 
-  (with-eval-after-load "sql"
-    (defface lqb-changeset
-      '((((background light)) :overline "gray10" :background "DarkSlateGray1" :extend t)
-        (((background dark))  :overline "gray90" :background "DarkSlateGray4" :extend t))
-      "Liquibase ChangeSet header.")
+  (defun my-liquibase-ask-tag-list (prompt name)
+    "PROMPT for list of tags and return formatted tag list with NAME."
+    (let* ((tags (string-trim (read-string (concat prompt ": ")))))
+      (unless (string-empty-p tags)
+        (format "  %s:%s"
+                name
+                (mapconcat
+                 (lambda (s)
+                   (format (if (string-match-p (rx blank) s) "\"%s\"" "%s") s))
+                 (string-split tags "," t (rx (1+ blank)))
+                 ",")))))
 
-    (defface lqb-changeset-name
-      '((t (:weight bold :inverse-video t :inherit lqb-changeset)))
-      "Liquibase ChangeSet name.")
+  (setopt liquibase-file-template  "-- liquibase formatted sql"
+          liquibase-changeset-line-template
+          '("-- changeset  "
+            (downcase (completing-read "Object type" my-sql-object-types))
+            ":"
+            (file-name-sans-extension (file-name-nondirectory (buffer-file-name)))
+            (my-liquibase-ask-tag-list "Context (schema)" "context")
+            (my-liquibase-ask-tag-list "Labels (tags,…)"  "labels")
+            (if (y-or-n-p "Always run? ")
+                "  runAlways:true"
+              (if (y-or-n-p "Run on any change? ")
+                  "  runOnChange:true"
+                ""))
+            "  endDelimiter:\"\"")
+          liquibase-changeset-body-template  '(?\n _ ?\n ?\n "--"))
 
-    (defface lqb-changeset-always
-      '((t (:weight bold :foreground "dark red" :inherit lqb-changeset)))
-      "Liquibase ChangeSet runAlways")
-
-    (defface lqb-changeset-on-change
-      '((t (:foreground "dark blue" :inherit lqb-changeset)))
-      "Liquibase ChangeSet runOnChange")
-
-    (font-lock-add-keywords
-     'sql-mode
-     `((,
-        (rx-let ((colon (seq (0+ blank) ?: (0+ blank)))
-                 (name  (seq symbol-start (1+ (or (syntax word) (syntax symbol))) symbol-end))
-                 (value (or (seq ?\" (* (not ?\")) ?\")
-                            (+? (not ?\s)))))
-          (rx
-           bol "--" (0+ blank) "changeset" (1+ blank)
-           (group name colon value)       ; changeset name
-           (0+
-            (seq (1+ blank)               ; sequence of name:value pairs but
-                 symbol-start             ;    call out runAlways and runOnChange
-                 (or
-                  (group (seq "runAlways" colon value))
-                  (group (seq "runOnChange" colon value))
-                  (seq name colon value))))
-           (opt (seq blank (0+ nonl)))    ; optional garbage
-           eol ?\n))
-        (0 'lqb-changeset t)
-        (1 'lqb-changeset-name t)
-        (2 'lqb-changeset-always t t)
-        (3 'lqb-changeset-on-change t t))))
-
-    (add-to-list 'sql-imenu-generic-expression
-                 (list
-                  "Liquibase ChangeSet"
-                  (rx bol "--" (0+ blank) "changeset" (1+ blank)
-                      (group (1+ (not blank)) (0+ blank) ":"  (0+ blank) (1+ (not blank))))
-                  1)
-                 t))
-
-  (defun my-liquibase-p ()
-    "Is current buffer a Liquibase SQL file?"
-        (and
-         (derived-mode-p 'sql-mode)
-         (save-excursion
-           (save-restriction
-             (widen)
-             (goto-char (point-min))
-             (looking-at (rx bol "--" (0+ blank) "liquibase" (1+ blank) "formatted" (1+ blank) "sql" eow))))))
-
-  (defun my-liquibase-bounds-of-changeset-at-point ()
-    "Return the start and end points of a Liquibase ChangeSet at the current point."
-    (when (my-liquibase-p)
-      (save-excursion
-        (let* ((re (rx bol "--" (0+ blank) "changeset" blank))
-               (st (re-search-backward re nil t)))
-          (if st
-              (cons st
-                    (or (progn
-                          (goto-char st)
-                          (forward-line)
-                          (when (re-search-forward re nil t)
-                            (1- (match-beginning 0))))
-                        (point-max)))
-            nil)))))
-
-  (put 'changeset 'bounds-of-thing-at-point
-       'my-liquibase-bounds-of-changeset-at-point)
-
-  (defun my-mark-changeset ()
-    "Position poind at start of, and mark at end of a changeset."
-    (interactive)
-    (when-let* ((lqb (my-liquibase-p))
-                (bnd (bounds-of-thing-at-point 'changeset)))
-      (push-mark (cdr bnd) t t)
-      (goto-char (car bnd))))
-
-  (defun my-narrow-to-changeset ()
-    "Narrow to the current changeset."
-    (interactive)
-    (when-let* ((lqb (my-liquibase-p))
-                (bnd (bounds-of-thing-at-point 'changeset)))
-      (narrow-to-region (car bnd) (cdr bnd))))
-
-  (add-hook 'sql-mode-hook
-            (lambda ()
-              (when (my-liquibase-p)
-                (define-key narrow-map [?C] #'my-narrow-to-changeset))))
-
-  ;;}}}
+  (my-require 'liquibase)
 
 #+END_SRC
 
@@ -3275,36 +3195,31 @@ Liquibase uses SQL scripts to apply changes to a database.
 
   (defun my-import-calendar (diary-name cloud-ics &rest params)
     "Import CLOUD-ICS into `diary-file'."
-    (let ((diary (file-name-concat (file-name-directory diary-file) (concat diary-name ".diary"))))
+    (message "Fetching the %s calendar..." diary-name)
+    (let ((inhibit-message t)
+          (diary (file-name-concat (file-name-directory diary-file) (concat diary-name ".diary"))))
       (with-temp-buffer
         (insert-file-contents (url-file-local-copy (apply #'concat cloud-ics params)))
         (when (file-exists-p diary)
           (let ((delete-by-moving-to-trash t))
             (delete-file diary t)))
-        (unless (icalendar-import-buffer diary t)
-          (pop-to-buffer "*icalendar-errors*" t)))))
+        (let ((import-err (icalendar-import-buffer diary t)))
+          (setq inhibit-message nil)
+          (message "Fetching the %s calendar...done" diary-name)
+          (unless import-err
+            (pop-to-buffer "*icalendar-errors*" t))))))
 
 #+END_SRC
-
-**** Proton Calendar
-Get the URL as follows:
-
-1. Open the Proton Calendar web interface
-2. Go to ~Settings~
-3. Open ~Calendars ▼~
-4. Select the desired calendar (~My calendar~)
-5. Scroll down to ~Share with anyone~ section
-6. Choose either the ~Create link~ button to create a new link, or ~Copy
-   link~ for an existing link
 
 #+BEGIN_SRC emacs-lisp
-  (my-import-calendar "ProtonCalendar"
-                      "https://calendar.proton.me/api/calendar/v1/url/hx7NqMRwV8XQiBz8CTLdOPfWgsdKvEcPEIHX3CzOsLiEYrwdK8q_2X_e8c8nBa1Vklo5_qomK1VXsIXQvHNDtQ==/calendar.ics"
-                      "?CacheKey=zPExjRBV-vR5QBJS68BEFw%3D%3D"
-                      "&PassphraseKey=3R9_NP-FwWJL3cpvoQ4CvuYrdjOb7DbRkV-DyFayM3A%3D")
+  (defun my-refresh-calendar-diary ()
+      "Fetch cloud calendar diary entries."
+      (interactive)
+      (mapc (lambda (c) (apply #'my-import-calendar c)) my-cloud-calendars))
+
+  (add-hook 'calendar-mode-hook #'my-refresh-calendar-diary)
 
 #+END_SRC
-
 
 ** Guile
 Support for GNU Guile/Scheme scripting.
