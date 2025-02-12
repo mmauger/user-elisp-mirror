@@ -1,6 +1,9 @@
 #+TITLE: My Eshell Recentf
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Sun Nov 10 21:57:27 EST 2024>
+
+#+DATE: <Thu Jan 30 19:59:00 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}

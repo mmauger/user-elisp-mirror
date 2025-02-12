@@ -1,6 +1,9 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Sun Dec 29 15:36:22 EST 2024>
+
+#+DATE: <Thu Jan 30 20:16:12 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}

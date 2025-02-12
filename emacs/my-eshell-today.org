@@ -1,6 +1,9 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Thu Jan 16 16:21:09 EST 2025>
+
+#+DATE: <Thu Jan 30 19:59:14 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -597,7 +600,7 @@ exactly.
                 (goto-char (point-max))
                 (buffer-substring (point-min) (point-max)))
             ;; fallback on text display if there are GV problems
-            (=weather-format-text date))))))
+            (=weather-format-text date weather-data))))))
 
 #+END_SRC
 

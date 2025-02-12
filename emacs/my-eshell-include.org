@@ -1,6 +1,9 @@
 #+TITLE: My Eshell Include
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Thu Sep 12 01:37:12 EDT 2024>
+
+#+DATE: <Thu Jan 30 19:58:13 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}

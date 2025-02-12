@@ -1,6 +1,9 @@
 #+TITLE: My Org Library of Babel
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Tue Aug 27 20:36:09 EDT 2024>
+
+#+DATE: <Thu Jan 30 19:59:53 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}

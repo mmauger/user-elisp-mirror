@@ -1,6 +1,9 @@
 #+TITLE: My Org
 #+AUTHOR: Michael R. Mauger
-#+DATE: [Sat Jan 11 21:51:50 EST 2025]
+
+#+DATE: [Thu Jan 30 20:15:50 EST 2025]
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}

@@ -1,6 +1,9 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Tue Jan 21 11:45:49 EST 2025>
+
+#+DATE: <Thu Jan 30 19:59:36 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
