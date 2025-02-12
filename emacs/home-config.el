@@ -67,6 +67,8 @@
  '(shell-mode-hook
    term-mode-hook
    vterm-mode-hook))
+(with-eval-after-load 'diminish
+  (diminish 'shelisp-mode " ⟬☯⟭"))
 
 ;;; GreenBar
 (push "~/Projects/elpa/packages/greenbar/" load-path)
