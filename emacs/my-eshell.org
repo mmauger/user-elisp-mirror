@@ -1,6 +1,9 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
-#+DATE: <Sat Jan 11 17:19:30 EST 2025>
+
+#+DATE: <Mon Feb  3 23:30:12 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
@@ -211,8 +214,8 @@ physically and conceptually located.
     :config
     (defun my-eshell-xkcd ()
       "Get today's XKCD cartoon and display it in the login banner."
-      (condition-case err
-          (with-temp-buffer
+      (with-temp-buffer
+        (condition-case err
             (let* ((url "http://xkcd.com/info.0.json")
                    (out (xkcd-get-json url 0))
                    (winw (min (- (window-width) 2) 72)))
@@ -234,15 +237,15 @@ physically and conceptually located.
                   (insert (propertize .alt
                                       'face '( :slant italic
                                                :height 0.9 )))
-                  (fill-region alta (point)))
-                (concat
-                 (string-trim (buffer-string))
-                 "\n\n"
-                 (my-eshell--divider)))))
-        (t
-         (insert (propertize "\nXKCD is not available\n"
-                             'face '( :inherit warning ))
-                 err))))
+                  (fill-region alta (point)))))
+          (t
+           (insert (propertize "\nXKCD is not available\n"
+                               'face '( :inherit warning ))
+                   err)))
+        (concat
+         (string-trim (buffer-string))
+         "\n\n"
+         (my-eshell--divider))))
     )
 
 #+END_SRC
