@@ -3,7 +3,8 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Jan 23 14:37:07 EST 2025>
+#+DATE: <Mon Feb 10 18:37:48 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -109,7 +110,7 @@ archive.
 
 #+END_SRC
 
-** Enable regular package upgrades
+** COMMENT Enable regular package upgrades
 Do this before we use ~use-package~ to insure we use up-to-date packages
 every week.
 #+BEGIN_SRC emacs-lisp
@@ -129,6 +130,15 @@ every week.
           (let ((cflags-re (rx ?\' "CFLAGS=" (group (* (not ?\'))) ?\')))
             (when (string-match cflags-re system-configuration-options)
               (string-split (match-string 1 system-configuration-options)))))
+
+#+END_SRC
+
+** Llama
+Add ~##~ syntax.
+#+BEGIN_SRC emacs-lisp
+  (use-package llama
+    :config
+    (global-llama-fontify-mode +1))
 
 #+END_SRC
 
@@ -271,10 +281,8 @@ Lookup a location and set appropriate globals to reflect the setting.
     (let* ((location1  (assoc location1 my-location-alist
                               (if (symbolp location1)
                                   #'eq
-                                (lambda (loc entry)
-                                  (string-equal-ignore-case
-                                   (symbol-name loc)
-                                   entry)))))
+                                (##string-equal-ignore-case
+                                 (symbol-name %1) %2))))
            (locinfo    (cdr location1))
            (addr       (plist-get locinfo :addr)))
       (setq my-location               (car location1)
@@ -835,9 +843,8 @@ Locate files that you have touched recently.
                         (project-root (project-current nil default-directory))
                       (t default-directory)))
              (tocpl (mapcar
-                     (lambda (x)
-                       (cons (file-relative-name x root) x))
-                            recentf-list))
+                     (##cons (file-relative-name %1 root) %1)
+                     recentf-list))
              (fname (completing-read "File name: " tocpl nil nil)))
         (when fname
           (find-file (cdr (assoc-string fname tocpl))))))
@@ -936,7 +943,8 @@ Locate files that you have touched recently.
     :init
     (defun camel-case (s)
       (replace-regexp-in-string "[-_]\\([^-_]\\)"
-                                (lambda (m) (upcase (substring m 1)))
+                                ;; (lambda (m) (upcase (substring m 1)))
+                                (##upcase (substring %1 1))
                                 (downcase s)))
 
     (defun camel-region (b e)
@@ -1021,10 +1029,12 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
   (use-package grep
     :config
     (mapc
-     (lambda (ext)
-       (cl-pushnew ext grep-files-aliases
-                   :test #'equal))
-     '(("org" . "*.org")
+     ;; (lambda (ext)
+     ;;   (cl-pushnew ext grep-files-aliases
+     ;;               :test #'equal))
+     (##cl-pushnew %1 grep-files-aliases :test #'equal)
+     '((
+        "org" . "*.org")
        ("sql" . "*.sql")
        ("scm" . "*.scm"))))
 
@@ -1291,8 +1301,9 @@ workflows)
 #+BEGIN_SRC emacs-lisp
   (defun my-copy-face (src dst &optional frame)
     (mapc
-     (lambda (x)
-       (set-face-attribute dst frame (car x) (cdr x)))
+     ;; (lambda (x)
+     ;;   (set-face-attribute dst frame (car x) (cdr x)))
+     (##set-face-attribute dst frame (car %1) (cdr %1))
      (face-all-attributes src frame)))
 
 #+END_SRC
@@ -2115,29 +2126,31 @@ simulate the embedded commas.
 
 ** Pretty Symbols
 #+BEGIN_SRC emacs-lisp
-   (defvar my-prettify-symbols nil
-     "List of modes and corresponding `prettify-symbols-alist' entries.")
+  (defvar my-prettify-symbols nil
+    "List of modes and corresponding `prettify-symbols-alist' entries.")
 
-   (defmacro my-mode-prettify-symbols (mode alist)
-     "Add ALIST items the `my-prettify-symbols' for a MODE."
-     (declare (indent 2))
-     `(push (cons ',mode ',alist) my-prettify-symbols))
+  (defmacro my-mode-prettify-symbols (mode alist)
+    "Add ALIST items the `my-prettify-symbols' for a MODE."
+    (declare (indent 2))
+    `(push (cons ',mode ',alist) my-prettify-symbols))
 
-   <<emacs-lisp-prettify-symbols>>
-   <<python-prettify-symbols>>
+  <<emacs-lisp-prettify-symbols>>
+  <<python-prettify-symbols>>
 
-   (defun my-add-prettify-symbols ()
-     "Add `prettify-symbols-alist' for the current `major-mode'."
-     (mapc (lambda (pair)
-             (push pair prettify-symbols-alist))
-           (cdr (assq major-mode my-prettify-symbols))))
+  (defun my-add-prettify-symbols ()
+    "Add `prettify-symbols-alist' for the current `major-mode'."
+    (mapc
+     ;; (lambda (pair)
+     ;;   (push pair prettify-symbols-alist))
+     (##push %1 prettify-symbols-alist)
+     (cdr (assq major-mode my-prettify-symbols))))
 
-   (when (fboundp 'prettify-symbols-mode)
-     (global-prettify-symbols-mode +1)
-     (setq prettify-symbols-unprettify-at-point 'right-edge)
+  (when (fboundp 'prettify-symbols-mode)
+    (global-prettify-symbols-mode +1)
+    (setq prettify-symbols-unprettify-at-point 'right-edge)
 
-     (add-hook 'prog-mode-hook #'my-add-prettify-symbols)
-     (add-hook 'org-src-mode-hook #'my-add-prettify-symbols))
+    (add-hook 'prog-mode-hook #'my-add-prettify-symbols)
+    (add-hook 'org-src-mode-hook #'my-add-prettify-symbols))
 
 #+END_SRC
 
@@ -2194,6 +2207,8 @@ simulate the embedded commas.
 #+BEGIN_SRC emacs-lisp
   (use-package magit
     :bind (([?\C-x ?g] . magit-status))
+    :config
+    (setopt magit-format-file-function #'magit-format-file-all-the-icons) 
     )
 
   (use-package forge
@@ -3120,8 +3135,9 @@ Liquibase uses SQL scripts to apply changes to a database.
         (format "  %s:%s"
                 name
                 (mapconcat
-                 (lambda (s)
-                   (format (if (string-match-p (rx blank) s) "\"%s\"" "%s") s))
+                 ;; (lambda (s)
+                 ;;   (format (if (string-match-p (rx blank) s) "\"%s\"" "%s") s))
+                 (##format (if (string-match-p (rx blank) %1) "\"%s\"" "%s") %1)
                  (string-split tags "," t (rx (1+ blank)))
                  ",")))))
 
@@ -3181,7 +3197,7 @@ Liquibase uses SQL scripts to apply changes to a database.
           diary-list-include-blanks t)
     :config
     (add-hook 'calendar-today-visible-hook #'calendar-mark-today)
-    (add-hook 'calendar-move-hook (lambda () (diary-view-entries 1))))
+    (add-hook 'calendar-move-hook (##diary-view-entries 1)))
 
   (setq calendar-view-diary-initially-flag t
         diary-number-of-entries [0 2 2 2 2 4 1]
