@@ -1,0 +1,97 @@
+#+TITLE: My Org Library of Babel
+#+AUTHOR: Michael R. Mauger
+
+#+DATE: <Thu Jan 30 19:59:53 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+* License
+All code sections in this =.org= file are licensed under [[https://www.gnu.org/licenses/gpl.html][GPLv3]] except
+when otherwise noted.
+#+NAME: license
+#+BEGIN_SRC text
+  This file is NOT part of GNU Emacs.
+
+  This program is free software; you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or (at
+  your option) any later version.
+
+  This program is distributed in the hope that it will be useful, but
+  WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+  General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#+END_SRC
+
+* Base Name
+#+NAME: base-name
+#+BEGIN_SRC emacs-lisp
+  (file-name-base (buffer-file-name))
+#+END_SRC
+
+* Input File Name
+#+NAME: input-file-name
+#+BEGIN_SRC emacs-lisp :noweb tangle
+  "<<base-name()>>.org"
+#+END_SRC
+
+* Output File Name
+#+NAME: output-file-name
+#+BEGIN_SRC emacs-lisp :noweb tangle
+  "<<base-name()>>.el"
+#+END_SRC
+
+* This Year
+#+NAME: this-year
+#+BEGIN_SRC emacs-lisp
+  (format-time-string "%Y"
+                      (file-attribute-modification-time
+                       (file-attributes (buffer-file-name))))
+#+END_SRC
+
+* Config
+#+NAME: config
+#+BEGIN_SRC emacs-lisp :var entry="title" :var fmt="%s"
+  (format fmt
+          (let ((val (plist-get
+                      (org-export-get-environment)
+                      (intern (concat ":" (downcase entry))))))
+            (if (consp val)
+                (mapconcat #'princ val " ")
+              (princ val))))
+#+END_SRC
+
+* Elisp Header
+#+NAME: elisp-header
+#+BEGIN_SRC emacs-lisp :noweb tangle
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<input-file-name()>>' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+* Elisp Footer
+#+NAME: elisp-footer
+#+BEGIN_SRC emacs-lisp :noweb tangle
+
+  (provide '<<base-name()>>)
+  ;;; <<output-file-name()>> ends here
+#+END_SRC

@@ -1,0 +1,131 @@
+#+TITLE: My Eshell Include
+#+AUTHOR: Michael R. Mauger
+
+#+DATE: <Thu Jan 30 19:58:13 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Eshell Include a file
+Include a file and try rendering it with Org markdown.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (my-require 'my-lib)
+
+#+END_SRC
+
+* Include Plan and Project files
+#+BEGIN_SRC emacs-lisp
+    (defun my-eshell-include (filename)
+      "Include FILENAME contents if available.
+      Also include a link to edit the file."
+      (when (file-exists-p filename)
+        (let* ((base (file-name-base filename))
+               (blen (length base))
+               (winw (min (- (window-width) 2) 72))
+               (bodyb nil)
+               (bodye nil)
+               (content (with-temp-buffer
+                          (insert-file-contents filename)
+                          ;; Fontify
+                          (let ((enable-local-variables :safe)
+                                (org-hide-emphasis-markers t)
+                                (org-confirm-babel-evaluate nil)
+                                (org-use-sub-superscripts t)
+                                ; (org-link-descriptive t)
+                                (org-startup-folded nil)
+                                (org-startup-with-inline-images t)
+                                (org-startup-indented t)
+                                (org-startup-truncated t)
+                                (org-startup-align-all-tables t))
+                            (normal-mode)
+                            (when (eq major-mode 'fundamental-mode)
+                              (org-mode)
+                              (my-org-set-buffer-faces))
+                            (font-lock-mode +1)
+                            (org-indent-indent-buffer)
+                            ;; (org-link-descriptive-ensure)
+                            (when (derived-mode-p 'org-mode)
+                              (variable-pitch-mode +1)
+                              (org-indent-indent-buffer))
+                            (font-lock-mode +1)
+                            ;; Remove trailing whitespace
+                            (delete-trailing-whitespace)
+                            ;; Mark the edges of the buffer
+                            (setq bodyb (point-min)
+                                  bodye (point-max))
+                            ;; Mark end of "-*- mode -*-"
+                            (goto-char bodyb)
+                            (when (re-search-forward
+                                   (rx (? bol) (* blank) "-*-" (* any) "-*-" (* blank) (? ?\n))
+                                   nil t)
+                              (setq bodyb (match-end 0)))
+                            (when (looking-at (rx (* space)))
+                              (setq bodyb (match-end 0)))
+                            ;; Mark start of Local Variables
+                            (goto-char bodyb)
+                            (when (re-search-forward
+                                   (rx bol (* any) (* blank) "Local Variables:")
+                                   nil t)
+                              (setq bodye (match-beginning 0)))
+                            ;; Remove trailing file newline(s)
+                            (goto-char bodye)
+                            (when (looking-back (rx (* space)) nil t)
+                              (setq bodye (match-beginning 0)))
+                            (font-lock-ensure)
+                            (goto-char bodye)
+                            ;; Add button to edit the file
+                            (let ((lastlen (- (point) (pos-bol)))
+                                  (gap 10))
+                              (when (> lastlen (- winw blen gap))
+                                (insert "\n")))
+                            (insert (propertize " "
+                                                'display `(space :align-to ,(- winw blen))))
+                            (insert-text-button
+                             base
+                             'face '( :inherit (button fixed-pitch)
+                                      :height 0.9 )
+                             'action 'find-file
+                             'button-data filename)
+                            (setq bodye (point))
+                            (buffer-substring bodyb bodye)))))
+          (if (= bodyb bodye)
+              ""
+            (concat content "\n\n" (my-eshell--divider))))))
+
+#+END_SRC
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

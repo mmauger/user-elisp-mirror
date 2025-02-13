@@ -1,0 +1,230 @@
+#+TITLE: My Cycle Spacing
+#+AUTHOR: Michael R. Mauger
+
+#+DATE: <Thu Jan 30 19:57:13 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Header
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+
+* COMMENT Cycle Spacing
+This is my =cycle-spacing-actions= functions replacement. This is obviously
+personal preference to serve the warped ways in which my brain interacts
+with text on the screen. This was originally built as a replacement
+for =just-one-space= but has evolved with Emacs to apply some
+intelligence about how spaces are treated based on my editing of SQL
+code. The basic idea is to replace white-space that follows first, and
+then all of the surrounding white-space. New replacement spaces will
+be added iff we will still have white-space in front, or at the
+beginning of a line. Also if the white-space being removed is the same
+as replacement spaces, we skip the replacement to avoid
+unnecessarily marking the buffer as modified.
+
+** Internal function to remove white-space
+#+BEGIN_SRC emacs-lisp
+  (defun my--replace-spaces (b e s n ws-re direction)
+    "Replace whitespace between B and E with new N spaces."
+    ;; if not at beginning of the line
+    ;; and not preceded of followed by whitespace
+    (let ((new-spc (make-string n ?\s)))
+      (if (and (> b (save-excursion
+                      (goto-char b)
+                      (pos-bol)))
+               (not (and (memq 'before direction)
+                         (looking-at-p ws-re)))
+               (not (and (memq 'after  direction)
+                         (looking-back ws-re (- b 1)))))
+          ;; Only replace if it will be different
+          (unless (string= s new-spc)
+            (delete-region b e)
+            (insert new-spc))
+        (delete-region b e))))
+#+END_SRC
+
+** Delete Spaces After the caret
+#+BEGIN_SRC emacs-lisp
+  (defun my-delete-space-after (&optional n)
+    "Delete whitespace that follow and possibly replace with N spaces."
+    (let* ((cnt         (cond ((not n)    1)
+                              ((eq n '-) -1)
+                              (t          n)))
+           (ws-re       (if (> cnt 0) "[\s\t]+" "[\s\t\n\r\f\v]+")))
+
+      (save-match-data
+        ;; Looking at following spaces
+        (when (looking-at ws-re)
+          ;; Replace whitespace with new spaces
+          (my--replace-spaces
+           (match-beginning 0)
+           (match-end 0)
+           (match-string-no-properties 0)
+           (abs cnt)
+           ws-re
+           '(after))))))
+#+END_SRC
+
+** Delete Spaces Before the caret
+#+BEGIN_SRC emacs-lisp
+  (defun my-delete-space-before (&optional n)
+    "Delete whitespace that follow and possibly replace with N spaces."
+    (let* ((cnt         (cond ((not n)    1)
+                              ((eq n '-) -1)
+                              (t          n)))
+           (ws-re       (if (> cnt 0) "[\s\t]+" "[\s\t\n\r\f\v]+")))
+
+      (save-match-data
+        ;; Looking at preceding spaces
+        (when (looking-back ws-re (pos-bol) t)
+          ;; Replace whitespace with new spaces
+          (my--replace-spaces
+           (match-beginning 0)
+           (match-end 0)
+           (match-string-no-properties 0)
+           (abs cnt)
+           ws-re
+           '(before))))))
+#+END_SRC
+
+** Delete All of the Spaces around the caret
+#+BEGIN_SRC emacs-lisp
+  (defun my-delete-all-space (&optional n)
+    "Delete whitespace around point and possibly replace with N spaces."
+    (let* ((cnt         (cond ((not n)    1)
+                              ((eq n '-) -1)
+                              (t          n)))
+           (ws-re       (if (> cnt 0) "[\s\t]+" "[\s\t\n\r\f\v]+"))
+           b e s)
+
+      (save-match-data
+        ;; Looking at preceding spaces
+        (if (looking-back ws-re (pos-bol) t)
+            ;; Remember where we start
+            (setq b (match-beginning 0)
+                  s (match-string-no-properties 0))
+          (setq b (point)
+                s ""))
+
+        ;; Looking at following spaces
+        (if (looking-at ws-re)
+            ;; Remember where we end
+            (setq e (match-end 0)
+                  s (concat s (match-string-no-properties 0)))
+          (setq e (point)))
+
+        ;; Did we find any whitespace?
+        (when (> e b)
+          ;; Replace whitespace with new spaces
+          (my--replace-spaces b e s
+                              (abs cnt)
+                              ws-re
+                              '(after before))))))
+#+END_SRC
+
+** Enable our spacing handlers
+Make these functions part of =cycle-spacing=.
+#+BEGIN_SRC emacs-lisp
+  (setq cycle-spacing-actions
+        '((my-delete-space-after)
+          (my-delete-all-space)
+          restore))
+#+END_SRC
+
+
+* Just One Space
+The existing =just-one-space= is useful but doesn't fit my style of
+writing code especially SQL. Essentially this accomplishes the same
+thing as the =cycle-spacing= functions above, but when the step is a
+no-op, it is skipped and we go onto the next one. This streamlines the
+operation and steps that seemingly do nothing. It does not implement
+the =restore= action, but that can be replicated with an undo.
+
+#+BEGIN_SRC emacs-lisp
+    (defun my-just-one-space (&optional multi-line)
+      "Delete following whitespace, then all but one space, then all spaces.
+
+      If MULTI-LINE is non-nil, replace across multiple lines,
+      otherwise only within the current line."
+
+      (interactive "*P")
+
+      (let ((spaces (if multi-line "[\s\t\n\r\f\v]+" "[\s\t]+"))   ;; (if multi-line "[:space:]+" "[:blank:]+")
+            b e s)
+
+        (save-match-data
+          (cond
+           ;; Looking at following spaces
+           ((looking-at spaces)
+            ;; Reduce the following spaces to nothing
+            (setq b (match-beginning 0)
+                  e (match-end 0)
+                  s (match-string-no-properties 0))
+            (cl-assert (= (point) b))
+
+            ;; If there is no leading space, insert a single space
+            (if (and (not (looking-back spaces (- (point) 3)))
+                     (not (looking-back "^" (- (point) 1)))
+                     (not (string= s "\s")))
+                (progn
+                  ;; Don't modify by replacing a space with a space
+                  (unless (string= s "\s")
+                    (delete-region b e)
+                    (insert ?\s)))
+              (delete-region b e)))
+
+           ;; No following spaces but leading spaces
+           ((looking-back spaces nil t)
+            (setq b (match-beginning 0)
+                  e (match-end 0)
+                  s (match-string-no-properties 0))
+            (cl-assert (= (point) e))
+
+            ;; Reduce the leading spaces to nothing
+            (delete-region b e)
+            (if (not (or (bolp)
+                         (string= s "\s")))
+              ;; More than one space replace it with one
+              (insert ?\s)))))))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (use-package emacs
+    :bind (([remap cycle-spacing] . my-just-one-space)))
+#+END_SRC
+
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

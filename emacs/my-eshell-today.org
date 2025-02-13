@@ -1,0 +1,1079 @@
+#+TITLE: My Eshell Today
+#+AUTHOR: Michael R. Mauger
+
+#+DATE: <Thu Jan 30 19:59:14 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Eshell Today Summary
+These functions display a calendar, diary entries and possibly a small
+tidal chart.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+Get my library functions loaded
+#+BEGIN_SRC emacs-lisp
+  (my-require 'my-lib)
+
+  (require 'calendar)
+  (require 'diary-lib)
+  (require 'solar)
+  (require 'rx)
+
+  (use-package gnuplot)                   ; `gnuplot.el' is replacement for `gnuplot-mode.el'
+  (use-package graphviz-dot-mode)
+  (defvar font-lock-reference-face 'font-lock-reference-face)
+
+  ;; Create folder for our generated graphic files
+  (make-directory (file-name-concat my-init-dir-name "today") t)
+
+#+END_SRC
+
+Display a summary of whats going on
+#+BEGIN_SRC emacs-lisp
+  (defun =calendar (date))
+  (defun =diary (date))
+  (defun =weather (date))
+  (defun =tides (date name station-id))
+
+  (defun my-eshell-today ()
+    "Display the month and diary entries."
+    (let* ((today  (calendar-current-date))
+           calendar-point)
+      (with-temp-buffer
+        (insert
+         (string-replace "Sunrise" "\N{Sun with Face}"
+                         (string-replace "sunset" "\N{Last Quarter Moon with Face}"
+                                         (solar-sunrise-sunset-string today)))
+         ?\n ?\n)
+        ;; Add the current calendar
+        (setq calendar-point (point))
+        (insert (=calendar today))
+        ;; Add the diary
+        (goto-char calendar-point)
+        (move-end-of-line 1)
+        (insert "      ")
+        (insert-rectangle-text (=diary today))
+        (delete-trailing-whitespace)
+        ;; Add current weather
+        (goto-char (point-max))
+        (insert ?\n (=weather today))
+        ;; Add the tides (if available)
+        (when my-location-noaa-station
+          (let ((sta-id   (car my-location-noaa-station))
+                (sta-name (cdr my-location-noaa-station)))
+            (goto-char (point-max))
+            (insert (=tides today sta-name sta-id))))
+        ;; Wrap it up
+        (goto-char (point-max))
+        (insert ?\n (my-eshell--divider))
+        (buffer-substring (point-min) (point-max)))))
+
+#+END_SRC
+
+This is a special command that renders an updated "Today" block in a
+dedicated window on demand.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-today ()
+    "Switch to a *Today* buffer with the today contents."
+    (interactive)
+    (let ((buf (get-buffer-create "*Today*")))
+      (with-current-buffer buf
+        (read-only-mode -1)
+        (delete-region (point-min) (point-max))
+        (insert (my-eshell-today))
+        (goto-char (point-max))
+        ;; (when (looking-back "\n\\{2,\\}" nil t)
+        ;;   (replace-match ""))
+        (shrink-window-if-larger-than-buffer)
+        (goto-char (point-min))
+        (font-lock-mode +1)
+        (read-only-mode +1))
+      (display-buffer buf #'display-buffer-pop-up-window)
+      buf))
+
+#+END_SRC
+
+
+* Calendar
+#+BEGIN_SRC emacs-lisp
+  (set-face-attribute 'calendar-today nil
+                      :inverse-video t)
+
+  (defun =calendar (date)
+    "Display the month of DATE."
+    (let ((mm     (nth 0 date))
+          (dd     (nth 1 date))
+          (yyyy   (nth 2 date)))
+      (with-temp-buffer
+        (my-refresh-calendar-diary)
+        (calendar-generate-month mm yyyy 0)
+        ;; highlight today
+        (goto-char (point-min))
+        (line-move 2)
+        (when (search-forward (format "%2d" dd) nil t)
+          (set-text-properties (match-beginning 0) (match-end 0)
+                               '(font-lock-face calendar-today)))
+        ;; Add some lines and return it
+        (goto-char (point-max))
+        (insert "\n\n")
+        (buffer-substring (point-min) (point-max)))))
+
+#+END_SRC
+
+
+* Diary
+Get the Lunar phase
+#+BEGIN_SRC emacs-lisp
+  (require 'lunar)
+
+  (defun =lunar-cycle (date)
+    "Return string describing the lunar cycle of DATE or nil."
+    (when-let* ((mm    (nth 0 date))
+                (dd    (nth 1 date))
+                (yyyy  (nth 2 date))
+                (lunar-phase-names '("\N{New Moon with Face}"
+                                     "\N{First Quarter Moon with Face}"
+                                     "\N{Full Moon with Face}"
+                                     "\N{Last Quarter Moon with Face}"))
+                (lunar (assoc date (lunar-phase-list mm yyyy))))
+      (string-trim
+       (concat
+        (lunar-phase-name (nth 2 lunar))
+        "   "
+        (nth 3 lunar)))))
+
+#+END_SRC
+
+Display the diary entry. Actually display two days so we can
+anticipate life…
+#+BEGIN_SRC emacs-lisp
+  (defvar =diary-buffer nil
+    "Buffer to hold diary display.")
+
+  (defun =diary (date)
+    "Generate listing of diary entries for DATE."
+    (let ((mm     (nth 0 date))
+          (dd     (nth 1 date))
+          (yyyy   (nth 2 date)))
+      (with-temp-buffer
+        (setq =diary-buffer (current-buffer))
+        (let ((original-date date)
+              (diary-show-holidays-flag t)
+              (diary-list-include-blanks t)
+              (diary-display-function #'=display-diary))
+          (diary-list-entries original-date 2))
+        (setq =diary-buffer nil)
+        (buffer-substring (point-min) (point-max)))))
+
+  <<diary-format-time>>
+
+  (defun =display-diary ()
+    "Prepare a diary buffer with relevant entries in a fancy, noneditable form.
+  Based on `diary-fancy-display'."
+    (unless (car (diary-display-no-entries)) ; no entries
+      (with-current-buffer =diary-buffer
+        (let ((date (list 0 0 0))
+              (nentries nil)
+              holiday-list cc)
+          (dolist (entry diary-entries-list)
+            (unless (calendar-date-equal date (car entry))
+              (when nentries
+                (when (zerop nentries)
+                  (insert (propertize "(nothing scheduled)"
+                                      'font-lock-face '(:slant italic))
+                          ?\n)))
+              (setq date (car entry)
+                    nentries 0
+                    holiday-list (calendar-check-holidays date))
+              (when-let* ((lunar (=lunar-cycle date)))
+                (if holiday-list
+                    (let ((first-holiday (pop holiday-list)))
+                      (push (concat lunar " " first-holiday) holiday-list))
+                  (push lunar holiday-list)))
+              ;; Display the date (and holidays)
+              (insert (if (bobp) "" ?\n)
+                      (propertize (calendar-date-string date)
+                                  'font-lock-face 'diary))
+              (when holiday-list
+                (insert ":  ")
+                (setq cc (current-column))
+                (insert (string-join holiday-list
+                                     (concat "\n" (make-string cc ?\s)))))
+              (insert ?\n))
+            ;; Display the diary entry
+            (let ((this-entry (nth 1 entry)))
+              (unless (string-empty-p this-entry)
+                ;; (insert (=diary-format-time this-entry) ?\n)
+                (insert this-entry ?\n)
+                (cl-incf nentries))))
+          (when nentries
+            (when (zerop nentries)
+              (insert (propertize "(nothing scheduled)"
+                                  'font-lock-face '(:slant italic))
+                      ?\n)))))))
+
+#+END_SRC
+
+Within each entry there are one or two time fields that should be
+reformatted into the format configured by
+=calendar-time-display-form=.
+
+#+NAME: diary-format-time
+#+BEGIN_SRC emacs-lisp
+  (defvar diary-modify-entry-list-string-function)
+
+  (defun =diary-format-entry (entry)
+    "Format ENTRY to use the time format in `calendar-time-display-form'."
+    (cl-flet ((display-time (tm)
+                (let* ((hhmm (diary-entry-time tm))
+                       (hh   (/ hhmm 100))
+                       (mm   (% hhmm 100)))
+                  (if (= hhmm diary-unknown-time)
+                      tm
+                    (solar-time-string (+ hh (/ mm 60.0)) nil)))))
+      (if (string-match
+           ;; nested groupings in `diary-time-regexp' break matches
+           ;; so make them silent groups
+           (let ((d-t-re (string-replace "\\(" "\\(?:" diary-time-regexp)))
+             (rx bos (* space)
+                 (group-n 1 (regexp d-t-re))
+                 (? "-" (group-n 2 (regexp d-t-re)))
+                 " " (group-n 3 (0+ anychar))
+                 eos))
+           entry)
+          (let ((stime (match-string 1 entry))
+                (etime (match-string 2 entry))
+                (desc  (match-string 3 entry)))
+            (concat (propertize (concat (display-time stime)
+                                        (when etime
+                                          (concat "-" (display-time etime))))
+                                'face 'diary-time)
+                    (concat " " desc)))
+        entry)))
+
+  (setq diary-modify-entry-list-string-function #'=diary-format-entry)
+
+#+END_SRC
+
+
+* Weather
+Provide a brief summary of the current weather conditions. Well, the
+current weather conditions at the closest NWS/NOAA weather measuring
+station.
+
+There are two sets of data that must be assembled as part of this:
++ General weather: temperature, wind chill/heat index, sky forecast,
++ UV Index for the sunlight hours
+
+  #+BEGIN_SRC emacs-lisp
+    <<weather-data>>
+    <<weather-format-text>>
+    <<weather-format-graphviz>>
+
+    (defun =weather (date)
+      "Format weather conditions for DATE."
+      (let ((data  (=weather-data date))
+            (chart (if (and (display-images-p)
+                            (image-type-available-p 'png)
+                            (executable-find graphviz-dot-dot-program))
+                       #'=weather-format-graphviz
+                     #'=weather-format-text)))
+        (funcall chart date data)))
+
+#+END_SRC
+
+** Get Weather data
+Fetch the weather data and then fetch the UV data. The two lists are
+then appended and returned.
+
+#+NAME: weather-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<weather-get-weather-data>>
+  <<weather-get-uv-data>>
+
+  (defun =weather-data (date)
+    "Fetch weather and UV data for DATE.
+  The APIs does not easily permit fetching and arbitrary date's data, thus
+  we fetch the latest data and discard it if it does not match the date
+  requested."
+    (append
+     (=get-weather-data date)
+     (=get-uv-data date)))
+
+#+END_SRC
+
+*** Fetch general weather data
+Fetching general weather forecasts involves locating stations located
+near the current location, identifying corresponding observations, and
+then fetching the most recent forecast and observations.
+
+#+NAME: weather-get-weather-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<weather-temperature-color>>
+
+  (defun =get-weather-data (date)
+    "Fetch weather information localy on DATE.
+  Use the current longitude and latitude to locate the closest weather
+  monitoring station and then query the station for it's latest
+  observations."
+    (when (and my-location-longitude my-location-latitude)
+      (cl-flet
+          (
+           ;; Parse temperature structure to ℃
+           (as-celsius (temp)
+             (let-alist temp
+               (when .value
+                 (pcase .unitCode
+                   ("wmoUnit:degC" .value)
+                   ("wmoUnit:degF" (/ (* (- .value 32) 5.) 9.))
+                   (_ nil)))))
+           ;; Parse temperature structure to ℉
+           (as-fahrenheit (temp)
+             (let-alist temp
+               (when .value
+                 (pcase .unitCode
+                   ("wmoUnit:degC" (+ (/ (* 9. .value) 5.) 32))
+                   ("wmoUnit:degF" .value)
+                   (_ nil)))))
+           )
+        (let* ((points-url (format "https://api.weather.gov/points/%f,%f"
+                                   my-location-latitude my-location-longitude))
+               (points     (my-fetch-json points-url))
+               (statns-url (let-alist points .properties.observationStations))
+               (statns     (my-fetch-json statns-url))
+               (observ-url (let-alist statns (concat .features.0.id "/observations/latest")))
+               (observ     (my-fetch-json observ-url)))
+          (let-alist observ
+            (let-alist .properties
+              (let* ((url  .@id)
+                     (time (date-to-time (car (nreverse (string-split url "/")))))
+                     (dt   (decode-time time))
+                     (w-date (list
+                              (decoded-time-month dt)
+                              (decoded-time-day dt)
+                              (decoded-time-year dt))))
+                (if (equal w-date date)
+                    (append
+                     (let-alist statns
+                       (list
+                        :name .features.0.properties.name))
+                     (list
+                      ;; these URLs are for debugging purposes
+                      :points-url points-url
+                      :stations-url statns-url
+                      :observations-url observ-url
+                      :weather-url url    ; URL containing the actual forcast data
+                      :time time
+                      :weather .textDescription
+                      :icon (when .icon
+                              (replace-regexp-in-string
+                               (rx (or "?" "&") "size" "=" (or "small" "medium" "large") eow) ""
+                               .icon))
+                      :temperature-c (as-celsius .temperature)
+                      :temperature-f (as-fahrenheit .temperature)
+                      :temperature-color (=temperature-color
+                                          (as-fahrenheit .temperature))
+                      :wind-chill-c (as-celsius .windChill)
+                      :wind-chill-f (as-fahrenheit .windChill)
+                      :heat-index-c (as-celsius .heatIndex)
+                      :heat-index-f (as-fahrenheit .heatIndex)))
+                  (message "my-weather: data for %S is not available; got %s" date w-date)
+                  nil))))))))
+
+#+END_SRC
+
+When a temperature is displayed, the background color is set to
+reflect the magnitude of the temperature. While these colors are based
+on those used by NWS on [[weather.gov]], they are not as fine-grained as
+those on the website.
+
+#+NAME: weather-temperature-color
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =temperature-color (temp-f)
+    "Background color to be applicable to TEMP-F."
+    (let ((temp/10 (floor (/ (or temp-f -100) 10))))
+      (pcase temp/10
+        ((pred (lambda (n) (<= 0 n 10)))
+         (aref ["#fdb2fd" "#d36ed7" "#8732b9" "#322897" "#06b9e1"
+                "#01d264" "#85d103" "#fff500" "#fa6e00" "#cf2202"
+                "#a50e0c"]
+               temp/10))
+         ((pred (lambda (n) (< n 0)))  "#c5b2c5")
+         ((pred (lambda (n) (> n 10))) "#e5a9b7"))))
+
+#+END_SRC
+
+*** Fetch the UV Index
+The UV Index data is based on city or zip code which we take from out
+location data. We get the UV Index and a flag indicating whether there
+is an "UV Alert" issued (what "UV Alert" means we do not yet know).
+
+#+NAME: weather-get-uv-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<weather-uv-color>>
+
+  (defun =get-uv-data (date)
+    "Return UV Index for DATE (assumed to be today)."
+    (let* ((uvi (my-fetch-json
+                 (concat "https://data.epa.gov/efservice/getEnvirofactsUVDAILY/"
+                         (if my-location-zip
+                             (format "ZIP/%s" my-location-zip)
+                           (format "CITY/%s/STATE/%s" my-location-city my-location-state))
+                         "/JSON"))))
+      (if (and uvi ;; data is a one element array with a dictionary within it
+               (consp uvi)
+               (consp (car uvi))
+               (not (cdr uvi)))
+          (let-alist (car uvi)
+            (let* ((time (date-to-time .DATE))
+                   (dt   (decode-time time))
+                   (uv-date (list
+                             (decoded-time-month dt)
+                             (decoded-time-day dt)
+                             (decoded-time-year dt)))
+                   (uv-index (string-to-number .UV_INDEX)))
+              (if (equal uv-date date)
+                  (list
+                   :uv-index uv-index
+                   :uv-alert (string-to-number .UV_ALERT)
+                   :uv-color (=uv-color uv-index))
+                ;; (message "my-eshell-today--get-uv-data: UV Index data for %S is not available; got %s" date .DATE)
+                nil)))
+        (message "my-eshell-today--get-uv-data: UV Index is not available or badly formed: %S." uvi)
+        nil)))
+
+#+END_SRC
+
+Similar to temperatures, UV Index has an agreed upon color background
+mapping to the UV Index value. The colors here, like those for
+temperature, are based on the EPA website colors, but may not match
+exactly.
+
+#+NAME: weather-uv-color
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =uv-color (uvi)
+    "Background color applicable to UV Index (UVI)."
+    (pcase uvi
+      ((pred (lambda (n) (<= 0 uvi 13)))
+       (aref ["#000000" "#006600" "#4fb500" "#a1cf00" "#f73f00"
+              "#f7b500" "#f78700" "#f75900" "#e82b0f" "#d9001c"
+              "#ff0099" "#b54aff" "#998cff" "#80a6ff"]
+             uvi))
+      (_ "#808080")))
+
+#+END_SRC
+
+** Format a text weather forecast
+
+#+NAME: weather-format-text
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =weather-format-text (date weather-data)
+    "Display weather for DATE as text."
+    (let (;; display attributes for inclusion in graphics
+          (fg        (face-attribute 'default :foreground nil t))
+          (bg        (face-attribute 'default :background nil t))
+          (hfg       (face-attribute 'diary :foreground nil t))
+          (ffam      (my-variable-font-family)))  ;; (face-attribute 'diary :family nil t))
+      (if (not weather-data)
+          ""
+        (cl-flet ((w (v &optional def)  (or (plist-get weather-data v) def)))
+          (concat
+           (propertize (concat (w :weather)
+                               (when (w :temperature-f)
+                                 (format " %.0f℉" (w :weather))))
+                       'font-lock-face 'diary)
+           ?\n
+           (let ((chill (w :wind-chill-f))
+                 (heat  (w :heat-index-f)))
+             (cond
+              ((and chill heat) (format "  %.0f℉/%.0f℉\n" chill heat))
+              (chill (format " Chill: %.0f℉\n" chill))
+              (heat  (format " Heat: %.0f℉\n" heat))
+              (t nil)))
+           (if (w :uv-index)
+               (concat (format " UV Index: %d" (w :uv-index))
+                       (unless (zerop (w :uv-alert))
+                         "\N{Heavy Exclamation Mark Symbol}")
+                       "\n")))))))
+
+#+END_SRC
+
+** Format a graphical weather forecast
+
+#+NAME: weather-format-graphviz
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<weather-icon-file>>
+
+  (defun =weather-format-graphviz (date weather-data)
+    "Display weather for DATE as a graphic."
+    (let (;; display attributes for inclusion in graphics
+          (fg        (face-attribute 'default :foreground nil t))
+          (bg        (face-attribute 'default :background nil t))
+          (hfg       (face-attribute 'diary :foreground nil t))
+          (ffam      (my-variable-font-family))  ;; (face-attribute 'diary :family nil t))
+          ;; our graphics script and the output graphic file
+          (script    nil)
+          (out-file  (expand-file-name
+                      (apply #'format "today/weather-%3$04d-%1$02d-%2$02d.svg" date)
+                      my-init-dir-name)))
+      (if (not weather-data)
+          ""
+        (cl-flet ((w (v &optional def)  (or (plist-get weather-data v) def)))
+          ;; Generate the graphical script
+          (with-temp-file
+              (setq script (make-temp-file "weather" nil ".gv"))
+            (insert "graph weather {\n"
+                    " bgcolor = transparent\n"
+                    " node [fontname = \"" ffam "\" fontcolor = \"" fg "\" fillcolor = \"transparent\" ]\n"
+                    " w [shape = none label=<\n"
+
+                    " <table border='0' cellspacing='0' cellpadding='1'>\n"
+                    " <tr><td rowspan='2' align='center'>"
+                    (if (w :icon)
+                        (concat "<img src='" (=weather-icon-file (w :icon)) "'/>")
+                      "")
+                    "</td>\n"
+                    " <td bgcolor='" (w :temperature-color bg) "' align='center'><font point-size='36'><b>"
+                    (if (w :temperature-f)
+                        (format "%.0f℉" (w :temperature-f))
+                      "??")
+                    "</b></font></td>\n"
+                    " </tr>\n"
+
+                    " <tr><td bgcolor='" (w :temperature-color bg) "' align='center'>"
+                    (let ((chill (w :wind-chill-f))
+                          (heat  (w :heat-index-f)))
+                      (cond
+                       ((and chill heat) (format "%.0f℉/%.0f℉" chill heat))
+                       (chill (format "Chill: %.0f℉" chill))
+                       (heat  (format "Heat: %.0f℉" heat))
+                       (t "")))
+                    "</td></tr>\n"
+
+                    " <tr><td align='center' color='" hfg "'>" (w :weather "") "</td>\n"
+                    (if (w :uv-index)
+                        (concat " <td bgcolor='" (w :uv-color bg) "' align='center'>"
+                                (format "UV Index: %d" (w :uv-index))
+                                (unless (zerop (w :uv-alert 0))
+                                  "\N{Heavy Exclamation Mark Symbol}")
+                                "</td>")
+                      " <td></td>")
+                    " </tr>\n"
+
+                    " <tr><td colspan='2' align='center'><font point-size='9'><i>"
+                    (w :name "") " (" (downcase (string-trim (format-time-string "%l:%M%p" (w :time)))) ")"
+                    "</i></font></td></tr>\n"
+
+                    " </table>\n"
+                    " >]\n"
+                    "}\n"
+                    ))
+          ;; create the image file
+          (if (zerop (call-process graphviz-dot-dot-program nil nil nil script "-Tsvg" "-o" out-file))
+              (with-temp-buffer
+                (insert-image (create-image out-file))
+                (goto-char (point-max))
+                (buffer-substring (point-min) (point-max)))
+            ;; fallback on text display if there are GV problems
+            (=weather-format-text date weather-data))))))
+
+#+END_SRC
+
+Grahviz allows references to images but they must be located
+locally. So we take the URL of the forecast and download the file if
+it hasn't been previously downloaded. Once downloaded, this function
+returns the local file name containing the image.
+
+#+NAME: weather-icon-file
+#+BEGIN_SRC emacs-lisp
+  (defun =weather-icon-file (icon-url)
+    "Return the name of a local copy of the icon file.
+  Fetch the file from ICON-URL if it hasn't already been."
+    (when-let* ((icon-seg (string-split icon-url "/"))
+                (descr    (last icon-seg 3))
+                (location (nth 0 descr))
+                (time     (nth 1 descr))
+                (forecast (nth 2 descr))
+                (for-file (expand-file-name
+                           (format "today/icon-%s-%s-%s.png" location time forecast)
+                           my-init-dir-name)))
+      (unless (file-exists-p for-file)
+        (with-temp-file for-file
+          (insert-file-contents (url-file-local-copy (concat icon-url "?size=small")))))
+      for-file))
+
+#+END_SRC
+
+
+* Tides
+This is useful when I am located near the ocean. It contacts the NOAA
+website for tidal predictions. It draws a simple diagram to
+demonstrate the tides.
+
+#+BEGIN_SRC emacs-lisp
+  <<tides-data>>
+  <<tides-uv-data>>
+  <<tides-format-text>>
+  <<tides-format-graphical>>
+
+  (defun =tides (date name station-id)
+    "Format tide predictions for DATE from NOAA at STATION."
+    (let ((tide-data (=tides-data date station-id))
+          (uv-data   (=tides-uv-data date))
+          (chart (if (and (display-images-p)
+                          (image-type-available-p 'svg)
+                          (executable-find gnuplot-program))
+                     #'=tides-format-gnuplot
+                   #'=tides-format-text)))
+      (funcall chart date name station-id tide-data uv-data)))
+
+#+END_SRC
+
+** Fetch the tidal data
+First we must reach out to the NOAA website to fetch the data desired
+for the specified sampling station.  We fetch data for the day on
+either side of the desired day to catch the trend leading in and out
+of the day to be shown.
+#+NAME: tides-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =tides-data (date station-id)
+    "Get tide predictions for DATE from NOAA at STATION."
+    (let* ((yester (calendar-gregorian-from-absolute
+                     (+ (calendar-absolute-from-gregorian date) -1)))
+           (y-mm   (nth 0 yester))
+           (y-dd   (nth 1 yester))
+           (y-yyyy (nth 2 yester))
+           (url    (concat "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
+                           "?"
+                           (url-build-query-string
+                            `((station ,station-id)
+                              (begin_date ,(format "%04d%02d%02d" y-yyyy y-mm y-dd))
+                              (range "72")
+                              (product "predictions")
+                              (datum "MLLW")
+                              (time_zone "lst_ldt")
+                              (interval "hilo")
+                              (units "english")
+                              (format "json"))))))
+      (my-fetch-json url)))
+
+#+END_SRC
+
+** Fetch hourly UV Index data
+The UV Index data is based on city or zip code which we take from out
+location data. We get the UV Index and a UV Alert flag.
+
+#+NAME: tides-uv-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =tides-uv-data (date)
+    "Return UV Index for DATE (assumed to be today)."
+    (cl-flet ((make-hh:mm (hh-pp)
+                (let* ((hh (string-to-number (substring hh-pp 1 3)))
+                       (pp (substring hh-pp -2)))
+                  (format " %02d:30" (+ (% hh 12)
+                                        (pcase pp ("AM" 0) ("PM" 12)))))))
+      (let* ((hourly (my-fetch-json
+                      (concat "https://data.epa.gov/efservice/getEnvirofactsUVHOURLY/"
+                              (if my-location-zip
+                                  (format "ZIP/%s" my-location-zip)
+                                (format "CITY/%s/STATE/%s" my-location-city my-location-state))
+                              "/JSON")))
+             uvi)
+        (dolist (uv hourly (nreverse uvi))
+          (let-alist uv
+            (let* ((date-time  (replace-regexp-in-string
+                                (rx ?\s (any "01") (any "0-9") ?\s (any "AP") ?M)
+                                #'make-hh:mm
+                                .DATE_TIME))
+                   (time      (date-to-time date-time))
+                   (dt        (decode-time time))
+                   (uv-date   (list
+                               (decoded-time-month dt)
+                               (decoded-time-day dt)
+                               (decoded-time-year dt)))
+                   (uv-index  .UV_VALUE)
+                   (n         .ORDER))
+              (if (equal uv-date date)
+                  (push
+                   (list
+                    :n n
+                    :time time
+                    :time-str (format-time-string "%Y-%m-%dT%H:%M" time)
+                    :uv-index uv-index)
+                   uvi)
+                ;; (message "my-eshell-today--tides-uv-data: UV Index hourly data for %S is not available; got %s"
+                ;;          date .DATE_TIME)
+                )))))))
+
+#+END_SRC
+
+
+** Format a text tide chart
+Once we have the data, format it for the diagram.
+
+#+NAME: tides-format-text
+#+BEGIN_SRC emacs-lisp :tangle-no
+  (defface =tide-heading
+    '((t ( :inherit (diary) )))
+    "Tide Chart Heading.")
+
+  (defun =tides-format-text (date name station-id tide-data uv-data)
+    "Render DATA from DATE for NAME as text."
+    (let* ((mm     (nth 0 date))
+           (dd     (nth 1 date))
+           (yyyy   (nth 2 date))
+           (date-str (format "%04d-%02d-%02d" yyyy mm dd)))
+      (cl-flet ((time-display (s l)
+                  (center-string (propertize s 'face '(:underline t)) l))
+                (separator (ind type &optional rev)
+                  (let ((str (pcase type
+                               ("H" (if rev "\\" "/"))
+                               ("L" (if rev "/" "\\"))
+                               (_   (if ind "|" " ")))))
+                    (if ind
+                        (center-string
+                         (if (member type '("H" "L"))
+                             str
+                           (propertize str 'face '(:foreground "grey50")))
+                         3)
+                      str))))
+        (let-alist tide-data
+          (let ((prev-tm "0000-00-00 00:00")
+                (now     (format-time-string "%Y-%m-%d %H:%M"))
+                dt hi lo m1 m2 m3)
+            (dolist (tide .predictions)
+              (let-alist tide
+                (let* ((type    .type)
+                       (tm      .t)
+                       (tm-str  (downcase (format-time-string "%l:%M%p" (date-to-time tm))))
+                       (ht      (string-to-number .v))
+                       (ht-str  (format "%.1f'" ht))
+                       (f1-str  (make-string (length tm-str) ?\s))
+                       (f2-str  (concat f1-str "  ")) ; space and tide indicator
+                       (f2-len  (length f2-str))
+                       (now-ind (and (string-lessp prev-tm now)
+                                     (string-lessp now tm)))
+                       (sep-str (separator now-ind nil)))
+                  (when (string-prefix-p date-str tm) ;; only display one days data
+                    (setq prev-tm tm)
+                    ;; separator between this and next (we're working in reverse order)
+                    (push (if now-ind "   " " ") dt)
+                    (push sep-str hi)
+                    (push sep-str m1)
+                    (push (separator now-ind type) m2)
+                    (push sep-str m3)
+                    (push sep-str lo)
+                    ;; insert this tide data
+                    (pcase type
+                      ("H"
+                       (push (time-display tm-str f2-len) dt)
+                       (push (center-string (concat "\N{Upwards White Arrow} " ht-str) f2-len t) hi)
+                       (push (concat "/" f1-str "\\") m1)
+                       (push f2-str m2)
+                       (push f2-str m3)
+                       (push f2-str lo))
+                      ("L"
+                       (push (time-display tm-str f2-len) dt)
+                       (push f2-str hi)
+                       (push f2-str m1)
+                       (push f2-str m2)
+                       (push (concat "\\" f1-str "/") m3)
+                       (push (center-string (concat "\N{Downwards White Arrow} " ht-str) f2-len t) lo))
+                      (_
+                       (push (time-display tm-str f2-len) dt)
+                       (push f2-str hi)
+                       (push (center-string type   f2-len) m1)
+                       (push (center-string ht-str f2-len t) m2)
+                       (push f2-str m3)
+                       (push f2-str lo)))))))
+            ;; format the final time line
+            (let* ((last-tide (car (reverse .predictions))))
+              (let-alist last-tide
+                (let* ((type    .type)
+                       (tm      .t)
+                       (tm-str  (downcase (format-time-string "%l:%M%p" (date-to-time tm))))
+                       (now-ind (string-lessp tm now))
+                       (sep-str (separator now-ind nil)))
+                  (push (if now-ind "   " " ") dt)
+                  (push sep-str hi)
+                  (push sep-str m1)
+                  (push (separator now-ind type :rev) m2)
+                  (push sep-str m3)
+                  (push sep-str lo))))
+            (concat
+             (propertize (format "Tides at %s (%s)" (upcase name) station-id)
+                         'font-lock-face '=tide-heading
+                         'fontified t)
+             "\n"
+             (mapconcat (lambda (line)
+                          (apply #'concat (nreverse line)))
+                        (list dt hi m1 m2 m3 lo)
+                        (propertize "\n" 'line-spacing 0.1))
+             "\n"))))))
+
+#+END_SRC
+
+*** Alternative display
+If I were to do this with brace Unicode characters we could get:
+#+begin_example
+Tides at NUT ISLAND, MA (8444525)
+  12:16am    6:29am   12:29pm    6:42pm
+⎫         ⎧ ⇧ 7.8'  ⎫         ⎧ ⇧ 9.1'  ⎫
+⎪         ⎪         ⎪         ⎪         ⎪
+⎩ ⇩ 1.6'  ⎭         ⎩ ⇩ 2.3'  ⎭         ⎩
+|
+#+end_example
+
+** Format a graphical tide chart
+Tide motion is sinusoidal in nature influenced by moon cycles, local
+geography, and weather. The period is stable but the amplitude changes
+with each tide. So the desire here is to present the tides as a curve
+that resembles a sine curve.
+
+To format the tide data, clean up the NOAA data, format a script for
+GnuPlot and then generate the graphics.
+#+BEGIN_SRC emacs-lisp
+  <<tides-clean-data>>
+  <<tides-sunrise-sunset>>
+  <<tides-plot-tide-data>>
+  <<tides-plot-uv-data>>
+
+  (defun =tides-format-gnuplot (date name station-id tide-data uv-data)
+    "Render DATA from DATE for NAME as an GnuPlot image."
+    (let* ((mm        (nth 0 date))
+           (dd        (nth 1 date))
+           (yyyy      (nth 2 date))
+           ;; display attributes for inclusion in graphics
+           (fg        (face-attribute 'default :foreground nil t))
+           (bg        (face-attribute 'default :background nil t))
+           (hfg       (face-attribute 'diary :foreground nil t))
+           (ffam      (my-variable-font-family))  ;; (face-attribute 'diary :family nil t))
+           (uvfg      (=uv-color (apply #'max
+                                                        (or (mapcar (lambda (uv)
+                                                                      (plist-get uv :uv-index))
+                                                                    uv-data)
+                                                            '(0)))))
+           ;; files
+           (script    (make-temp-file "tides" nil ".gp"))
+           (plot      (expand-file-name
+                       (format "today/tides-%04d-%02d-%02d-%d.svg" yyyy mm dd station-id)
+                       my-init-dir-name)))
+      ;; Generate graphics
+      (let ((tides (=tides-clean-data tide-data)))
+        (with-temp-file script
+          (insert "set terminal svg enhanced font '" ffam ",11' background '" bg "' size 350,150\n"
+                  "set output '" plot "'\n"
+                  "set title 'Tides at " name " (" (prin1-to-string station-id) ")' "
+                  "  font '" ffam ":Bold,14' textcolor '" hfg "'\n"
+                  "set xdata time\n"
+                  "set timefmt '%Y-%m-%dT%H:%M'\n"
+                  "set xtics textcolor rgb '" fg "' format '%l:%M%p'\n"
+                  "set format y ''\n"
+                  "set tics scale 0\n"
+                  "set border 0\n"
+                  "set y2range [0:11]\n"
+                  (=sunrise-sunset-gnuplot date ffam)
+                  (=tides-plot-tide-gnuplot date tides)
+                  (=tides-plot-uv-gnuplot date uv-data)
+                  "plot $UV    using 1:2 smooth csplines axes x1y2 linecolor rgb '" uvfg "' notitle \\\n"
+                  "   , ''     using 1:3:3 with labels center textcolor rgb '" fg "' font '" ffam ",8' notitle \\\n"
+                  "   , $TIDES using 1:2 smooth csplines linecolor rgb '" hfg "' notitle \\\n"
+                  "   , ''     using 1:2:(stringcolumn(3) eq 'H' ? column(4) : '') with labels center offset 0,-0.75 textcolor rgb '" hfg "' notitle \\\n"
+                  "   , ''     using 1:2:(stringcolumn(3) eq 'L' ? column(4) : '') with labels center offset 0,0.75 textcolor rgb '" hfg "' notitle\n")))
+      ;; create the image file
+      (if (zerop (call-process gnuplot-program script))
+          (with-temp-buffer
+            (insert-image (create-image plot))
+            (goto-char (point-max))
+            (insert "\n")
+            (buffer-substring (point-min) (point-max)))
+        ;; fallback on text display if there are GV problems
+        (=tides-format-text date name station-id tide-data uv-data))))
+
+#+END_SRC
+
+*** Tide Data structure
+The tide data provided by NOAA is cleaned up into a simple structure
+containing the date, time, tide height, and an indicator as to whether
+the tide is a High  or Low tide.
+
++ ~type~ : =H= for high tide, =L= for low tide; other values may also appear
++ ~date-str~ : the date of the event in =YYYY-MM-DD= format
++ ~time12-str~ : the 12-hour time of the event in =ii:mm= format
++ ~time24-str~ : the 24-hour time of the event in =hh:mm= format
++ ~height~ : the height of the tide in feet
+
+#+NAME: tides-clean-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  (cl-defstruct tide
+    "Transformed tide data to simplify usage."
+    type date-str time12-str time24-str height)
+
+  (defun =tides-clean-data (data)
+      "Organize DATA so that it is easier to use."
+      (let* ((tide-data nil))
+        (let-alist data
+          (dolist (tide .predictions (nreverse tide-data))
+            (let-alist tide
+              (let* ((dtime  (date-to-time .t))
+                     (height (string-to-number .v))
+                     (type   .type))
+                (push (make-tide
+                       :type type
+                       :date-str (format-time-string "%Y-%m-%d" dtime)
+                       :time12-str (format-time-string "%l:%M%p" dtime)
+                       :time24-str (format-time-string "%H:%M" dtime)
+                       :height height)
+                      tide-data)))))))
+
+#+END_SRC
+
+*** Mark the Sunrise and Sunset
+And tosses in a marker for the middle of the day adjusted for daylight
+saving time.
+
+#+NAME: tides-sunrise-sunset
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =sunrise nil
+    "Date and time of sunrise today.")
+  (defun =sunset nil
+    "Date and time of sunset today.")
+  (defun =midday nil
+    "Date and time of local noon today.")
+
+  (defun =sunrise-sunset-gnuplot (date ffam)
+    "Generate vertical lines to represent sun rise and sunset on DATE."
+    (cl-flet ((to-hh:mm (hours &optional fmt)
+                (let ((calendar-time-display-form (or fmt '(24-hours ":" minutes))))
+                  (apply #'solar-time-string hours))))
+      (let* ((sun-data  (solar-sunrise-sunset date))
+             (mid-data  (list (+ (nth 1 (solar-exact-local-noon date))
+                                 (/ (nth 0 (current-time-zone)) 3600.))
+                              (nth 1 (current-time-zone))))
+             (dt-str    (apply #'format "%3$04d-%1$02d-%2$02d" date))
+             (sunrise   (concat dt-str "T" (to-hh:mm (nth 0 sun-data))))
+             (sunset    (concat dt-str "T" (to-hh:mm (nth 1 sun-data))))
+             (midday    (concat dt-str "T" (to-hh:mm mid-data)))
+             (mid-label (to-hh:mm mid-data '(12-hours ":" minutes am-pm))))
+        (setq =sunrise sunrise
+              =sunset  sunset
+              =midday  midday)
+        ;; gnuplot doesn't handle emoji properly so we use ☼, not 🌞 and ☾, not 🌜…
+        (concat "set arrow from '" sunrise "', graph 0 to '" sunrise "', graph 1"
+                "  nohead linecolor rgb 'gray'\n"
+                "set label '\N{White Sun with Rays}' center at '" sunrise "', graph 1"
+                "  textcolor rgb 'yellow' font '" ffam ",16'\n"
+                ;;
+                "set arrow from '" sunset "', graph 0 to '" sunset "', graph 1"
+                "  nohead linecolor rgb 'gray'\n"
+                "set label '\N{Last Quarter Moon}' center at '" sunset "', graph 1"
+                "  textcolor rgb 'white' font '" ffam ",16'\n"
+                ;;
+                "set arrow from '" midday "', graph 0 to '" midday "', graph 1"
+                "  nohead dashtype '.' linecolor rgb 'gray'\n"
+                "set label '" mid-label "' center at '" midday "', graph 0"
+                "  textcolor rgb 'gray' font '" ffam ",8'\n"
+                ))))
+
+#+END_SRC
+
+*** Configure the plot for the data
+Provide multiple days worth of data but limit the plot to just the day
+of interest and only label the the tide times.
+
+#+NAME: tides-plot-tide-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =tides-plot-tide-gnuplot (date tide-data)
+    "Configure plot using TIDE-DATA for DATE."
+    (let* ((tomorrow (calendar-gregorian-from-absolute
+                      (+ (calendar-absolute-from-gregorian date) 1)))
+           (dt-str   (apply #'format "%3$04d-%1$02d-%2$02d" date))
+           (tw-str   (apply #'format "%3$04d-%1$02d-%2$02d" tomorrow))
+           xtics data-lines)
+      (concat "set xrange ['" dt-str "':'" tw-str "']\n"
+              "set xtics ("
+              (dolist (tide tide-data (string-join (nreverse xtics) ", "))
+                (when (string= (tide-date-str tide) dt-str)
+                  (push (format "'%sT%s'" (tide-date-str tide) (tide-time24-str tide))
+                        xtics)))
+              ")\n"
+              "$TIDES << EOD\n"
+              (dolist (tide tide-data (string-join (nreverse data-lines)))
+                (push (format "%sT%s %6.3f %s \"%0.1f'\"\n"
+                              (tide-date-str tide)
+                              (tide-time24-str tide)
+                              (tide-height tide)
+                              (tide-type tide)
+                              (tide-height tide))
+                      data-lines))
+              "EOD\n")))
+
+#+END_SRC
+
+#+NAME: tides-plot-uv-data
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun =tides-plot-uv-gnuplot (date uv-data)
+    "Configure plot using UV-DATA for DATE."
+    (let* ((tomorrow (calendar-gregorian-from-absolute
+                      (+ (calendar-absolute-from-gregorian date) 1)))
+           (dt-str   (apply #'format "%3$04d-%1$02d-%2$02d" date))
+           (tw-str   (apply #'format "%3$04d-%1$02d-%2$02d" tomorrow))
+           (midday   (date-to-time =midday))
+           data-lines)
+      (concat "set y2range [-1:12]\n"
+              "$UV << EOD\n"
+              (dolist (uv uv-data (string-join (nreverse data-lines)))
+                (when (< 0 (plist-get uv :uv-index))
+                  (push (format "%s %0.1f %0.0f\n"
+                                (plist-get uv :time-str)
+                                (+ (plist-get uv :uv-index)
+                                   (if (<= (abs (time-subtract midday (plist-get uv :time)))
+                                          (* 45 60))
+                                       0.2
+                                     0.0))
+                                (plist-get uv :uv-index))
+                      data-lines)))
+              "EOD\n")))
+
+#+END_SRC
+
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+
+  ;; Local Variables:
+  ;; read-symbol-shorthands: (("-" . "my-eshell-today-") ("=" . "my-eshell-today--"))
+  ;; End:
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

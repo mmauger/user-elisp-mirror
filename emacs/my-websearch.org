@@ -1,0 +1,196 @@
+#+TITLE: My Websearch
+#+AUTHOR: Michael R. Mauger
+
+#+DATE: <Thu Jan 30 20:16:12 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Web Search
+This document describes the web search facility built-in to Emacs so
+that questions can be answered quickly without having to turn to a
+separate browser.
+
+The search will either be done via the built-in EWW browser, or use
+the external =w3m= browser. We can switch between them with a prefix
+argument.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (my-require 'my-lib)
+
+#+END_SRC
+
+** Selection of web browser
+Lets make sure we have our browsers available.
+#+BEGIN_SRC emacs-lisp
+  (require 'url-util)
+  (use-package eww :defer t)
+  (use-package w3m :defer t)
+
+#+END_SRC
+
+Define how to navigate to each browser.
+#+BEGIN_SRC emacs-lisp
+  (use-package browse-url
+    :custom
+    (browse-url-firefox-program (or (executable-find "librewolf")
+                                    browse-url-firefox-program)))
+
+  (defvar my-websearch-browser-alist
+    '((eww . eww-browse-url)
+      (w3m . w3m-goto-url)
+      (ext . browse-url-firefox))
+    "An alist of functions used to invoke each web browser.")
+
+#+END_SRC
+
+And identify the preferred browser
+#+BEGIN_SRC emacs-lisp
+  (defvar my-websearch-browser 'eww
+    "Default search browser.")
+
+#+END_SRC
+
+** Search URL
+The URL string with =%s= for the URL encoded search string.
+#+BEGIN_SRC emacs-lisp
+  ;; for DDG with no-javascript browsers, use a different URL that we
+  ;; generally use.
+  (defvar my-websearch-query "https://html.duckduckgo.com/html/"
+    "URL string to invoke the search engine.")
+
+#+END_SRC
+
+** Web search context
+This is a buffer local string that initializes the search string to
+simplify establishing the context of the search.
+#+BEGIN_SRC emacs-lisp
+  (defvar-local my-websearch-context "emacs"
+    "The prefix for searches in this buffer.")
+
+#+END_SRC
+
+*** Set search prefix in different modes
+#+BEGIN_SRC emacs-lisp
+  (defun my-websearch-set-context (&rest context)
+    "Set the WebSearch context based on the CONTEXT items."
+    (let ((first-context (or (car context)
+                             (default-value 'my-websearch-context)))
+          (rest-context  (cdr context)))
+      (setq-local my-websearch-context
+                  (string-trim
+                   (mapconcat (lambda (cxt) (prin1-to-string cxt t))
+                              (cons first-context rest-context)
+                              " ")))))
+
+  (mapc (lambda (mode-search)
+          "Add MODE-SEARCH as web search context."
+          (let* ((mode (car mode-search))
+  	       (mode-fcn (symbol-function mode))
+                 (hook (intern (format "%s-hook" mode)))
+                 (context (cdr mode-search)))
+  	  (when (autoloadp mode-fcn)
+  	    (autoload-do-load mode-fcn))
+            (unless (eq (plist-get (symbol-plist hook) 'custom-type) 'hook)
+              (error "%S is not a hook for setting the web search context" hook))
+            (add-hook hook `(lambda () (my-websearch-set-context ,@context)))))
+        '((emacs-lisp-mode        nil "elisp")
+          (lisp-interaction-mode  nil "elisp")
+          (shell-mode             system-type
+                                  (file-name-nondirectory sh-shell-file))
+          (sql-interactive-mode   (sql-get-product-feature sql-product :name)
+                                  (sql-get-product-feature sql-product :sqli-program))
+          (sql-mode               (sql-get-product-feature sql-product :name))
+          (scheme-mode            "scheme" "guile")
+          (prog-mode              nil major-mode)
+          (text-mode              nil major-mode)))
+
+#+END_SRC
+
+** Prompt for query
+#+BEGIN_SRC emacs-lisp
+  (defvar my-websearch-history nil "Web Search History")
+
+  (defun my-websearch-ask-query ()
+    "Prompt the user for a query string."
+    (let ((ival (when (and my-websearch-context
+                           (not (string-empty-p my-websearch-context)))
+                  (concat my-websearch-context "\s"))))
+      (string-trim
+       (read-from-minibuffer "Query: " ival nil nil 'my-websearch-history ival))))
+
+#+END_SRC
+
+** Choose a Browser
+#+BEGIN_SRC emacs-lisp
+  (defun my-websearch-choose-browser (use-alt-browser)
+    "Select a browser based on USE-ALT-BROWSER."
+    (cl-flet ((neq (x y) (not (eq x y))))
+      (cdr
+       (assoc my-websearch-browser
+              my-websearch-browser-alist
+              (if use-alt-browser #'neq #'eq)))))
+
+#+END_SRC
+
+** Run a Web Search
+#+BEGIN_SRC emacs-lisp
+  (defun my-websearch-run-query (&optional use-alt-browser)
+    "Run a query on the web (possibly USE-ALT-BROWSER)."
+    (interactive "P")
+    (let* ((browser (my-websearch-choose-browser use-alt-browser))
+           (raw-query (my-websearch-ask-query))
+           (query (url-build-query-string `(("q" ,(downcase raw-query))))))
+      (funcall browser (concat my-websearch-query "?" query))))
+  (define-key global-map [f7] #'my-websearch-run-query)
+
+#+END_SRC
+
+** In PostgreSQL buffers, use ~pgdoc.link~ to search the documentation
+#+BEGIN_SRC emacs-lisp
+  (defun my-websearch-use-pgdoc.link ()
+    "Buffer hook to use `pgdoc.link' for PostgreSQL searches."
+    (when (and (derived-mode-p '(sql-mode sql-interactive-mode))
+               (memq sql-product '(postgres postgresql)))
+      (setq-local my-websearch-query "https://pgdoc.link/"
+                  my-websearch-context "")))
+
+  (add-hook 'sql-mode-hook             #'my-websearch-use-pgdoc.link 90)
+  (add-hook 'sql-interactive-mode-hook #'my-websearch-use-pgdoc.link 90)
+
+#+END_SRC
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:
