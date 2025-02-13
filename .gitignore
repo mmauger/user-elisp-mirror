@@ -1,0 +1,9 @@
+.DS_Store
+config.el
+\#*\#
+*~
+*.elc
+emacs-org-20*.tgz
+my-*.el
+zz*
+emacs/today
