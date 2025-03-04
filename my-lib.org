@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Thu Jan 30 19:59:36 EST 2025>
+#+DATE: <Thu Feb 20 20:22:39 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -85,7 +85,9 @@ file. The result of this function is designed for use by =let-alist=.
     "Fetch URL and return the JSON data retrieved."
     (with-temp-buffer
       (let ((inhibit-message t))
-        (insert-file-contents (url-file-local-copy url)))
+        (condition-case e
+            (insert-file-contents (url-file-local-copy url))
+          (insert (propertize e 'font-lock-face 'warning))))
       (goto-char (point-min))
       (condition-case e
           (if (fboundp 'json-parse-buffer)
