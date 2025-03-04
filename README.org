@@ -1,0 +1,123 @@
+#+TITLE: ReadMe
+#+SUBTITLE: User-Elisp
+#+AUTHOR: Michael R. Mauger
+
+#+DATE: [Thu Feb 20 21:59:53 EST 2025]
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+* User-Elisp
+
+This repository contains the elisp code needed to configure GNU Emacs
+to meet the needs of my warped brain.
+
+To begin with, there are assumptions and approaches that I use to keep
+things simple and to reduce the mental overhead needed to keep track
+of things. Because as has been documented multiple times in my career,
+I am a simple human being and can not/will not keep track of two
+thoughts at the same time.
+
+K.I.S.S.
+[[https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExY2F6eHhua3RvNzE1OHdvNDN3ODZrcHhyN3J1cXBlcTA4MGpqMm54cSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/R51a8oAH7KwbS/giphy.gif]]
+
+So out basic configuration involves a ~init.el~ file that is
+symbolically linked to where GNU Emacs expects to find its initial
+configuration.
+
+#+BEGIN_SRC sh
+  mkdir -p ~/.config/emacs
+  cd ~/.config/emacs && ln -s ~/Projects/user-elisp/init.el
+#+END_SRC
+Obviously assuming that this repository has been clones in the
+=~/Projects/= folder (adjust as necessary).
+
+** Deployment specific
+While to core of the Emacs configuration is shared among different
+instances that I use, not all are exactly the same. For example, email
+configuration is only needed in my personal home configuration and not
+in corporate instances, similarly corporate configurations require
+programming modes, service interfaces, and shortcuts to simplify
+editing in that environment.
+
+To do this, the =init.el= looks for the =MY_EMACS_CONFIG= environment
+variable (designed to be set in the login script as an exported
+variable). The value of this symbol has the string ~-config~ appended
+and the elisp module (either a =.org= or =.el=) with that name is
+loaded. The intent is that useful contents of such scripts can be
+migrated into the core configuration when the time is available.
+
+*** =home= configuration
+If =MY_EMACS_CONFIG= is not set, it defaults to ~home~, which is intended
+to handle set-up for my personal use at my home. The =home-config=
+script loads the ELPA modules =greenbar= and =shelisp= (of which, I am the
+author) so that I can be sure to get the latest development
+changes. It then loads support so that I can read my email within
+Emacs.
+
+*** Corporate configuration
+Commonly in the corporate configuration, modes for languages used by a
+company, or interfaces to manage cloud services will be loaded. Also
+setting up entries in =sql-connections-alist= is performed to make
+working with SQL databases much simpler.
+
+* Core configuration (=my-config.org=)
+
+** Library of Babel (=my-library-of-babel.org=)
+Defines org-mode ~noweb~ replacements for:
++ ~license~
++ ~base-name~
++ ~input-file-name~
++ ~output-file-name~
++ ~this-year~
++ ~config~
++ ~elisp-header~
++ ~elisp-footer~
+
+** Lib (=my-lib.org=)
+Defines elisp functions:
++ ~(string-list-lessp A B)~
++ ~(insert-rectangle-text &rest BODY-TEXT)~
++ ~(my-fetch-json URL)~
++ ~(center-string STR LEN &optional RIGHT-JUST)~
+
+** Cycle Spacing (=my-cycle-spacing.org=)
+Defines my own version of ~(my-just-one-space &optional MULTI-LINE)~
+which does:
++ Remove trailing white spaces
+  + Replace the removed text with a single space, unless
+    At start of line, or the immediately preceding character is white space
++ Remove preceding white space
+
+** Liquibase (=liquibase.org=)
+File editing mode for Liquibase SQL formatted files.
+
+** Region Size (=region-size-mode.org=)
+Minor mode that shows the selected region size in the mode line.
+
+** Org (=my-org.org=)
+Load Org Mode with settings to make documents look reasonable when
+editing them.
++ Enables support in Org Babel for editing most programming languages and additional block templates.
++ Suppress the error window when evaluating a Babel block is successful.
++ Load the ~org-modern~ package to improve the display of source blocks.
++ Enable Auto Tangle to tangle Org files as they are saved.
++ Reduce the keymap pollution by Org Mode
++ Use variable width fonts in most sections.
++ Enable ~org-bullets~ to help navigate editing buffers.
++ Use ~posframe~ to display option menus.
++ Enable ~org-present~ for slide shows.
++ Create Auto Insert template for new Org Mode files.
++ Automatically maintain the ~#+DATE:~ line when an Org Mode file is saved.
+
+*** Org Babel Prettify Blocks (=org-babel-prettify-blocks.el=)
+Prettifies the display of ~SRC~ blocks in Org Mode files so that
+locating and identifying Babel blocks is easier.
+
+** Eshell (=my-eshell.org=)
+*** Include (=my-eshell-include.org=)
+*** Recentf (=my-eshell-recentf.org=)
+*** Today (=my-eshell-today.org=)
