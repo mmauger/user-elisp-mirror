@@ -32,44 +32,6 @@
 
 (require 'org)
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; look for org-persist bug
-(require 'org-persist)
-(defun my--seq-rfind (seq elt)
-  "Recursively depth-first search for ELT in SEQ."
-  (cond
-   ((equal seq elt) t)
-   ((not seq) nil)
-   ((listp seq)
-    (or (my--seq-rfind (car seq) elt)
-        (my--seq-rfind (cdr seq) elt)))))
-
-;; org-persist--write-elisp-file (file data &optional no-circular pp)
-(defun my-org-check-persist (orig-func file data &rest others)
-  "Advice for `org-persist--write-elisp-file'."
-  (when (string-match-p "index.eld$" file)
-    (message "📜 (org-persist--write-elisp-file %S %S %S)" file "…" others)
-    (when (or (my--seq-rfind data '...)
-              (my--seq-rfind data '\...))
-      (error "❗org-persist in data: %S" data))
-    (message "📜 calling %S" (if (symbolp orig-func) orig-func "(org-persist--write-elisp-file)"))
-    (apply orig-func file data others)
-    (message "📜 returned from %S" (if (symbolp orig-func) orig-func "(org-persist--write-elisp-file)"))
-    (if (file-exists-p file)
-        (let ((file-data (with-temp-buffer
-                           (insert-file-contents file)
-                           (goto-char (point-min))
-                           (if (search-forward "..." nil t 1)
-                               (buffer-substring-no-properties (point-min) (point-max))
-                             nil))))
-          (when file-data
-            (error "❗org-persist in file: %S" file-data)))
-      (error "❗org-persist missing file: %S" file))))
-
-(advice-add #'org-persist--write-elisp-file
-            :around #'my-org-check-persist)
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 ;; configuration environment
 (defvar my-config-env (or (getenv "MY_EMACS_CONFIG") "home")
   "My Emacs configuration environment.
@@ -79,15 +41,25 @@ configures Emacs for the \"XYZ\" enviironment.")
 
 ;; my config folder to the load path
 (defvar my-init-dir-name
-  (abbreviate-file-name
-   (directory-file-name
-   (file-name-directory
-    (file-truename
-     (or load-file-name (buffer-file-name))))))
-  "Directory where my configuration files are located.")
+  (or (getenv "MY_EMACS_INIT_DIR")
+      (abbreviate-file-name
+       (directory-file-name
+        (file-name-directory
+         (file-truename
+          (or load-file-name (buffer-file-name)))))))
+  "The folder where my configuration files are located.")
+
+(defvar my-private-init-dir-name
+  (or (getenv "MY_EMACS_PRIVATE_INIT_DIR")
+      (expand-file-name "../private-elisp" my-init-dir-name))
+  "The folder where private configuration files are located.")
 
 ;; add my init dir and subdirs to the start of the `load-path'
 (add-to-list 'load-path (expand-file-name my-init-dir-name))
+
+(when (and (file-exists-p my-private-init-dir-name)
+           (file-directory-p my-private-init-dir-name))
+  (add-to-list 'load-path my-private-init-dir-name))
 
 ;; make sure our Library Of Babel has been loaded into `org-babel-library-of-babel'
 (require 'ob-lob)
@@ -96,36 +68,42 @@ configures Emacs for the \"XYZ\" enviironment.")
    (expand-file-name "my-library-of-babel.org" my-init-dir-name)))
 
 ;; load one of my init files
-(defun my-load-file (load-name &optional load-dir)
-  "Load LOAD-NAME in LOAD-DIR, a tangled ORG fle or an EL file."
+(defun my-load-file (load-name &optional load-dir noerror)
+  "Load LOAD-NAME in LOAD-DIR, a tangled ORG fle or an EL file.
+If NOERROR is non-nil then an error is not reported if ther file does
+not exist."
   (let* ((file-name-handler-alist nil)
          (file-name (if load-dir
                         (expand-file-name load-name load-dir)
                       (locate-library load-name))))
 
-    (unless (and file-name (file-exists-p file-name))
-      (error "My initialization file cannot be found: `%s'" load-name))
-
-    (pcase (file-name-extension file-name)
-      ("org" (let ((org-confirm-babel-evaluate nil))
-               (org-babel-load-file file-name)))
-      (_     (load-file file-name)))))
+    (if (and file-name (file-exists-p file-name))
+        (pcase (file-name-extension file-name)
+          ("org" (let ((org-confirm-babel-evaluate nil))
+                   (org-babel-load-file file-name)))
+          (_     (load-file file-name)))
+      (unless noerror
+        (error "My initialization file cannot be found: `%s'" load-name)))))
 (defalias 'my-load-init-file #'my-load-file)
 
-(defun my-require (my-feature &optional force)
-  "Load MY-FEATURE; generate from .org if necessary.
-If FORCE is non-nil, load even if it already has been."
-  (let ((file-name my-feature))
+(defun my-require (my-feature &rest options)
+  "Load MY-FEATURE with OPTIONS; generate from .org if necessary.
+If OPTIONS contains `:force', then load even if it already has been.  If
+OPTIONS contains `:noerror', then don't report an error if MY-FEATURE
+cannot be found."
+  (let ((file-name my-feature)
+        (force (memq :force options))
+        (noerror (memq :noerror options)))
     (unless (and (not force)
                  (symbolp my-feature)
                  (memq my-feature features))
       (when (symbolp my-feature)
         (setq file-name (symbol-name my-feature)))
       (if (file-name-extension file-name)
-	  (my-load-file file-name)
+	  (my-load-file file-name nil noerror)
         (if-let* ((org-file (locate-library (concat file-name ".org"))))
-            (my-load-file org-file)
-          (my-load-file (concat file-name ".el")))))))
+            (my-load-file org-file nil noerror)
+          (my-load-file (concat file-name ".el") nil noerror))))))
 
 (my-require "my-config")
 (my-require (concat my-config-env "-config"))

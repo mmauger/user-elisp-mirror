@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Feb 10 18:37:48 EST 2025>
+#+DATE: <Sun Feb 23 21:34:10 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -232,13 +232,17 @@ Define list of locations, with address description, and image for
 reference. List locations in most recent first basis in each section.
 
 #+BEGIN_SRC emacs-lisp
-  ;; Saved in a separate (more private) file.
-  (my-require 'my-location)
+  (defcustom my-location-alist
+    '((here :location home
+            :addr (:city "Boston" :state "MA")))
+    "An alist of places where I have been located.
+  This list is actually loaded from a private file not in the public
+  repository."
+    :type '(alist :key-type symbol))
 
 #+END_SRC
 
-** Define the current location
-Lookup a location and set global variable accordingly.
+Cache the current location for easy use.
 #+BEGIN_SRC emacs-lisp
   (defvar my-location           nil  "Symbol from `my-location-alist'.")
   (defvar my-location-descr     nil  "Description of where I am.")
@@ -254,6 +258,14 @@ Lookup a location and set global variable accordingly.
 
 #+END_SRC
 
+Now let's try to load the locations that I know about or frequent.
+#+BEGIN_SRC emacs-lisp
+  ;; Saved in a separate (more private) file.
+  (my-require 'my-location :noerror)
+
+#+END_SRC
+
+** Define the current location
 Lookup a location and set appropriate globals to reflect the setting.
 #+BEGIN_SRC emacs-lisp
   (defun my--location-name (city state)
@@ -1036,7 +1048,9 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
      '((
         "org" . "*.org")
        ("sql" . "*.sql")
-       ("scm" . "*.scm"))))
+       ("scm" . "*.scm")))
+    :custom
+    (grep-use-headings t))
 
 #+END_SRC
 
@@ -2705,8 +2719,12 @@ without having to commit to a full VC infrastructure.
           '(".project.el"
             ".projectile"
             ".dir-locals.el")
-          project-vc-merge-submodules t))
+          project-vc-merge-submodules t
+          project-mode-line t))
 
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
   (defvar my-project-tree (cl-find-if
                            (lambda (d)
                              (let ((l (downcase d)))
@@ -3210,7 +3228,7 @@ Liquibase uses SQL scripts to apply changes to a database.
   (require 'icalendar)
 
   (defun my-import-calendar (diary-name cloud-ics &rest params)
-    "Import CLOUD-ICS into `diary-file'."
+    "Import CLOUD-ICS into a diary file."
     (message "Fetching the %s calendar..." diary-name)
     (let ((inhibit-message t)
           (diary (file-name-concat (file-name-directory diary-file) (concat diary-name ".diary"))))
@@ -3221,6 +3239,7 @@ Liquibase uses SQL scripts to apply changes to a database.
             (delete-file diary t)))
         (let ((import-err (icalendar-import-buffer diary t)))
           (setq inhibit-message nil)
+          ;; TODO Insert #include in the diary-file for this imported file
           (message "Fetching the %s calendar...done" diary-name)
           (unless import-err
             (pop-to-buffer "*icalendar-errors*" t))))))
@@ -3232,6 +3251,7 @@ Liquibase uses SQL scripts to apply changes to a database.
       "Fetch cloud calendar diary entries."
       (interactive)
       (mapc (lambda (c) (apply #'my-import-calendar c)) my-cloud-calendars))
+  ;; TODO Do we have to refresh the diary after the import?
 
   (add-hook 'calendar-mode-hook #'my-refresh-calendar-diary)
 
