@@ -6,4 +6,4 @@ config.el
 emacs-org-20*.tgz
 my-*.el
 zz*
-emacs/today
+today
