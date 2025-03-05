@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Feb  3 23:30:12 EST 2025>
+#+DATE: <Wed Mar  5 16:07:25 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -307,6 +307,7 @@ up the =eshell= buffer, bind the delete and yank keys to ignore the
 
 #+END_SRC
 
+
 ** Prompt Formatting
 Format the =eshell= prompt similar to how we do in =bash= or normal
 shells.
@@ -359,6 +360,7 @@ But appears that Emacs 30 is essentially equivalent, so this is disabled.
     )
 #+END_SRC
 
+
 ** Smart (Plan 9) Mode
 Try out "smart" mode in eshell to act like the At&T Plan9 shell.
 #+BEGIN_SRC emacs-lisp
@@ -366,6 +368,7 @@ Try out "smart" mode in eshell to act like the At&T Plan9 shell.
   (add-to-list 'eshell-modules-list 'eshell-smart)
 
 #+END_SRC
+
 
 ** Custom commands
 
@@ -498,6 +501,7 @@ Start a shell in a directory outside of a project.
         t
         "^[^.]")))))
 #+END_SRC
+
 
 * The End
 #+BEGIN_SRC emacs-lisp

@@ -2,7 +2,7 @@
 #+SUBTITLE: User-Elisp
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: [Thu Feb 20 21:59:53 EST 2025]
+#+DATE: [Wed Mar  5 16:49:39 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -21,19 +21,17 @@ of things. Because as has been documented multiple times in my career,
 I am a simple human being and can not/will not keep track of two
 thoughts at the same time.
 
-K.I.S.S.
-[[https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExY2F6eHhua3RvNzE1OHdvNDN3ODZrcHhyN3J1cXBlcTA4MGpqMm54cSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/R51a8oAH7KwbS/giphy.gif]]
+[[https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExY2F6eHhua3RvNzE1OHdvNDN3ODZrcHhyN3J1cXBlcTA4MGpqMm54cSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/R51a8oAH7KwbS/giphy.gif][K.I.S.S.]] (the answer to the prompt in the graphics is "Yes!")
 
 So out basic configuration involves a ~init.el~ file that is
 symbolically linked to where GNU Emacs expects to find its initial
-configuration.
+configuration. The ~install.sh~ script will also install the
+~early-init.el~ file if it exists.
 
 #+BEGIN_SRC sh
-  mkdir -p ~/.config/emacs
-  cd ~/.config/emacs && ln -s ~/Projects/user-elisp/init.el
+  cd ~/Projects/user-elisp/ # or wherever the repo is cloned
+  ./install.sh
 #+END_SRC
-Obviously assuming that this repository has been clones in the
-=~/Projects/= folder (adjust as necessary).
 
 ** Deployment specific
 While to core of the Emacs configuration is shared among different
@@ -118,6 +116,46 @@ Prettifies the display of ~SRC~ blocks in Org Mode files so that
 locating and identifying Babel blocks is easier.
 
 ** Eshell (=my-eshell.org=)
+
+Since I use ~eshell~ as my primary interface to Emacs, there is a lot of
+set-up related to it. I started professionally programming on a
+DEC VT100 clone (C.Itoh CIT-101e) in the 1980's and command driven
+interfaces are what I am most comfortable with. So the command nature
+of ~eshell~ is a natural fit for how I use the computer.
+
+The primary portion of this script formats the banner that is
+displayed when ~eshell~ is started. There are minor tweaks to the delete
+and kill operations that allow them to work despite prompts being
+marked as read-only.
+
+Tweaks to the ~eshell~ prompt are no longer necessary in Emacs 30.1
+since the default is now more to my liking. But I do enable "smart
+mode" to make it act more like the Plan9 shell and keep the focus on
+the last command.
+
+Finally I create aliases to simplify my interaction with Emacs. This
+includes ~e~ {edit =find-file=}, ~v~ (view =view-file=), ~ll~ (=ls -la=), and
+plenty of others. In addition, aliases are established to invoke ~shell~
+in project folders, and SQL interactive sessions for entries in the
+~sql-connection-alist~. 
+
 *** Include (=my-eshell-include.org=)
+Defines a function that returns a file's contents properly propertied
+string based on Org-Mode markdown. This is used for echoing my ~.plan~
+and ~.project~ files in my home folder in the ~eshell~ banner.
+
 *** Recentf (=my-eshell-recentf.org=)
+Defines a function that organizes the ~recentf-list~ into a meaningful
+hierarchy that is returned as a propertied string for display in the
+~eshell~ banner. The hierarchy isolates project files, from remote
+files, from files that are part of the Emacs distribution. Each of
+the file names is a link to open the file for editing. This permits
+the work to pick up where we left off.
+
 *** Today (=my-eshell-today.org=)
+Defines a function that returns a propertied string containing the
+current month's calendar, diary entries for the next couple of days,
+and then weather and tide information if available for the current
+location. Weather and tide data are fetched from NOAA websites until
+the fascists sell it off to a corporation that will charge you for
+what you can see outside.
