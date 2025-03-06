@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Mar  5 16:07:25 EST 2025>
+#+DATE: <Wed Mar  5 20:02:07 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -186,7 +186,7 @@ physically and conceptually located.
                           :inverse-video t)))
      (when-let* (((display-graphic-p))
                  (my-location-image)
-                 (image-file (locate-library (file-name-concat "../images" my-location-image)))
+                 (image-file (locate-library (file-name-concat "images" my-location-image)))
                  (image-type (intern (file-name-extension image-file))))
        (propertize " "
                    'display        `(image
