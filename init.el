@@ -27,6 +27,12 @@
 
 ;;; Code:
 
+(setq debug-on-error (pcase (or (getenv "MY_EMACS_DEBUG_INIT") "")
+		       ("" nil)
+		       ("t" t)
+		       ("true" t)
+		       (_ t)))
+
 ;; Make sure we don't loose any messages
 (setq messages-buffer-max-lines t)
 
@@ -41,8 +47,8 @@ configures Emacs for the \"XYZ\" enviironment.")
 
 ;; my config folder to the load path
 (defvar my-init-dir-name
-  (or (getenv "MY_EMACS_INIT_DIR")
-      (abbreviate-file-name
+  (abbreviate-file-name
+   (or (getenv "MY_EMACS_INIT_DIR")
        (directory-file-name
         (file-name-directory
          (file-truename
@@ -50,8 +56,9 @@ configures Emacs for the \"XYZ\" enviironment.")
   "The folder where my configuration files are located.")
 
 (defvar my-private-init-dir-name
-  (or (getenv "MY_EMACS_PRIVATE_INIT_DIR")
-      (expand-file-name "../private-elisp" my-init-dir-name))
+  (abbreviate-file-name
+   (or (getenv "MY_EMACS_PRIVATE_INIT_DIR")
+       (expand-file-name "../private-elisp" my-init-dir-name)))
   "The folder where private configuration files are located.")
 
 ;; add my init dir and subdirs to the start of the `load-path'
@@ -106,6 +113,6 @@ cannot be found."
           (my-load-file (concat file-name ".el") nil noerror))))))
 
 (my-require "my-config")
-(my-require (concat my-config-env "-config"))
+(my-require (concat my-config-env "-config") :noerror)
 
 ;;; init.el ends here
