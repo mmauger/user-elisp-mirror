@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sun Feb 23 21:34:10 EST 2025>
+#+DATE: <Sat Mar 15 17:13:43 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -153,9 +153,16 @@ and can be reviewed and properly incorporated into our established
 configuration and removed from the custom file.
 
 #+BEGIN_SRC emacs-lisp
-  (setq custom-file (locate-library "my-custom"))
-  (when (and custom-file (file-exists-p custom-file))
-    (load custom-file))
+  (setq custom-file (or (locate-library "my-custom")
+                        (abbreviate-file-name
+                         (expand-file-name "my-custom.el" user-emacs-directory))))
+
+  (if (file-exists-p custom-file)
+      (load custom-file)
+    (with-temp-file custom-file
+      (insert ";; " custom-file ?\n
+              ";;" ?\n
+              ";; Created by " load-file-name ?\n ?\n)))
 
 #+END_SRC
 
@@ -285,13 +292,20 @@ Lookup a location and set appropriate globals to reflect the setting.
                                                         (or (plist-get (cdr loc) :descr)
                                                             (plist-get (plist-get (cdr loc) :addr) :street))))
                                                 my-location-alist)
-                                        nil t)))
-    (setq location1  (or (getenv "MY_EMACS_LOCATION")
-                         location
-                         my-location
-                         (caar my-location-alist)))
-    (let* ((location1  (assoc location1 my-location-alist
-                              (if (symbolp location1)
+                                        nil t
+                                        my-location)))
+    (my--set-location (or (getenv "MY_EMACS_LOCATION")
+                          location
+                          my-location
+                          (caar my-location-alist))))
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (defun my--set-location (location)
+    "Set location variables for use throughout this configuration."
+
+    (let* ((location1  (assoc location my-location-alist
+                              (if (symbolp location)
                                   #'eq
                                 (##string-equal-ignore-case
                                  (symbol-name %1) %2))))
@@ -832,13 +846,17 @@ In ~*​scratch*~ buffer:
             ([remap suspend-frame] . ignore) ;; Disable CTRL/Z
             ([f5] . (lambda () (interactive) (revert-buffer nil t t)))
             ([(control f5)] . normal-mode)
-            ([f10] . eshell)
-            ([f3]  . rgrep) )
+            ([f3]  . rgrep)
+            :map help-map
+            ([(control ?f)] . find-function-other-window)
+            ([(control ?v)] . find-variable-other-window) )
     :init
+    (find-function-mode +1)
+
+    ;; swap keys
     (global-set-key [?\C-x ?\C-a] (key-binding [?\C-x ?\C-v])) ; find alternate
     (global-set-key [?\C-x ?\C-v] (key-binding [?\C-x ?\C-r])) ; view file
-
-    (global-set-key [?\C-h ?\C-f] #'find-function-other-window))
+    )
 
 #+END_SRC
 
@@ -1635,37 +1653,21 @@ Use a posframe if available
 
 #+END_SRC
 
-** Vertico
-Vertical selection
+** All The Icons
+Display useful icons next to file names to help parse the listing. We
+us ~treemacs~ icons as well, but can't yet settle on one set.
 #+BEGIN_SRC emacs-lisp
-  (use-package vertico
+  (use-package all-the-icons)
+
+  (use-package all-the-icons-completion
+    :after (marginalia all-the-icons)
+    :hook (marginalia-mode . all-the-icons-completion-marginalia-setup)
     :init
-    ;; Different scroll margin
-    ;; (setq vertico-scroll-margin 0)
-
-    ;; Grow and shrink the Vertico minibuffer
-    (setq vertico-resize t)
-
-    ;; Optionally enable cycling for `vertico-next' and `vertico-previous'.
-    (setq vertico-cycle t)
-
-    (vertico-mode +1))
+    (all-the-icons-completion-mode +1))
 
 #+END_SRC
 
-Use posframe if available
-#+BEGIN_SRC emacs-lisp
-  (use-package vertico-posframe
-    :after (vertico posframe)
-    :init
-    (setq vertico-posframe-poshandler my-posframe-poshandler
-          vertico-posframe-parameters my-posframe-parameters)
-
-    (vertico-posframe-mode +1))
-
-#+END_SRC
-
-*** Save history
+** Save history
 Persist history over Emacs restarts. Vertico sorts by history position.
 #+BEGIN_SRC emacs-lisp
   (use-package savehist
@@ -1674,7 +1676,7 @@ Persist history over Emacs restarts. Vertico sorts by history position.
 
 #+END_SRC
 
-*** Completing Read (Multiple)
+** Completing Read (Multiple)
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :init
@@ -1693,7 +1695,7 @@ Persist history over Emacs restarts. Vertico sorts by history position.
 
 #+END_SRC
 
-*** Minibuffer control
+** Minibuffer control
 Do not allow the cursor in the minibuffer prompt
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
@@ -1725,6 +1727,36 @@ Enable recursive minibuffers
 
 #+END_SRC
 
+** Vertico
+Vertical selection
+#+BEGIN_SRC emacs-lisp
+  (use-package vertico
+    :init
+    ;; Different scroll margin
+    ;; (setq vertico-scroll-margin 0)
+
+    ;; Grow and shrink the Vertico minibuffer
+    (setq vertico-resize t)
+
+    ;; Optionally enable cycling for `vertico-next' and `vertico-previous'.
+    (setq vertico-cycle t)
+
+    (vertico-mode +1))
+
+#+END_SRC
+
+Use posframe if available
+#+BEGIN_SRC emacs-lisp
+  (use-package vertico-posframe
+    :after (vertico posframe)
+    :init
+    (setq vertico-posframe-poshandler my-posframe-poshandler
+          vertico-posframe-parameters my-posframe-parameters)
+
+    (vertico-posframe-mode +1))
+
+#+END_SRC
+
 ** Ordeless
 Match selection regardless of te order of matched words.
 #+BEGIN_SRC emacs-lisp
@@ -1732,7 +1764,7 @@ Match selection regardless of te order of matched words.
     :custom
     (completion-styles '(orderless basic))
     (completion-category-defaults nil)
-    (completion-category-overrides '((file (styles basic partial-completion)))))
+    (completion-category-overrides '((file (styles basic basic-remote partial-completion)))))
 
 #+END_SRC
 
@@ -1740,14 +1772,14 @@ Match selection regardless of te order of matched words.
 Enable rich annotations using the Marginalia package
 #+BEGIN_SRC emacs-lisp
   (use-package marginalia
-    :disabled
-    ;; Bind `marginalia-cycle' locally in the minibuffer.  To make the binding
-    ;; available in the *Completions* buffer, add it to the
-    ;; `completion-list-mode-map'.
-    :bind ( :map minibuffer-local-map
-  	  ("M-A" . marginalia-cycle) )
+    :bind
+    ( :map minibuffer-local-map
+      ("\M-A" . marginalia-cycle) )
 
-    ;; The :init section is always executed.
+    :custom
+    (marginalia-max-relative-age 0)
+    (marginalia-align 'right)
+
     :init
     (marginalia-mode +1))
 
@@ -2222,7 +2254,7 @@ simulate the embedded commas.
   (use-package magit
     :bind (([?\C-x ?g] . magit-status))
     :config
-    (setopt magit-format-file-function #'magit-format-file-all-the-icons) 
+    (setopt magit-format-file-function #'magit-format-file-all-the-icons)
     )
 
   (use-package forge
@@ -2562,34 +2594,6 @@ Make sure all scripts witha shebang line are made executable
       ?\n
       "#" ?\n
       ))
-
-#+END_SRC
-
-** COMMENT AI Code Assistant
-This is an initial test of embedding AI into the development process.
-
-To use ~aider~, we must first install it with:
-#+begin_example
-  python -m pip install -U aider-chat
-#+end_example
-
-#+BEGIN_SRC emacs-lisp
-  (use-package aider
-    ;; buggy--
-    ;;  + references to deepseek,
-    ;;  + missing requires of comint, which-func,
-    ;;  + generates rate errors on ChatGPT on first request
-    :disabled
-    :vc (:url "https://github.com/tninja/aider.el")
-    :init
-    (setq deepseek-api-key nil
-          aider-args '("--model" "gpt-4o-mini"))
-    (setenv "OPENAI_API_KEY"
-            (let ((secret (auth-source-search :host "openai.com"
-                                              :user "openai.e5d3g@aleeas.com")))
-              (when (and secret (not (cdr secret)))
-                (funcall (plist-get (car secret) :secret)))))
-    :bind ("C-c a" . aider-transient-menu))
 
 #+END_SRC
 
@@ -3230,19 +3234,23 @@ Liquibase uses SQL scripts to apply changes to a database.
   (defun my-import-calendar (diary-name cloud-ics &rest params)
     "Import CLOUD-ICS into a diary file."
     (message "Fetching the %s calendar..." diary-name)
-    (let ((inhibit-message t)
-          (diary (file-name-concat (file-name-directory diary-file) (concat diary-name ".diary"))))
+    (let* ((new-diary-file-name (concat diary-name ".diary"))
+           (new-diary-file (file-name-concat (file-name-directory diary-file)
+                                             new-diary-file-name))
+           (new-diary-buffer (find-file new-diary-file))
+           (inhibit-message t)
+           import-err)
+      (with-current-buffer new-diary-buffer
+        (erase-buffer)
+        (save-buffer 0)
+        (kill-buffer))
       (with-temp-buffer
         (insert-file-contents (url-file-local-copy (apply #'concat cloud-ics params)))
-        (when (file-exists-p diary)
-          (let ((delete-by-moving-to-trash t))
-            (delete-file diary t)))
-        (let ((import-err (icalendar-import-buffer diary t)))
-          (setq inhibit-message nil)
-          ;; TODO Insert #include in the diary-file for this imported file
-          (message "Fetching the %s calendar...done" diary-name)
-          (unless import-err
-            (pop-to-buffer "*icalendar-errors*" t))))))
+        (setq import-err (icalendar-import-buffer new-diary-file t)))
+      ;; TODO Insert #include in the diary-file for this imported file
+      (unless import-err
+        (pop-to-buffer "*icalendar-errors*" t)))
+    (message "Fetching the %s calendar...done" diary-name))
 
 #+END_SRC
 
