@@ -1,7 +1,7 @@
 #+TITLE: My Cycle Spacing
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Mar  4 17:22:56 EST 2025>
+#+DATE: <Sat Mar 15 21:17:54 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -31,6 +31,46 @@
 
 #+END_SRC
 
+
+* White space patterns
+We break out the concepts of base (horizontal) white space and the
+enhanced (horizontal and vertical) white space.
+#+BEGIN_SRC emacs-lisp
+  (defvar my-whitespace-basic-re
+    (rx (1+ (in ?\s ?\t)))
+    ;; Excludes speciallized space characters
+    ;; and non-breaking space characters. Those
+    ;; probably ought to get manual attention
+    "Regular expression of simple white space (horizontal) characters")
+
+  (defvar my-whitespace-enhanced-re
+    (rx (1+ (in ?\s ?\t ?\r ?\n ?\v ?\f)))
+    ;; Excludes more specialized white space characters
+    "Regular expression of enhanced white space (horizontal/vertical) characters")
+
+  (defvar my-whitespace-all-re
+    (rx (1+ (in ?\s ?\t
+                ;; complex spaces
+                ?\N{En Space}
+                ?\N{Em Space}
+                ?\N{Three-Per-Em Space}
+                ?\N{Four-Per-Em Space}
+                ?\N{Six-Per-Em Space}
+                ?\N{Figure Space}
+                ?\N{Punctuation Space}
+                ?\N{Thin Space}
+                ?\N{Hair Space}
+                ?\N{Ideographic Space}
+                ;; more complex spaces
+                ?\N{MEDIUM MATHEMATICAL SPACE}
+                ?\N{NARROW NO-BREAK SPACE}
+                ?\N{NO-BREAK SPACE}
+                ;; Vertical motion
+                ?\r ?\n ?\v ?\f)))
+    ;; Include all specialized white space characters
+    "Regular expression of all Unicode white space (horizontal/vertical) characters")
+
+#+END_SRC
 
 * COMMENT Cycle Spacing
 This is my =cycle-spacing-actions= functions replacement. This is obviously
@@ -74,7 +114,7 @@ unnecessarily marking the buffer as modified.
     (let* ((cnt         (cond ((not n)    1)
                               ((eq n '-) -1)
                               (t          n)))
-           (ws-re       (if (> cnt 0) (rx (1+ blank)) (rx (1+ space)))))
+           (ws-re       (if (> cnt 0) my-whitespace-basic-re my-whitespace-enhanced-re)))
 
       (save-match-data
         ;; Looking at following spaces
@@ -97,7 +137,7 @@ unnecessarily marking the buffer as modified.
     (let* ((cnt         (cond ((not n)    1)
                               ((eq n '-) -1)
                               (t          n)))
-           (ws-re       (if (> cnt 0) (rx (1+ blank)) (rx (1+ space)))))
+           (ws-re       (if (> cnt 0) my-whitespace-basic-re my-whitespace-enhanced-re)))
 
       (save-match-data
         ;; Looking at preceding spaces
@@ -120,7 +160,7 @@ unnecessarily marking the buffer as modified.
     (let* ((cnt         (cond ((not n)    1)
                               ((eq n '-) -1)
                               (t          n)))
-           (ws-re       (if (> cnt 0) (rx (1+ blank)) (rx (1+ space))))
+           (ws-re       (if (> cnt 0) my-whitespace-basic-re my-whitespace-enhanced-re))
            b e s)
 
       (save-match-data
@@ -176,7 +216,10 @@ the =restore= action, but that can be replicated with an undo.
 
     (interactive "*P")
 
-    (let ((spaces (if multi-line (rx (1+ space)) (rx (1+ blank))))
+    (let ((spaces (pcase multi-line
+                    ('nil my-whitespace-basic-re)
+                    ('(4) my-whitespace-enhanced-re)
+                    ('(16) my-whitespace-all-re)))
           b e s)
 
       (save-match-data
