@@ -1,7 +1,7 @@
 #+TITLE: My Org
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: [Thu Jan 30 20:15:50 EST 2025]
+#+DATE: [Thu Mar 13 20:34:19 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -192,16 +192,24 @@ package is needed.
                             ccs-pre.src-end)))))))
     :config
     (add-hook 'org-export-before-processing-hook #'my-org-html-style))
+
 #+END_SRC
 
 ** Auto Tangle
+When an ~org-mode~ header line like:
+#+begin_example
+  ,#+AUTO_TANGLE: true
+#+end_example
+it is tangled whenever the file is saved.
+
 #+BEGIN_SRC emacs-lisp
   (use-package org-auto-tangle
     :diminish nil
     :vc (:url "https://github.com/yilkalargaw/org-auto-tangle")
     :init
-    (setq org-auto-tangle-default t)
+    (setq org-auto-tangle-default nil)
     :hook (org-mode))
+
 #+END_SRC
 
 ** Keyboard
@@ -217,6 +225,7 @@ features, I just want these bindings to go away.
                                  (and
                                   (looking-at org-outline-regexp)
                                   (looking-back "^\\**"))))
+
 #+END_SRC
 
 ** Fonts and Display
@@ -271,6 +280,7 @@ which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Ro
 
 #+BEGIN_SRC emacs-lisp
   (my-require 'org-babel-prettify-blocks)
+
 #+END_SRC
 
 ** Org PosFrame
@@ -291,6 +301,7 @@ Display Org popup buffers as posframes.
        org-popup-posframe-org-insert-link-poshandler
        org-popup-posframe-org-insert-structure-template-poshandler
        org-popup-posframe-org-todo-poshandler)))
+
 #+END_SRC
 
 ** COMMENT Org Font lock horizontal line
@@ -304,10 +315,65 @@ Display Org popup buffers as posframes.
                                                      'extend t))))))
 
   (add-hook 'org-mode-hook #'my-org-font-lock-hl)
+
 #+END_SRC
 
 ** Org Presentation
 Use Org to drive a presentation; each section is a slide.
+
+When we start a presentation written using ~org-mode~, we have to hide
+distractions.
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-present-start ()
+    "Turn off distracting editing modes and start the presentation."
+    (interactive)
+
+    (widen)
+    (goto-char (point-min))
+
+    (setq my-org-present-parent-mode show-paren-mode)
+    (show-paren-mode 0)
+
+    (setq my-org-present-scroll-bar-mode scroll-bar-mode)
+    (scroll-bar-mode 0)
+
+    (setq my-org-present-hl-line-mode hl-line-mode)
+    (hl-line-mode 0)
+
+    (org-display-inline-images)
+    (org-present-hide-cursor)
+    (org-present-read-only)
+
+    (when (fboundp 'hide-mode-line-mode)
+      (hide-mode-line-mode +1))
+
+    (setq org-present-text-scale 4) ;; default is 5
+    (org-present))
+
+#+END_SRC
+
+On exit, restore the distractions.
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-present-stop ()
+    "Restore editing modes on the way out."
+    (org-display-inline-images)
+    (org-present-hide-cursor)
+    (org-present-read-only)
+
+    (when (fboundp 'hide-mode-line-mode)
+      (hide-mode-line-mode +1))
+
+    (when my-org-present-hl-line-mode
+      (hl-line-mode +1))
+
+    (when my-org-present-scroll-bar-mode
+      (scroll-bar-mode +1))
+
+    (when my-org-present-paren-mode
+      (show-paren-mode +1)))
+
+#+END_SRC
+
 #+BEGIN_SRC emacs-lisp
   (use-package org-present
     :config
@@ -315,54 +381,13 @@ Use Org to drive a presentation; each section is a slide.
     (defvar-local my-org-present-scroll-bar-mode nil)
     (defvar-local my-org-present-hl-line-mode nil)
 
-    (defun my-org-present-start ()
-      "Turn off distracting editing modes and start the presentation."
-      (interactive)
+    :hook
+    (org-present-mode-quit-hook . my-org-present-stop)
 
-      (widen)
-      (goto-char (point-min))
+    :bind
+    ( :map org-mode-map
+      ([(control c) ?p] . my-org-present-start) ))
 
-      (setq my-org-present-parent-mode show-paren-mode)
-      (show-paren-mode 0)
-
-      (setq my-org-present-scroll-bar-mode scroll-bar-mode)
-      (scroll-bar-mode 0)
-
-      (setq my-org-present-hl-line-mode hl-line-mode)
-      (hl-line-mode 0)
-
-      (org-display-inline-images)
-      (org-present-hide-cursor)
-      (org-present-read-only)
-
-      (when (fboundp 'hide-mode-line-mode)
-        (hide-mode-line-mode +1))
-
-      (setq org-present-text-scale 4) ;; default is 5
-      (org-present))
-
-    (defun my-org-present-stop ()
-      "Restore editing modes on the way out."
-      (org-display-inline-images)
-      (org-present-hide-cursor)
-      (org-present-read-only)
-
-      (when (fboundp 'hide-mode-line-mode)
-        (hide-mode-line-mode +1))
-
-      (when my-org-present-hl-line-mode
-        (hl-line-mode +1))
-
-      (when my-org-present-scroll-bar-mode
-        (scroll-bar-mode +1))
-
-      (when my-org-present-paren-mode
-        (show-paren-mode +1)))
-
-    :hook (org-present-mode-quit-hook . my-org-present-stop)
-
-    :bind (:map org-mode-map
-                ([(control c) ?p] . #'my-org-present-start)))
 #+END_SRC
 
 ** Org Auto Insert
@@ -383,6 +408,7 @@ Use Org to drive a presentation; each section is a slide.
        ;; "#+HTML_HEAD: blockquote { margin-left: 32px; border-left: 4px solid red; padding-left: 8px; }" ?\n
        ;; "#+HTML_HEAD: --></style>" ?\n ?\n
        "* " _))
+
 #+END_SRC
 
 ** Org Time stamp maintenance
@@ -393,7 +419,6 @@ file.
 
   (defun my--enable-time-stamp (lines start tsfmt end)
     "Enable `time-stamp' in buffer."
-    ; (setq-local time-stamp-pattern (format "%d/%s%s%s" lines start tsfmt end))
     (setq-local time-stamp-line-limit lines)
     (setq-local time-stamp-start start)
     (setq-local time-stamp-format tsfmt)
@@ -407,6 +432,7 @@ file.
                            "%3a %3b %2d %02H:%02M:%02S %Z %Y" "[]>\"]"))
 
   (add-hook 'org-mode-hook #'my-org-time-stamp)
+
 #+END_SRC
 
 * The End
