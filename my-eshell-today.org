@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Mar 16 01:31:22 EDT 2025>
+#+DATE: <Sun Mar 16 17:38:35 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -316,7 +316,7 @@ Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holiday
       ;; (holiday-fixed 3  17 "Saint Patrick's Day")
       ;; (holiday-fixed 4  1 "April Fool's Day")
       (holiday-fixed 4  19 "Battle of Lexington / Concord")
-      (holiday-float 4  1 3 "Patriots' Day / Marathon Monday"
+      (holiday-float 4  1 3 "Patriots' Day / Marathon Monday")
       (holiday-fixed 4  22 "Earth Day")
       (holiday-float 4  5 -1 "Arbor Day")
       (holiday-fixed 5  1 "May Day")
