@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sat Mar 15 17:13:43 EDT 2025>
+#+DATE: <Mon Mar 17 23:51:55 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -2778,13 +2778,13 @@ Replaces the existing version with one that conforms to my preferred
 naming convention.
 
 #+BEGIN_SRC emacs-lisp
-  (defun my-mode-buffer-name (mode &optional bufname is-project)
+  (defun my-generate-mode-buffer-name (mode &optional bufname is-project)
     "Create name with MODE and current project/directory."
     (concat "*"
             (capitalize mode)
             ": "
             (if is-project
-                (concat "\N{Mathematical Script Capital P}-" (downcase bufname))
+                (concat "\N{Mathematical Script Capital P} " (downcase bufname))
               (or bufname
                   (downcase
                    (file-name-nondirectory
@@ -2796,12 +2796,21 @@ naming convention.
 *** Invoke Shell or EShell
 Invoke a generic shell
 #+BEGIN_SRC emacs-lisp
-  (defun my-shell (dir &optional bufname)
+  (defvar-local my-shell-folder nil
+    "Mark default-directory as a marker for shell buffers.")
+
+  (defun my-shell (dir &optional buf-name)
     "Invoke a shell under the specified DIR."
-    (let* ((default-directory dir))
-      (with-current-buffer (shell (generate-new-buffer-name (concat dir "-shell")))
-        (rename-buffer (my-mode-buffer-name "shell" bufname nil) t)
-        (my-shell-setup))))
+    (let* ((default-directory (abbreviate-file-name dir))
+           (gen-buf-name (my-generate-mode-buffer-name "shell" buf-name nil)))
+      (if-let* ((existing-buf-list (seq-filter
+                                    (##my-switch-to-p %1 "shell" 'shell-mode
+                                                      'my-shell-folder default-directory)
+                                    (buffer-list))))
+          (my-switch-to-buffer (car existing-buf-list))
+        (with-current-buffer (shell (generate-new-buffer-name (concat dir "-shell")))
+          (rename-buffer gen-buf-name t)
+          (setq-local my-shell-folder default-directory)))))
 
 #+END_SRC
 
@@ -2814,16 +2823,25 @@ Invoke a ~shell~ within a project
                          (pred file-accessible-directory-p))
                     (project-current nil proj))
                    (_ proj)))
-           (pdir (project-root proj))
-           (default-directory pdir))
-      (with-current-buffer (project-shell)
-        (rename-buffer (my-mode-buffer-name "shell" (project-name proj) t) t)
-        (my-shell-setup))))
+           (proj-root (project-root proj))
+           (default-directory (abbreviate-file-name proj-root))
+           (gen-buf-name (my-generate-mode-buffer-name "shell" (project-name proj) t)))
+      (if-let* ((existing-buf-list (seq-filter
+                                    (##my-switch-to-p %1 "shell" 'shell-mode
+                                                      'my-shell-folder default-directory)
+                                    (buffer-list))))
+          (my-switch-to-buffer (car existing-buf-list))
+        (with-current-buffer (project-shell)
+          (rename-buffer gen-buf-name t)
+          (setq-local my-shell-folder default-directory)))))
 
 #+END_SRC
 
 Or, ~eshell~ within a project
 #+BEGIN_SRC emacs-lisp
+  (defvar-local my-eshell-folder nil
+    "Mark default-directory as a marker for eshell buffers.")
+
   (defun my-project-eshell (proj)
     "Invoke an eshell under the current project."
     (let* ((proj (pcase proj
@@ -2831,23 +2849,30 @@ Or, ~eshell~ within a project
                          (pred file-accessible-directory-p))
                     (project-current nil proj))
                    (_ proj)))
-           (pdir (project-root proj))
-           (default-directory pdir))
-      (with-current-buffer (project-eshell)
-        (rename-buffer (my-mode-buffer-name "eshell" (project-name proj) t) t))))
+             (proj-root (project-root proj))
+             (default-directory (abbreviate-file-name proj-root))
+             (gen-buf-name (my-generate-mode-buffer-name "eshell" (project-name proj) t)))
+      (if-let* ((existing-buf-list (seq-filter
+                                    (##my-switch-to-p %1 "eshell" 'eshell-mode
+                                                      'my-eshell-folder default-directory)
+                                    (buffer-list))))
+          (my-switch-to-buffer (car existing-buf-list))
+        (with-current-buffer (project-shell)
+          (rename-buffer gen-buf-name t)
+          (setq-local my-eshell-folder default-directory)))))
 
-        #+END_SRC
+#+END_SRC
 
-** Shell Variables
+**** Shell Variables
 #+BEGIN_SRC emacs-lisp
   (defvar my-shell-setup-commands
-    `("TERM=eterm-color"
+    '("TERM=eterm-color"
       "export TERM"
       "PS1=$ "
-      "tput rev setaf 7"
-      ;; "printf '\\n\\e[1;7m'"
+      "tput smso"
       "source $HOME/.bashrc"
       "echo `uname -sr` ' ' `uptime`"
+      "tput rmso"
       "LESSOPEN="  ;; Fixes potential security risk
       "export LESSOPEN"
       "PAGER=cat"
@@ -2855,22 +2880,15 @@ Or, ~eshell~ within a project
       "alias less=cat"
       "stty sane -echo"
       "[ -d .git ] && COLUMNS=72 git status --short --branch"
-      "tput sgr0"
-      ;; "printf '\\e[m'"
       ))
 
-  (defun my-shell-setup ()
-    "Set-up shell buffer."
-    (let* ((proc (get-buffer-process (current-buffer))))
-      (comint-send-string
-       proc
-       (format "%s\n" (mapconcat #'identity my-shell-setup-commands "; ")))))
-
 #+END_SRC
-** COMMENT shell set-up
 
+**** Shell Mode-Line Set-up
 #+BEGIN_SRC emacs-lisp
-  (setq-default my-comint-mode-line-config nil)
+  (defvar-local my-comint-mode-line-config nil
+    "Have we formatted the buffer-id in the mode line?")
+
   (defun my-comint-reset-mode-line (proc string)
     (with-current-buffer (process-buffer proc)
       (unless (comint-check-proc (current-buffer))
@@ -2880,6 +2898,7 @@ Or, ~eshell~ within a project
                                       :background "white"
                                       :inverse-video t)
                                      mode-line-buffer-id))))))
+
   (defun my-comint-set-mode-line ()
     (setq-local my-comint-mode-line-config t)
     (face-remap-add-relative 'mode-line-buffer-id
@@ -2892,8 +2911,13 @@ Or, ~eshell~ within a project
         (if (process-sentinel proc)
             (add-function :before (process-sentinel proc) #'my-comint-reset-mode-line)
           (set-process-sentinel proc #'my-comint-reset-mode-line)))))
+
   (add-hook 'comint-mode-hook #'my-comint-set-mode-line)
 
+#+END_SRC
+
+**** COMMENT Shell ~input-ring~ management
+#+BEGIN_SRC emacs-lisp
   (defun my-file-name-localname (f)
     (if (file-remote-p f)
         (tramp-file-name-localname (tramp-dissect-file-name f))
@@ -2944,6 +2968,10 @@ Or, ~eshell~ within a project
         ;;     (copy-file comint-input-ring-file-name (expand-file-name () shell-input-dir))))
         )))
 
+#+END_SRC
+
+**** Shell Set-up
+#+BEGIN_SRC emacs-lisp
   (defun my-comint-filter-common-commands (str)
     (not (or (string-match "\\`\\s *\\'" str)
              (member str '("exit" "pwd" "ll" "ls")))))
@@ -2966,8 +2994,8 @@ Or, ~eshell~ within a project
       (call-process "touch" nil nil nil comint-input-ring-file-name)
       (comint-read-input-ring)
 
-      ;; Insert our cleanup of the input ring
-      (set-process-sentinel proc #'my-shell-merge-input-ring)
+      ;; ;; Insert our cleanup of the input ring
+      ;; (set-process-sentinel proc #'my-shell-merge-input-ring)
 
       ;; Show some status, set up prompt
       (comint-send-string
@@ -2980,53 +3008,61 @@ Or, ~eshell~ within a project
           (comint-send-string proc (format "source ./%s\n" setup-script))))))
 
   (add-hook 'shell-mode-hook #'my-shell-setup)
+
 #+END_SRC
 
 ** Quick switch between buffers
 *** Switch to Shell/SQL buffers
 #+BEGIN_SRC emacs-lisp
-  (defun my-switch-to-buffer (buf other-window)
+  (defun my-switch-to-buffer (buf &optional other-window)
     "Switch to BUF, possibly in another OTHER-WINDOW."
     (if (and other-window (not (one-window-p)))
         (switch-to-buffer-other-window buf)
-      (switch-to-buffer buf nil t)
-      (with-current-buffer buf
-        (if (and (not (one-window-p))
-                 (equal (point) (point-max)))
-            (delete-other-windows)
-          (goto-char (point-max)))
-        (recenter (- -1 scroll-margin) t))))
+      (let ((cur-buf (current-buffer)))
+        (switch-to-buffer buf nil t)
+        (when (eq buf cur-buf)
+          (if (and (not (one-window-p))
+                   (equal (point) (point-max)))
+              (delete-other-windows)
+            (goto-char (point-max))))))
+    (recenter (- -1 scroll-margin) t))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-switch-to-p (buf prefix modes &optional local-var value)
+    "Does BUF match PREFIX and in one of MODES (and LOCAL-VAR has VALUE)?"
+    (let ((buf-name    (buffer-name buf))
+          (name-prefix (format "*%s: " prefix))
+          (name-full   (format "*%s*" prefix))
+          (proc        (get-buffer-process buf)))
+      (and proc
+           (or (string-prefix-p name-prefix buf-name t)
+               (string-prefix-p name-full   buf-name t))
+           (with-current-buffer buf (derived-mode-p modes))
+           (eq (process-status proc) 'run)
+           (or (not local-var)
+               (equal (buffer-local-value local-var buf)
+                      value)))))
 
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
   (defun my-switch-to-comint (prefix modes &optional other-window)
     "Switch to a live buffer in one of the `comint' MODES."
-    (let ((buflist
-           (delq nil
-                 (mapcar (lambda (buf)
-                           (let ((nm (buffer-name buf)))
-                             (when (and (get-buffer-process buf)
-                                        (or (string-prefix-p (format "*%s: " prefix) nm t)
-                                            (string-equal-ignore-case (format "*%s*" prefix) nm))
-                                        (memq (buffer-local-value 'major-mode buf) modes)
-                                        (memq (process-status (get-buffer-process buf)) '(run)))
-                               buf)))
-                         (buffer-list)))))
+    (if-let* ((buf-list (seq-filter (##my-switch-to-p %1 prefix modes) (buffer-list))))
+        (if (not (cdr buf-list)) ;; single target buffer
+            (let ((buf (car buf-list)))
+              (my-switch-to-buffer buf other-window))
 
-      (if buflist
-          (if (not (cdr buflist)) ;; single target buffer
-              (let ((buf (car buflist)))
-                (my-switch-to-buffer buf other-window))
+          ;; select among several buffers
+          (let ((buf (completing-read
+                      (concat prefix ": ")
+                      (mapcar #'buffer-name buf-list)
+                      nil t)))
+            (my-switch-to-buffer buf other-window)))
 
-            ;; select among several buffers
-            (let ((buf (completing-read
-                        (concat prefix ": ")
-                        (mapcar #'buffer-name buflist)
-                        nil t)))
-              (my-switch-to-buffer buf other-window)))
-
-        (message "No live %s buffers." prefix))))
+      (message "No live %s buffers." prefix)))
 
 #+END_SRC
 
