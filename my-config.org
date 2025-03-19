@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Mar 17 23:51:55 EDT 2025>
+#+DATE: <Tue Mar 18 21:57:35 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -1594,6 +1594,12 @@ makes LSP packages available on demand.
 
 #+END_SRC
 
+** Completion
+#+BEGIN_SRC emacs-lisp
+  (my-require 'my-completions)
+
+#+END_SRC
+
 ** ElDoc Mode
 Display documentation where it is available.
 #+BEGIN_SRC emacs-lisp
@@ -1633,9 +1639,9 @@ Display help information about functions while you program.
 #+BEGIN_SRC emacs-lisp
   (use-package which-key
     :diminish nil
-    :config
-    (setopt which-key-lighter ""
-            which-key-sort-order 'which-key-description-order)
+    :custom
+    (which-key-lighter "")
+    (which-key-sort-order 'which-key-description-order)
     :init
     (which-key-mode +1))
 
@@ -1646,52 +1652,11 @@ Use a posframe if available
   (use-package which-key-posframe
     :diminish nil
     :after (which-key posframe)
+    :custom
+    (which-key-posframe-poshandler my-posframe-poshandler)
+    (which-key-posframe-parameters my-posframe-parameters)
     :init
-    (setq which-key-posframe-poshandler my-posframe-poshandler
-          which-key-posframe-parameters my-posframe-parameters)
     (which-key-posframe-mode +1))
-
-#+END_SRC
-
-** All The Icons
-Display useful icons next to file names to help parse the listing. We
-us ~treemacs~ icons as well, but can't yet settle on one set.
-#+BEGIN_SRC emacs-lisp
-  (use-package all-the-icons)
-
-  (use-package all-the-icons-completion
-    :after (marginalia all-the-icons)
-    :hook (marginalia-mode . all-the-icons-completion-marginalia-setup)
-    :init
-    (all-the-icons-completion-mode +1))
-
-#+END_SRC
-
-** Save history
-Persist history over Emacs restarts. Vertico sorts by history position.
-#+BEGIN_SRC emacs-lisp
-  (use-package savehist
-    :init
-    (savehist-mode +1))
-
-#+END_SRC
-
-** Completing Read (Multiple)
-#+BEGIN_SRC emacs-lisp
-  (use-package emacs
-    :init
-    ;; Add prompt indicator to `completing-read-multiple'.
-    ;; We display [CRM<separator>], e.g., [CRM,] if the separator is a comma.
-    (defun crm-indicator (args)
-      (cons (format "[CRM%s] %s"
-                    (replace-regexp-in-string
-                     "\\`\\[.*?]\\*\\|\\[.*?]\\*\\'" ""
-                     crm-separator)
-                    (car args))
-            (cdr args)))
-    (advice-add #'completing-read-multiple
-                :filter-args #'crm-indicator)
-    )
 
 #+END_SRC
 
@@ -1699,250 +1664,48 @@ Persist history over Emacs restarts. Vertico sorts by history position.
 Do not allow the cursor in the minibuffer prompt
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
+    :custom
+    (minibuffer-prompt-properties
+     '(read-only cursor-intangible t face minibuffer-prompt))
     :init
-    (setq minibuffer-prompt-properties
-          '(read-only t cursor-intangible t face minibuffer-prompt))
-    (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode)
-    )
+    (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode))
 
 #+END_SRC
 
-Emacs 28: Hide commands in M-x which do not work in the current mode.
-Vertico commands are hidden in normal buffers.
+Hide commands in =M-x= which do not work in the current major or minor modes.
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
-    (setq read-extended-command-predicate
-          #'command-completion-default-include-p)
-    )
+    :custom
+    (read-extended-command-predicate #'command-completion-default-include-p))
 
 #+END_SRC
 
 Enable recursive minibuffers
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
-    (setq enable-recursive-minibuffers t)
-    )
-
-#+END_SRC
-
-** Vertico
-Vertical selection
-#+BEGIN_SRC emacs-lisp
-  (use-package vertico
-    :init
-    ;; Different scroll margin
-    ;; (setq vertico-scroll-margin 0)
-
-    ;; Grow and shrink the Vertico minibuffer
-    (setq vertico-resize t)
-
-    ;; Optionally enable cycling for `vertico-next' and `vertico-previous'.
-    (setq vertico-cycle t)
-
-    (vertico-mode +1))
-
-#+END_SRC
-
-Use posframe if available
-#+BEGIN_SRC emacs-lisp
-  (use-package vertico-posframe
-    :after (vertico posframe)
-    :init
-    (setq vertico-posframe-poshandler my-posframe-poshandler
-          vertico-posframe-parameters my-posframe-parameters)
-
-    (vertico-posframe-mode +1))
-
-#+END_SRC
-
-** Ordeless
-Match selection regardless of te order of matched words.
-#+BEGIN_SRC emacs-lisp
-  (use-package orderless
     :custom
-    (completion-styles '(orderless basic))
-    (completion-category-defaults nil)
-    (completion-category-overrides '((file (styles basic basic-remote partial-completion)))))
+    (enable-recursive-minibuffers t))
 
 #+END_SRC
 
-** Marginalia
-Enable rich annotations using the Marginalia package
+Completing Read (Multiple)
 #+BEGIN_SRC emacs-lisp
-  (use-package marginalia
-    :bind
-    ( :map minibuffer-local-map
-      ("\M-A" . marginalia-cycle) )
-
-    :custom
-    (marginalia-max-relative-age 0)
-    (marginalia-align 'right)
-
+  (use-package emacs
     :init
-    (marginalia-mode +1))
+    ;; Add prompt indicator to `completing-read-multiple'.
+    ;; We display [Mult<separator>], e.g., [Mult,] if the separator is a comma.
+    (defun crm-indicator (args)
+      (cons (format "[Mult%s] %s"
+                    (replace-regexp-in-string
+                     "\\`\\[.*?]\\*\\|\\[.*?]\\*\\'" ""
+                     crm-separator)
+                    (car args))
+            (cdr args)))
+    (advice-add #'completing-read-multiple
+                :filter-args #'crm-indicator))
 
 #+END_SRC
 
-** Embark
-Mini-Buffer Actions Rooted in Keymaps
-#+BEGIN_SRC emacs-lisp
-  (use-package embark
-    :disabled
-    :bind
-    (("C-." . embark-act)         ;; pick some comfortable binding
-     ;; ("C-;" . embark-dwim)        ;; good alternative: M-.
-     ("C-M-." . embark-dwim)
-     ("C-h B" . embark-bindings)) ;; alternative for `describe-bindings'
-
-    :init
-    ;; Optionally replace the key help with a completing-read interface
-    (setq prefix-help-command #'embark-prefix-help-command)
-
-    ;; Show the Embark target at point via Eldoc.
-    (add-hook 'eldoc-documentation-functions #'embark-eldoc-first-target)
-
-    :config
-    ;; Hide the mode line of the Embark live/completions buffers
-    (add-to-list 'display-buffer-alist
-                 '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
-                   nil
-                   (window-parameters (mode-line-format . none)))))
-
-#+END_SRC
-
-** COMMENT Company
-Completion of programming names
-#+BEGIN_SRC emacs-lisp
-  (use-package company
-    :diminish nil
-    :init
-    (require 'company-dabbrev)
-    (require 'company-etags)
-    (require 'company-capf)
-    (defun my-company-dabbrev-expand ()
-      (interactive)
-      (let ((company-backends '(company-dabbrev-code company-dabbrev)))
-        (company-manual-begin)))
-
-    (defun my-company-capf ()
-      (interactive)
-      (let ((company-backends '(company-etags company-capf)))
-        (company-manual-begin)))
-
-    (defvar my-company-friend-buffers nil)
-    (make-variable-buffer-local 'my-company-friend-buffers)
-
-    (defun my-company-match-friend-buffer (buf &optional tgt-list)
-      (not (member (buffer-name (get-buffer buf))
-                   (or tgt-list my-company-friend-buffers))))
-
-    (defvar my-company-friend-indirect-buffers nil)
-    (make-variable-buffer-local 'my-company-friend-indirect-buffers)
-
-    (defun my-company-match-friend-buffer-indirect (buf &optional indirect)
-      (when (setq indirect (or indirect my-company-friend-indirect-buffers))
-        (let (tgt)
-          (if (consp indirect)
-              (while (and indirect (not tgt))
-                (setq tgt (my-company-match-friend-buffer-indirect buf (car indirect))
-                      indirect (cdr indirect)))
-            (when (fboundp indirect)
-              (setq indirect (funcall indirect (current-buffer))))
-            (when indirect
-              (with-current-buffer indirect
-                (setq tgt (my-company-match-friend-buffer buf)))))
-          tgt)))
-
-    (defun my-company-indent-or-complete-common ()
-      "Implement 'company-indent-or-complete-common' but not on spaces.
-  If the indent doesn't work, but only looking at whitespace before us, then
-  insert to the next tab-stop otherwise try company.
-
-  (Code here based on 'company-indent-or-complete-common')"
-      (interactive)
-      (cond
-       ((use-region-p)
-        (indent-region (region-beginning) (region-end)))
-       ((let ((old-point (point))
-              (old-tick (buffer-chars-modified-tick))
-              (tab-always-indent t))
-          (call-interactively #'indent-for-tab-command)
-          (when (and (eq old-point (point))
-                     (eq old-tick (buffer-chars-modified-tick)))
-            (unless (looking-back "^[[:space:]]*" nil t)
-              (company-complete-common)))))))
-
-    (require 'color)
-    (defun my-company-set-face (frame)
-      "Establish faces for `company'."
-      (let* ((def-bg (or (face-attribute 'default :background frame)
-                         (my-dark-or-light "grey65" "grey35")))
-             (is-bg-unspecd (or (eq 'unspecified def-bg)
-                                (string-prefix-p "unspecified" def-bg)))
-             (bg     (or (unless is-bg-unspecd
-                           (my-dark-or-light (color-lighten-name def-bg 20)
-                                             (color-darken-name def-bg 20)))
-                         'unspecified))
-             (fg     (or (unless is-bg-unspecd
-                           (my-dark-or-light (color-lighten-name def-bg 50)
-                                             (color-darken-name def-bg 50)))
-                         'unspecified)))
-
-        (set-face-attribute (my-clear-face-attributes 'company-tooltip) frame
-                            :background bg
-                            :foreground fg
-                            :inherit 'default)
-        (set-face-attribute (my-clear-face-attributes 'company-scrollbar-bg) frame
-                            :background bg)
-        (set-face-attribute (my-clear-face-attributes 'company-scrollbar-fg) frame
-                            :background fg)
-        (set-face-attribute (my-clear-face-attributes 'company-tooltip-selection) frame
-                            :inherit 'font-lock-function-name-face
-                            :inverse-video t)
-        (set-face-attribute (my-clear-face-attributes 'company-tooltip-common) frame
-                            :inherit 'font-lock-keyword-face)
-        ))
-
-    (setq-default company-selection-wrap-around       t
-                  company-tooltip-minimum-width       12
-                  company-tooltip-align-annotations   t
-                  company-dabbrev-downcase            nil ;; 'case-replace
-                  company-dabbrev-code-ignore-case    t
-                  company-dabbrev-code-everywhere     t
-                  company-dabbrev-ignore-case         t ;; 'keep-prefix
-                  company-dabbrev-other-buffers       'all
-                  company-dabbrev-code-other-buffers  'all)
-    (global-company-mode +1)
-
-    :bind
-    (([(control ?c) ?c]            . company-complete)
-     ("\t"                         . my-company-indent-or-complete-common)
-     ([remap dabbrev-expand]       . my-company-dabbrev-expand)
-     ([remap completion-at-point]  . my-company-capf)
-     ([remap complete-symbol]      . my-company-capf))
-
-    :config
-    (add-to-list 'company-dabbrev-code-modes 'sql-mode)
-    (add-to-list 'company-dabbrev-code-modes 'sql-interactive-mode)
-
-    (my-frame-configuration #'my-company-set-face)
-    )
-
-#+END_SRC
-
-Use posframe if available.
-#+BEGIN_SRC emacs-lisp
-  (use-package company-posframe
-    :after (company posframe)
-    :init
-    (setq company-posframe-lighter ""
-          company-posframe-show-params my-posframe-parameters)
-
-    (company-posframe-mode +1))
-
-#+END_SRC
 
 ** COMMENT Shell Elisp (shelisp)
 Yep, I had my hand in this one.
@@ -1966,8 +1729,8 @@ Yep, another one
 ** Flyspell
 #+BEGIN_SRC emacs-lisp
   (use-package flyspell
-    :config
-    (setq flyspell-mode-line-string nil)
+    :custom
+    (flyspell-mode-line-string nil)
     :init
     (flyspell-mode +1))
 
@@ -1986,8 +1749,8 @@ Yep, another one
 ** Markdown-mode
 #+BEGIN_SRC emacs-lisp
   (use-package markdown-mode
-    :init
-    (setq markdown-command "grip --export --quiet - - ")
+    :custom
+    (markdown-command "grip --export --quiet - - ")
     :mode "\\.md\\'"
     :hook
     ((markdown-mode-hook . visual-line-mode)))
@@ -2012,8 +1775,9 @@ Leave ethereal notes in files.
   (use-package annotate
     :disabled
     :diminish nil
-    :init
-    (setq annotate-annotation-max-size-not-place-new-line 45)
+    :custom
+    (annotate-annotation-max-size-not-place-new-line 45)
+    ;; :config
     ;; (set-face-attribute 'annotate-annotation nil :inherit 'variable-pitch)
     ;; (set-face-attribute 'annotate-annotation-secondary nil :inherit 'variable-pitch)
     :hook (prog-mode))
@@ -2040,14 +1804,15 @@ Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
   (use-package flycheck
     ;; :diminish nil ; Can't do this for flycheck
-    :config
-    (customize-set-variable 'flycheck-mode-line-prefix " ☑")
+    :custom
+    (flycheck-mode-line-prefix " ☑")
     :init
     (global-flycheck-mode +1)
 
     (defun my-org-flycheck-setup ()
       (setq-local flycheck-disabled-checkers
                   (append '(emacs-lisp-checkdoc) flycheck-disabled-checkers)))
+    :config
     (add-hook 'org-src-mode-hook #'my-org-flycheck-setup))
 
 #+END_SRC
@@ -3091,7 +2856,6 @@ Or, ~eshell~ within a project
   (global-set-key [f8] #'my-switch-to-scratch)
 
 #+END_SRC
-
 
 ** Org Mode
 #+BEGIN_SRC emacs-lisp

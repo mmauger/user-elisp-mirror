@@ -1,0 +1,328 @@
+#+TITLE: My Completions
+#+AUTHOR: Michael R. Mauger
+
+#+DATE: <Tue Mar 18 22:00:11 EDT 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Completions
+This script describes the technologies related to completion and the
+display/selection of choices. As Emacs has matured, the completion
+frameworks have come around and supported the core framework closer so
+that more portions of the tool can take advantage of them without any
+specialty coding.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+
+  ;;; Code:
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (my-require 'my-lib)
+
+#+END_SRC
+
+* Packages
+** All The Icons
+Display useful icons next to file names to help parse the listing. We
+us ~treemacs~ icons as well, but can't yet settle on one set.
+#+BEGIN_SRC emacs-lisp
+  (use-package all-the-icons)
+
+  (use-package all-the-icons-completion
+    :after (marginalia all-the-icons)
+    :hook (marginalia-mode . all-the-icons-completion-marginalia-setup)
+    :init
+    (all-the-icons-completion-mode +1))
+
+#+END_SRC
+
+** Save history
+Persist history over Emacs restarts. Vertico sorts by history position.
+#+BEGIN_SRC emacs-lisp
+  (use-package savehist
+    :init
+    (savehist-mode +1))
+
+#+END_SRC
+
+
+** Vertico
+Vertical selection
+#+BEGIN_SRC emacs-lisp
+  (use-package vertico
+    :custom
+    (vertico-resize t)
+    (vertico-cycle t)
+    :init
+    (vertico-mode +1))
+
+#+END_SRC
+
+Use posframe if available
+#+BEGIN_SRC emacs-lisp
+  (use-package vertico-posframe
+    :after (vertico posframe)
+    :custom
+    (vertico-posframe-poshandler my-posframe-poshandler)
+    (vertico-posframe-parameters my-posframe-parameters)
+    :init
+    (vertico-posframe-mode +1))
+
+#+END_SRC
+
+** Ordeless
+Match selection regardless of te order of matched words.
+#+BEGIN_SRC emacs-lisp
+  (use-package orderless
+    :custom
+    (completion-styles '(orderless basic partial-completion))
+    (completion-category-defaults nil)
+    (completion-category-overrides '((file (styles basic basic-remote partial-completion)))))
+
+#+END_SRC
+
+** Marginalia
+Enable rich annotations using the Marginalia package
+#+BEGIN_SRC emacs-lisp
+  (use-package marginalia
+    :bind
+    ( :map minibuffer-local-map
+      ("\M-A" . marginalia-cycle) )
+
+    :custom
+    (marginalia-max-relative-age 0)
+    (marginalia-align 'right)
+
+    :init
+    (marginalia-mode +1))
+
+#+END_SRC
+
+** COMMENT Embark
+Mini-Buffer Actions Rooted in Keymaps
+#+BEGIN_SRC emacs-lisp
+  (use-package embark
+    :disabled
+    :bind
+    (("C-." . embark-act)         ;; pick some comfortable binding
+     ;; ("C-;" . embark-dwim)        ;; good alternative: M-.
+     ("C-M-." . embark-dwim)
+     ("C-h B" . embark-bindings)) ;; alternative for `describe-bindings'
+
+    :custom
+    ;; Optionally replace the key help with a completing-read interface
+    (prefix-help-command #'embark-prefix-help-command)
+
+    :config
+    ;; Show the Embark target at point via Eldoc.
+    (add-hook 'eldoc-documentation-functions #'embark-eldoc-first-target)
+    ;; Hide the mode line of the Embark live/completions buffers
+    (add-to-list 'display-buffer-alist
+                 '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
+                   nil
+                   (window-parameters (mode-line-format . none)))))
+
+#+END_SRC
+
+** COMMENT Company
+Completion of programming names
+#+BEGIN_SRC emacs-lisp
+  (use-package company
+    :diminish nil
+    :init
+    (require 'company-dabbrev)
+    (require 'company-etags)
+    (require 'company-capf)
+    (defun my-company-dabbrev-expand ()
+      (interactive)
+      (let ((company-backends '(company-dabbrev-code company-dabbrev)))
+        (company-manual-begin)))
+
+    (defun my-company-capf ()
+      (interactive)
+      (let ((company-backends '(company-etags company-capf)))
+        (company-manual-begin)))
+
+    (defvar my-company-friend-buffers nil)
+    (make-variable-buffer-local 'my-company-friend-buffers)
+
+    (defun my-company-match-friend-buffer (buf &optional tgt-list)
+      (not (member (buffer-name (get-buffer buf))
+                   (or tgt-list my-company-friend-buffers))))
+
+    (defvar my-company-friend-indirect-buffers nil)
+    (make-variable-buffer-local 'my-company-friend-indirect-buffers)
+
+    (defun my-company-match-friend-buffer-indirect (buf &optional indirect)
+      (when (setq indirect (or indirect my-company-friend-indirect-buffers))
+        (let (tgt)
+          (if (consp indirect)
+              (while (and indirect (not tgt))
+                (setq tgt (my-company-match-friend-buffer-indirect buf (car indirect))
+                      indirect (cdr indirect)))
+            (when (fboundp indirect)
+              (setq indirect (funcall indirect (current-buffer))))
+            (when indirect
+              (with-current-buffer indirect
+                (setq tgt (my-company-match-friend-buffer buf)))))
+          tgt)))
+
+    (defun my-company-indent-or-complete-common ()
+      "Implement 'company-indent-or-complete-common' but not on spaces.
+  If the indent doesn't work, but only looking at whitespace before us, then
+  insert to the next tab-stop otherwise try company.
+
+  (Code here based on 'company-indent-or-complete-common')"
+      (interactive)
+      (cond
+       ((use-region-p)
+        (indent-region (region-beginning) (region-end)))
+       ((let ((old-point (point))
+              (old-tick (buffer-chars-modified-tick))
+              (tab-always-indent t))
+          (call-interactively #'indent-for-tab-command)
+          (when (and (eq old-point (point))
+                     (eq old-tick (buffer-chars-modified-tick)))
+            (unless (looking-back "^[[:space:]]*" nil t)
+              (company-complete-common)))))))
+
+    (require 'color)
+    (defun my-company-set-face (frame)
+      "Establish faces for `company'."
+      (let* ((def-bg (or (face-attribute 'default :background frame)
+                         (my-dark-or-light "grey65" "grey35")))
+             (is-bg-unspecd (or (eq 'unspecified def-bg)
+                                (string-prefix-p "unspecified" def-bg)))
+             (bg     (or (unless is-bg-unspecd
+                           (my-dark-or-light (color-lighten-name def-bg 20)
+                                             (color-darken-name def-bg 20)))
+                         'unspecified))
+             (fg     (or (unless is-bg-unspecd
+                           (my-dark-or-light (color-lighten-name def-bg 50)
+                                             (color-darken-name def-bg 50)))
+                         'unspecified)))
+
+        (set-face-attribute (my-clear-face-attributes 'company-tooltip) frame
+                            :background bg
+                            :foreground fg
+                            :inherit 'default)
+        (set-face-attribute (my-clear-face-attributes 'company-scrollbar-bg) frame
+                            :background bg)
+        (set-face-attribute (my-clear-face-attributes 'company-scrollbar-fg) frame
+                            :background fg)
+        (set-face-attribute (my-clear-face-attributes 'company-tooltip-selection) frame
+                            :inherit 'font-lock-function-name-face
+                            :inverse-video t)
+        (set-face-attribute (my-clear-face-attributes 'company-tooltip-common) frame
+                            :inherit 'font-lock-keyword-face)
+        ))
+
+    (setq-default company-selection-wrap-around       t
+                  company-tooltip-minimum-width       12
+                  company-tooltip-align-annotations   t
+                  company-dabbrev-downcase            nil ;; 'case-replace
+                  company-dabbrev-code-ignore-case    t
+                  company-dabbrev-code-everywhere     t
+                  company-dabbrev-ignore-case         t ;; 'keep-prefix
+                  company-dabbrev-other-buffers       'all
+                  company-dabbrev-code-other-buffers  'all)
+    (global-company-mode +1)
+
+    :bind
+    (([(control ?c) ?c]            . company-complete)
+     ("\t"                         . my-company-indent-or-complete-common)
+     ([remap dabbrev-expand]       . my-company-dabbrev-expand)
+     ([remap completion-at-point]  . my-company-capf)
+     ([remap complete-symbol]      . my-company-capf))
+
+    :config
+    (add-to-list 'company-dabbrev-code-modes 'sql-mode)
+    (add-to-list 'company-dabbrev-code-modes 'sql-interactive-mode)
+
+    (my-frame-configuration #'my-company-set-face)
+    )
+
+#+END_SRC
+
+Use posframe if available.
+#+BEGIN_SRC emacs-lisp
+  (use-package company-posframe
+    :after (company posframe)
+    :custom
+    (company-posframe-lighter "")
+    (company-posframe-show-params my-posframe-parameters)
+    :init
+    (company-posframe-mode +1))
+
+#+END_SRC
+
+
+
+
+** Corfu
+#+BEGIN_SRC emacs-lisp
+  (use-package corfu
+    :custom
+    (corfu-auto t)
+    (corfu-cycle t)
+    (corfu-auto-delay 0.75)
+    :init
+    (global-corfu-mode +1)
+    :config
+    ;; corfu-history
+    (require 'corfu-history)
+    (corfu-history-mode +1)
+    (add-to-list 'savehist-additional-variables 'corfu-history))
+
+  (use-package cape
+    :config
+    ;; Note: order matters here. First one returning a result wins. Use
+    ;; ~add-hook~ to add these, since it sets the global (default) value
+    ;; of capf, instead of ~setq~ which would make it buffer-local
+    ;; (which would be bad): capf is automatically buffer-local when
+    ;; set.
+    ;; The buffer-local value, which takes precedence over these, calls these as long
+    ;; as it ends with ~t~.
+    ; (add-hook 'completion-at-point-functions #'cape-history)
+    (add-hook 'completion-at-point-functions #'cape-file)
+    (add-hook 'completion-at-point-functions #'cape-keyword)
+    (add-hook 'completion-at-point-functions #'cape-dabbrev))
+
+  (use-package kind-icon
+    :after (corfu)
+    :config
+    (add-to-list 'corfu-margin-formatters #'kind-icon-margin-formatter))
+
+#+END_SRC
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<base-name()>>.el ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:
