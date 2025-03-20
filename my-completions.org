@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Mar 18 22:00:11 EDT 2025>
+#+DATE: <Wed Mar 19 18:52:00 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -98,7 +98,7 @@ Match selection regardless of te order of matched words.
     :custom
     (completion-styles '(orderless basic partial-completion))
     (completion-category-defaults nil)
-    (completion-category-overrides '((file (styles basic basic-remote partial-completion)))))
+    (completion-category-overrides '((file (styles basic partial-completion)))))
 
 #+END_SRC
 

@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Mar 18 21:57:35 EDT 2025>
+#+DATE: <Wed Mar 19 19:32:22 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -1666,8 +1666,10 @@ Do not allow the cursor in the minibuffer prompt
   (use-package emacs
     :custom
     (minibuffer-prompt-properties
-     '(read-only cursor-intangible t face minibuffer-prompt))
-    :init
+     '( read-only t
+        cursor-intangible t
+        face minibuffer-prompt ))
+    :config
     (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode))
 
 #+END_SRC
