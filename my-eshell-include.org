@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Include
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Mar 19 17:45:11 EDT 2025>
+#+DATE: <Thu Mar 20 18:26:05 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -73,7 +73,7 @@ Include a file and try rendering it with Org markdown.
             (when (derived-mode-p 'org-mode)
               (variable-pitch-mode +1)
               (org-indent-indent-buffer))
-            (font-lock-mode +1)
+            (font-lock-ensure)
             ;; Remove trailing whitespace
             (delete-trailing-whitespace)
             ;; Mark the edges of the buffer
