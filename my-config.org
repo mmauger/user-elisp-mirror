@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Mar 19 19:32:22 EDT 2025>
+#+DATE: <Mon Mar 24 01:05:48 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -139,6 +139,24 @@ Add ~##~ syntax.
   (use-package llama
     :config
     (global-llama-fontify-mode +1))
+
+#+END_SRC
+
+** Get ~exec-path~ from bash login
+#+BEGIN_SRC emacs-lisp
+  (setopt exec-path
+          (with-temp-buffer
+            (call-process "bash"
+                          nil (list (current-buffer) nil) nil
+                          "-i" "-l" "-c" "echo $PATH")
+            ;; Remove trailing newline
+            (goto-char (point-max))
+            (when (looking-back "\n" 1)
+              (delete-char -1))
+            ;; Add `exec-directory'
+            (insert ?: (directory-file-name exec-directory))
+            ;; Expand the path
+            (string-split (buffer-string) ":")))
 
 #+END_SRC
 
@@ -2065,6 +2083,7 @@ simulate the embedded commas.
   (use-package emacs
     :config
     (require 'dired)
+    (dired-async-mode +1)
     (put 'dired-find-alternate-file 'disabled nil)
 
     (defun my-dired-find-file ()
