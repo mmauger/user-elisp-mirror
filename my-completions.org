@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Fri Mar 21 18:03:23 EDT 2025>
+#+DATE: <Wed Mar 26 17:07:20 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -285,6 +285,8 @@ Use posframe if available.
     (corfu-auto t)
     (corfu-cycle t)
     (corfu-auto-delay 0.75)
+    :custom-face
+    (corfu-default ((t (:inherit default))))
     :init
     (global-corfu-mode +1)
     :config
