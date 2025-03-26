@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Mar 24 01:05:48 EDT 2025>
+#+DATE: <Wed Mar 26 15:47:59 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -764,7 +764,7 @@ Insert pre-defined file headers when a file is created based on the
 type of file/mode.
 #+BEGIN_SRC emacs-lisp
   (customize-set-variable 'auto-insert-directory
-  		        (locate-user-emacs-file "auto-insert/")
+  		        (file-name-concat my-init-dir-name "auto-insert/")
                           "Auto Insert templates")
   (auto-insert-mode +1)
 
@@ -2359,27 +2359,10 @@ Make sure all scripts witha shebang line are made executable
 #+END_SRC
 
 ** BASH Script auto-insert
-
+Implemented as an external file which includes option parsing using
+the external GNU ~getopt~ command to handle short and long options.
 #+BEGIN_SRC emacs-lisp
-  (define-auto-insert
-    'sh-mode
-    '(nil
-      "#! /usr/bin/env bash" ?\n
-      "set -eu -o pipefail" ?\n
-      "" ?\n
-      "PROG=\"$( basename \"$0\" )\"" ?\n
-      "PDIR=\"$( cd \"$( dirname \"$0\" )\" && pwd )\"" ?\n ?\n
-      "if (( $# > 0 )) && [[ $1 =~ \\'[-]+[Hh](elp)?\\' ]]; then" ?\n
-      "    cat >&2 <<-ENDHELP" ?\n
-      "\tusage: ${PROG} ..." ?\n
-      "\tOPTIONS" ?\n
-      "\t" _ ?\n
-      "\tENDHELP" ?\n
-      "    exit 2" ?\n
-      "fi" ?\n
-      ?\n
-      "#" ?\n
-      ))
+  (define-auto-insert 'sh-mode "sh-mode.sh")
 
 #+END_SRC
 
