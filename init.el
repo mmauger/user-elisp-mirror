@@ -29,8 +29,6 @@
 
 (setq debug-on-error (pcase (or (getenv "MY_EMACS_DEBUG_INIT") "")
 		       ("" nil)
-		       ("t" t)
-		       ("true" t)
 		       (_ t)))
 
 ;; Make sure we don't loose any messages
@@ -68,7 +66,8 @@ configures Emacs for the \"XYZ\" enviironment.")
            (file-directory-p my-private-init-dir-name))
   (add-to-list 'load-path my-private-init-dir-name))
 
-;; make sure our Library Of Babel has been loaded into `org-babel-library-of-babel'
+;; make sure our Library Of Babel has been loaded into
+;; `org-babel-library-of-babel'
 (require 'ob-lob)
 (let ((org-confirm-babel-evaluate nil))
   (org-babel-lob-ingest
