@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Apr  2 23:21:08 EDT 2025>
+#+DATE: <Thu Apr  3 20:29:31 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -2645,7 +2645,7 @@ Or, ~eshell~ within a project
                                                       'my-eshell-folder default-directory)
                                     (buffer-list))))
           (my-switch-to-buffer (car existing-buf-list))
-        (with-current-buffer (project-shell)
+        (with-current-buffer (project-eshell)
           (rename-buffer gen-buf-name t)
           (setq-local my-eshell-folder default-directory)))))
 
@@ -2677,28 +2677,30 @@ Or, ~eshell~ within a project
   (defvar-local my-comint-mode-line-config nil
     "Have we formatted the buffer-id in the mode line?")
 
-  (defun my-comint-reset-mode-line (proc string)
-    (with-current-buffer (process-buffer proc)
-      (unless (comint-check-proc (current-buffer))
-        (when (buffer-local-value 'my-comint-mode-line-config (current-buffer))
-          (face-remap-add-relative 'mode-line-buffer-id
-                                   '((:foreground "dark red"
-                                      :background "white"
-                                      :inverse-video t)
-                                     mode-line-buffer-id))))))
+  (defun my-comint-reset-mode-line (proc _event)
+    (when-let* ((pbuf (process-buffer proc))
+                (dead (not (comint-check-proc pbuf))))
+        (with-current-buffer pbuf
+          (when (buffer-local-value 'my-comint-mode-line-config pbuf)
+            (face-remap-add-relative 'mode-line-buffer-id
+                                     '(( :foreground "dark red"
+                                         :background "white"
+                                         :inverse-video t )
+                                       mode-line-buffer-id))))))
 
   (defun my-comint-set-mode-line ()
     (setq-local my-comint-mode-line-config t)
     (face-remap-add-relative 'mode-line-buffer-id
-                             '((:foreground "dark green"
-                                :background "white"
-                                :inverse-video t)
+                             '(( :foreground "dark green"
+                                 :background "white"
+                                 :inverse-video t )
                                mode-line-buffer-id))
-    (let ((proc (get-buffer-process (current-buffer))))
-      (when (and proc (comint-check-proc (current-buffer)))
-        (if (process-sentinel proc)
-            (add-function :before (process-sentinel proc) #'my-comint-reset-mode-line)
-          (set-process-sentinel proc #'my-comint-reset-mode-line)))))
+    (when-let* ((pbuf (current-buffer))
+                (proc (get-buffer-process pbuf))
+                (psts (comint-check-proc pbuf)))
+      (if-let* ((psnt (process-sentinel proc)))
+          (advice-add psnt :before #'my-comint-reset-mode-line)
+        (set-process-sentinel proc #'my-comint-reset-mode-line))))
 
   (add-hook 'comint-mode-hook #'my-comint-set-mode-line)
 
@@ -2770,11 +2772,11 @@ Or, ~eshell~ within a project
            (remwd    (file-remote-p default-directory))
            (histfile (format ".%s_bash_history"
                              (if remwd
-                                 "mmauger" ; user-login-name
+                                 user-login-name
                                (file-name-nondirectory
                                 (directory-file-name
-                                 (file-name-directory default-directory)))))))
-
+                                 (file-name-directory
+                                  (expand-file-name "x" default-directory))))))))
       (setq comint-input-ring-file-name  (file-truename (concat (or remwd user-emacs-directory) histfile))
             comint-input-filter          #'my-comint-filter-common-commands)
 
