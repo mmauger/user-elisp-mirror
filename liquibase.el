@@ -193,13 +193,15 @@ the line and prompts for the identification tokens."
 
 ;; Allow editing of Liquibase files
 
-(add-hook 'sql-mode-hook
-          (lambda ()
-            (when (liquibase-buffer-p)
-              (liquibase-add-font-lock-keywords)
-              (liquibase-add-imenu-generic-expression)
-              (define-key sql-mode-map [?\C-c ?i ?C] #'liquibase-insert-changeset)
-              (define-key narrow-map [?C] #'liquibase-narrow-to-changeset))))
+(defun liquibase-setup-buffer ()
+  "Configure buffer if it is a Liquibase SQL script."
+  (when (liquibase-buffer-p)
+    (liquibase-add-font-lock-keywords)
+    (liquibase-add-imenu-generic-expression)
+    (define-key sql-mode-map [?\C-c ?i ?C] #'liquibase-insert-changeset)
+    (define-key narrow-map [?C] #'liquibase-narrow-to-changeset)))
+
+(add-hook 'sql-mode-hook #'liquibase-setup-buffer)
 
 (provide 'liquibase)
 ;;; liquibase.el ends here
