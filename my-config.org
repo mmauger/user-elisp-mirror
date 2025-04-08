@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Apr  7 16:30:04 EDT 2025>
+#+DATE: <Tue Apr  8 12:46:12 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -80,38 +80,25 @@ frame has been opened, all future frames, whether opened directly
 within the Emacs session, or invoked by ~emacsclient~, are decorated
 immediately upon display.
 
-While there are some tweaks to the package loading that we
-need, the changes can easily be handled in the normal ~init.el~ driven
-configuration.
+However, if the frame is invisible when it is initialized, and then
+exposed once ~make-frame~ completes then we get the display that we
+want.
 
-So I have decided not to use ~early-init.el~ to smooth over the
-configuration. All of the Emacs configuration that I need are included
-in the ~init.el~ driven scripts (starting with this script, ~my-config~).
+The package system will restore all of the previous packages
+automatically by default. We prevent that by clearing the list of
+previously installed packages but we do refresh the list of local
+locations where the packages were installed to so that we can avoid
+an unnecessary repeated download.
 
 * Package Manager
-** Support ELPA and MELPA
-Add MELPA archives to the package search. Treat the =melpa-stable= as
-the preferred archive and the latest =melpa= archive as the "dev"
-resource. Favor ELPA over both and MELPA (stable) over the dev
-archive.
+** Initialize packages for startup
+See ~early-init.el~ for the base setup.
 #+BEGIN_SRC emacs-lisp
-  (require 'package)
+  (package-initialize t)  ;; load up package indexes
+  (package-activate-all)  ;; Set `load-path' for elpa/melpa packages
 
-  ;; Add MELPA
-  (mapc
-   (lambda (package-entry)
-     (add-to-list 'package-archives package-entry t))
-   '(("melpa-dev" . "https://melpa.org/packages/") ; usually melpa
-     ("melpa"     . "https://stable.melpa.org/packages/"))) ; usually melpa-stable
-
-  (setq package-archive-priorities '(("gnu" . 100)
-                                     ("nongnu" . 50)
-                                     ("melpa" . 20)
-                                     ("melpa-dev" . 10)))
-  (package-initialize t)
-
-  ;; Assume we have nothing loaded from our last run
-  (customize-set-variable 'package-selected-packages nil)
+  (when package-selected-packages
+    (error "`package-selected-packages' is not nil (%s)" package-selected-packages))
 
 #+END_SRC
 
@@ -119,13 +106,13 @@ archive.
 #+BEGIN_SRC emacs-lisp
   (defun my-elpa-repo (pkgname)
     "Folder containing an ELPA package named PKGNAME."
-    (let* ((repo   (file-name-concat (expand-file-name "../elpa/packages" my-init-dir-name)))
-           (pkgstr (symbol-name pkgname))
-           (pkgdir (file-name-concat repo pkgstr))
-           (pkgel  (file-name-concat pkgdir (concat pkgstr ".el"))))
-      (if (file-exists-p pkgel)
-          pkgdir
-        (package-desc-dir (package-get-descriptor pkgname)))))
+    (when-let* ((repo   (expand-file-name "../elpa/packages" my-init-dir-name))
+                (pkgstr (symbol-name pkgname))
+                (pkgdir (file-name-concat repo pkgstr))
+                (pkgel  (file-name-concat pkgdir (concat pkgstr ".el"))))
+               (if (file-exists-p pkgel)
+                   pkgdir
+                 (package-desc-dir (package-get-descriptor pkgname)))))
 
 #+END_SRC
 
@@ -475,17 +462,20 @@ And disable the mouse entirely in a text/programming buffer
 #+BEGIN_SRC emacs-lisp
   ;; Default setting
   (use-package emacs
-    :init
+    :preface
     (require 'window)
-    (setq recenter-positions '(middle bottom top)) ;; Swap top and bottom
-    (setq scroll-margin (max 2 (min 6 (truncate (or (frame-text-lines) 24) 6)))
-          scroll-error-top-bottom t)
-    (setq scroll-preserve-screen-position t)
-
     (defun my-shell-scrolling ()
       "Set scroll and refresh settings in process buffers."
       (setq-local recenter-positions '(bottom middle top))
       (setq-local scroll-margin 0))
+    :custom
+    (recenter-positions              '(middle bottom top))  ;; Swap top and bottom
+    (scroll-margin                   (max 2
+                                          (min 6
+                                               (truncate (or (frame-text-lines) 24)
+                                                         6))))
+    (scroll-error-top-bottom         t)
+    (scroll-preserve-screen-position t)
     :hook
     ((comint-mode eshell-mode) . #'my-shell-scrolling))
 
@@ -521,7 +511,7 @@ line.
 #+END_SRC
 
 *** EOL indicators
-Display the line endings with unicode graphics for the end of line
+Display the line endings with Unicode graphics for the end of line
 delimiter.
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
@@ -701,15 +691,15 @@ tramp auto saves there as well.
     (auto-revert-remote-files     nil     "TRAMP and auto-revert conflict")
     (auto-revert-use-notify       (not (eq system-type 'darwin))
                                         "Not on MacOS?")
-    :init
+    :config
     (global-auto-revert-mode t))
 
 #+END_SRC
 
 *** Backup (tilde) files
 #+BEGIN_SRC emacs-lisp
-  (customize-set-variable 'backup-directory-alist
-  		        `(("." . ,(locate-user-emacs-file "backup/"))))
+  (setopt backup-directory-alist
+  	`(("." . ,(locate-user-emacs-file "backup/"))))
 
 #+END_SRC
 
@@ -718,7 +708,7 @@ tramp auto saves there as well.
   (use-package saveplace
     :custom
     (save-place-file (locate-user-emacs-file "save-place"))
-    :init
+    :config
     (save-place-mode +1))
 
 #+END_SRC
@@ -789,22 +779,15 @@ the cursor.
 Insert pre-defined file headers when a file is created based on the
 type of file/mode.
 #+BEGIN_SRC emacs-lisp
-  (customize-set-variable 'auto-insert-directory
-  		        (locate-user-emacs-file "auto-insert/")
-                          "Auto Insert templates")
-  (auto-insert-mode +1)
+  (use-package autoinsert
+    :custom
+    (auto-insert-directory (locate-user-emacs-file "auto-insert/")
+                           "Auto Insert templates")
+    :config
+    (auto-insert-mode +1))
 
 #+END_SRC
 
-*** Go To (web) address
-Always highlight web addresses, but in programming buffers only
-highlight them in strings and comments.
-#+BEGIN_SRC emacs-lisp
-  (require 'goto-addr)
-  (global-goto-address-mode +1)
-  (add-hook 'prog-code-hook #'goto-address-prog-mode)
-
-#+END_SRC
 *** Delete Selection
 Delete selected text when we type text.
 #+BEGIN_SRC emacs-lisp
@@ -844,7 +827,7 @@ whitespace and make sure that files end in newlines.
 **** Display Trailing Whitespace
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
+    :preface
     (defsubst my-is-file-buffer-p ()
       "Is the current buffer associated with a fille?"
       (and (buffer-file-name) t))
@@ -860,10 +843,10 @@ whitespace and make sure that files end in newlines.
 #+BEGIN_SRC emacs-lisp
   (use-package whitespace
     :config
-    (setq whitespace-style
-          '(face tabs spaces trailing space-before-tab newline
-                 indentation empty space-after-tab space-mark tab-mark
-                 newline-mark))
+    (setopt whitespace-style
+            '(face tabs spaces trailing space-before-tab newline
+                   indentation empty space-after-tab space-mark tab-mark
+                   newline-mark))
     :bind
     (([(shift f12)] . whitespace-mode)))
 
@@ -917,7 +900,7 @@ Locate files that you have touched recently.
 #+BEGIN_SRC emacs-lisp
   (use-package recentf
     :after (project)
-    :init
+    :preface
     (defun my-find-recentf-files ()
       (interactive)
       (let* ((root  (condition-case e
@@ -950,13 +933,6 @@ Locate files that you have touched recently.
 *** COMMENT Compare buffer with file on disk
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
-    ;; (defun my-diff-buffer-with-file ()
-    ;;   "Compare a buffer with it's file."
-    ;;   (interactive)
-    ;;   (when (buffer-file-name)
-    ;;     (diff-buffer-with-file (current-buffer))))
-
     :bind
     ([?\C-c ?=] . diff-buffer-with-file)
     )
@@ -983,7 +959,7 @@ Locate files that you have touched recently.
 *** Copy Next/Prev line
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
+    :preface
     (defun my-copy-rest-of-other-line (n)
       "Copies text from N lines away starting at the same cursor position."
       (save-excursion
@@ -2360,6 +2336,8 @@ Allow some keys in nested keymaps to be easily repeated.
 ** GoTo Address
 Enable URL llinks.
 #+BEGIN_SRC emacs-lisp
+  (require 'goto-addr)
+
   (add-hook 'prog-mode-hook #'goto-address-prog-mode)
   (add-hook 'text-mode-hook #'goto-address-mode)
 
@@ -2368,6 +2346,8 @@ Enable URL llinks.
 ** Line Numbers
 Display line numbers next to each line.
 #+BEGIN_SRC emacs-lisp
+  (require 'display-line-numbers)
+
   (add-hook 'prog-mode-hook #'display-line-numbers-mode)
 
 #+END_SRC
@@ -2375,10 +2355,12 @@ Display line numbers next to each line.
 ** Parenthesis
 Keeping track of parenthesis is vital in programming.
 #+BEGIN_SRC emacs-lisp
-  (require 'paren)
-  (setq show-paren-when-point-inside-paren t
-        show-paren-when-point-in-periphery t)
-  (show-paren-mode +1)
+  (use-package paren
+    :custom
+    (show-paren-when-point-inside-paren t)
+    (show-paren-when-point-in-periphery t)
+    :config
+    (show-paren-mode +1))
 
 #+END_SRC
 
@@ -2519,13 +2501,10 @@ without having to commit to a full VC infrastructure.
 
 #+BEGIN_SRC emacs-lisp
   (use-package project
-    :config
-    (setq project-vc-extra-root-markers
-          '(".project.el"
-            ".projectile"
-            ".dir-locals.el")
-          project-vc-merge-submodules t
-          project-mode-line t))
+    :custom
+    (project-vc-extra-root-markers '(".project.el" ".projectile" ".dir-locals.el"))
+    (project-vc-merge-submodules t)
+    (project-mode-line t))
 
 #+END_SRC
 
@@ -2823,7 +2802,7 @@ Or, ~eshell~ within a project
         (switch-to-buffer-other-window buf)
       (let ((cur-buf (current-buffer)))
         (switch-to-buffer buf nil t)
-        (when (eq buf cur-buf)
+        (when (eq (current-buffer) cur-buf)
           (if (and (not (one-window-p))
                    (equal (point) (point-max)))
               (delete-other-windows)
@@ -2889,7 +2868,7 @@ Or, ~eshell~ within a project
   (defun my-switch-to-scratch ()
     "Switch to `*scratch*' buffer."
     (interactive)
-    (switch-to-buffer "*scratch*"))
+    (my-switch-to-buffer "*scratch*"))
 
   (global-set-key [f8] #'my-switch-to-scratch)
 
@@ -3025,7 +3004,7 @@ Liquibase uses SQL scripts to apply changes to a database.
 *** Calendar
 #+BEGIN_SRC emacs-lisp
   (use-package diary-lib
-    :config
+    :preface
     (set-face-attribute 'diary nil
                         :inherit '(variable-pitch)
                         :weight 'bold
@@ -3042,6 +3021,7 @@ Liquibase uses SQL scripts to apply changes to a database.
               (replace-match "")
               (when (looking-at-p "\n")
                 (delete-char 1)))))))
+    :config
     (add-hook 'diary-fancy-display-mode-hook #'my-cleanup-diary-fancy-display)
 
     (add-hook 'diary-list-entries-hook #'diary-include-other-diary-files)
