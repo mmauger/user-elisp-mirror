@@ -1,7 +1,8 @@
 #+TITLE: My Org
 #+AUTHOR: Michael R. Mauger
+#+EMAIL: michael@mauger.com
 
-#+DATE: [Thu Mar 13 20:34:19 EDT 2025]
+#+DATE: [Tue Apr  8 14:47:17 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -43,53 +44,47 @@ literate code for processing.
 ** Baseline config
 
 #+BEGIN_SRC emacs-lisp
-  (use-package org
-    :init
-    (setq-default
-     org-hide-emphasis-markers t
-     org-confirm-babel-evaluate nil
-     org-use-sub-superscripts nil
-     org-pretty-entities-include-sub-superscripts t
-     org-ellipsis " …"
-     )
+  ;; We know org has been loaded
+  (setopt org-hide-emphasis-markers t
+          org-confirm-babel-evaluate nil
+          org-use-sub-superscripts nil
+          org-pretty-entities-include-sub-superscripts t
+          org-ellipsis " …"
 
-    :config
-    (setq
-     org-auto-align-tags t
-     org-tags-column 0
-     org-fold-catch-invisible-edits 'show-and-error
-     org-special-ctrl-a/e t
-     org-insert-heading-respect-content t
+          ;; editting config
+          org-auto-align-tags t
+          org-tags-column 0
+          org-fold-catch-invisible-edits 'show-and-error
+          org-special-ctrl-a/e t
+          org-insert-heading-respect-content t
 
-     ;; SRC editting
-     org-src-fontify-natively t
-     org-src-tab-acts-natively t
-     org-edit-src-content-indentation 2
-     )
+          ;; SRC editting
+          org-src-fontify-natively t
+          org-src-tab-acts-natively t
+          org-edit-src-content-indentation 2)
 
-    (require 'org-indent)
-    (mapc (apply-partially #'add-hook 'org-mode-hook)
-          '(org-indent-mode auto-fill-mode flyspell-mode))
+  (require 'org-indent)
+  (mapc (apply-partially #'add-hook 'org-mode-hook)
+        '(org-indent-mode auto-fill-mode flyspell-mode))
 #+END_SRC
 
 ** Enable Org Babel support
 #+BEGIN_SRC emacs-lisp
   ;; Enable Babel languages
-  (customize-set-variable
-   'org-babel-load-languages
-   (mapcar (lambda (lang) (cons lang t))
-           (mapcar (lambda (babel)
-                     (when (eq (car babel) 'const)
-                       (setq babel (cdr babel))
-                       (while (keywordp (car babel))
-                         (setq babel (cddr babel)))
-                       (unless (cdr babel)
-                         (car babel))))
-                   (cdr (plist-get
-                         (cdr (plist-get
-                               (symbol-plist 'org-babel-load-languages)
-                               'custom-type))
-                         :key-type)))))
+  (setopt org-babel-load-languages
+          (mapcar (lambda (lang) (cons lang t))
+                  (mapcar (lambda (babel)
+                            (when (eq (car babel) 'const)
+                              (setq babel (cdr babel))
+                              (while (keywordp (car babel))
+                                (setq babel (cddr babel)))
+                              (unless (cdr babel)
+                                (car babel))))
+                          (cdr (plist-get
+                                (cdr (plist-get
+                                      (symbol-plist 'org-babel-load-languages)
+                                      'custom-type))
+                                :key-type)))))
 
   ;; Add block structure templates
   (mapc
@@ -100,7 +95,7 @@ literate code for processing.
          (add-to-list 'org-structure-template-alist entry))))
    '(("S" . "SRC")
      ("E" . "SRC emacs-lisp")
-     ("x" . "export"))))
+     ("x" . "export")))
 
 #+END_SRC
 
@@ -124,26 +119,29 @@ literate code for processing.
 #+BEGIN_SRC emacs-lisp
   (use-package org-modern
     :config
-    (setq
-     ;; Don't style the following
-     org-modern-tag nil
-     org-modern-priority nil
-     org-modern-todo nil
-     org-modern-table nil ;; doesn't align properly when `t' :(
-     org-modern-star (concat (number-sequence ?\N{CIRCLED DIGIT ONE}
-                                              ?\N{CIRCLED NUMBER TWELVE}))
+    (setopt org-modern-tag nil
+            org-modern-priority nil
+            org-modern-todo nil
+            org-modern-table nil)  ;; doesn't align properly when `t' :(
 
-     ;; ;; Agenda styling
-     ;; org-agenda-tags-column 0
-     ;; org-agenda-block-separator ?─
-     ;; org-agenda-time-grid
-     ;; '((daily today require-timed)
-     ;;       (800 1000 1200 1400 1600 1800 2000)
-     ;;       " ┄┄┄┄┄ " "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄")
-     ;; org-agenda-current-time-string
-     ;; "⭠ now ─────────────────────────────────────────────────"
-     )
+    (setopt org-modern-star 'replace
+            org-modern-replace-stars (concat (number-sequence ?\N{CIRCLED DIGIT ONE}
+                                                              ?\N{CIRCLED NUMBER TWELVE})))
+    (setopt org-modern-keyword
+            '(("title" . "📔")
+              ("author" . "🧔")
+              ("email" . "📬")
+              ("date" . "📅")
+              ("spdx-license-identifier" . "🪪")
+              ("spdx-filecopyrighttext" . "©")
+              ("startup" . "🧰")
+              ("options" . "🔧")
+              ("property" . "📂")
+              (t . t)))
 
+    (set-face-attribute 'org-modern-symbol nil
+                        :foreground "goldenrod"
+                        :weight 'bold)
     (set-face-attribute 'org-block-begin-line nil
                         :overline t
                         :height 0.8)
@@ -152,6 +150,7 @@ literate code for processing.
                         :underline t)
 
     (global-org-modern-mode))
+
 #+END_SRC
 
 ** COMMENT HTMLize the export
@@ -206,8 +205,8 @@ it is tangled whenever the file is saved.
   (use-package org-auto-tangle
     :diminish nil
     :vc (:url "https://github.com/yilkalargaw/org-auto-tangle")
-    :init
-    (setq org-auto-tangle-default nil)
+    :custom
+    (org-auto-tangle-default nil)
     :hook (org-mode))
 
 #+END_SRC
@@ -218,13 +217,17 @@ intended to be global or owned by a minor mode. As someone who does
 not live in Org Mode all the time and does not use the task tracking
 features, I just want these bindings to go away.
 #+BEGIN_SRC emacs-lisp
-  (require 'org-keys)
-
-  (setq org-support-shift-select 'always
-        org-use-speed-commands (lambda ()
-                                 (and
-                                  (looking-at org-outline-regexp)
-                                  (looking-back "^\\**"))))
+  (use-package org-keys
+    :ensure nil
+    :preface
+    (defun my-org-at-beginning-of-header-line ()
+      "Should Org \"speed\" keys be used here?"
+      (and
+       (looking-at org-outline-regexp)
+       (looking-back "^\\**")))
+    :custom
+    (org-support-shift-select 'always)
+    (org-use-speed-commands   #'my-org-at-beginning-of-header-line))
 
 #+END_SRC
 
@@ -264,10 +267,10 @@ features, I just want these bindings to go away.
 #+BEGIN_SRC emacs-lisp
   (use-package org-bullets
     :after (org)
-    :init
-    (setopt org-bullets-bullet-list
-            (mapcar #'string (number-sequence ?\N{CIRCLED DIGIT ONE}
-                                              ?\N{CIRCLED NUMBER TWELVE})))
+    :custom
+    (org-bullets-bullet-list (mapcar #'string
+                                     (number-sequence ?\N{CIRCLED DIGIT ONE}
+                                                      ?\N{CIRCLED NUMBER TWELVE})))
     :hook (org-mode))
 
 #+END_SRC
@@ -324,6 +327,9 @@ Use Org to drive a presentation; each section is a slide.
 When we start a presentation written using ~org-mode~, we have to hide
 distractions.
 #+BEGIN_SRC emacs-lisp
+  (defvar my-org-present-save nil
+    "Save configuration when `org-present' starts and restore at end.")
+
   (defun my-org-present-start ()
     "Turn off distracting editing modes and start the presentation."
     (interactive)
@@ -331,14 +337,14 @@ distractions.
     (widen)
     (goto-char (point-min))
 
-    (setq my-org-present-parent-mode show-paren-mode)
-    (show-paren-mode 0)
+    (setq my-org-present-save
+          (list :show-paren show-paren-mode
+                :scroll-bar (get-scroll-bar-mode)
+                :hl-line hl-line-mode))
 
-    (setq my-org-present-scroll-bar-mode scroll-bar-mode)
-    (scroll-bar-mode 0)
-
-    (setq my-org-present-hl-line-mode hl-line-mode)
-    (hl-line-mode 0)
+    (show-paren-mode -1)
+    (scroll-bar-mode -1)
+    (hl-line-mode -1)
 
     (org-display-inline-images)
     (org-present-hide-cursor)
@@ -347,7 +353,7 @@ distractions.
     (when (fboundp 'hide-mode-line-mode)
       (hide-mode-line-mode +1))
 
-    (setq org-present-text-scale 4) ;; default is 5
+    (setopt org-present-text-scale 4) ;; default is 5
     (org-present))
 
 #+END_SRC
@@ -361,16 +367,15 @@ On exit, restore the distractions.
     (org-present-read-only)
 
     (when (fboundp 'hide-mode-line-mode)
-      (hide-mode-line-mode +1))
+      (hide-mode-line-mode -1))
 
-    (when my-org-present-hl-line-mode
-      (hl-line-mode +1))
-
-    (when my-org-present-scroll-bar-mode
-      (scroll-bar-mode +1))
-
-    (when my-org-present-paren-mode
-      (show-paren-mode +1)))
+    (cl-flet ((restore (mode)
+                (if (plist-get my-org-present-save mode)
+                    +1
+                  -1)))
+      (hl-line-mode    (restore :hl-line))
+      (scroll-bar-mode (restore :scroll-bar))
+      (show-paren-mode (restore :show-paren))))
 
 #+END_SRC
 
@@ -396,9 +401,12 @@ On exit, restore the distractions.
     'org-mode
     '(nil
        "#+TITLE: " (capitalize (replace-regexp-in-string "[-_. ]\+" " " (file-name-base (buffer-file-name)))) ?\n
-       "#+SUBTITLE: " ?\n
+       ;; "#+SUBTITLE: " ?\n ?\n
        "#+AUTHOR: " (user-full-name) ?\n
+       "#+EMAIL: " user-mail-address ?\n ?\n
        "#+DATE: []" ?\n
+       "#+SPDX-License-Identifier: GPL-3.0-or-later" ?\n
+       "#+SPDX-FileCopyrightText: Copyright " (format-time-string "%Y") " " (user-full-name) " <" user-mail-address ">" ?\n ?\n
        "#+STARTUP: showeverything inlineimages" ?\n
        "#+OPTIONS: toc:nil" ?\n
        "#+OPTIONS: ^:{}" ?\n
