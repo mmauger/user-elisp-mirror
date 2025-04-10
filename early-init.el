@@ -27,6 +27,7 @@
 
 ;;; Code:
 
+;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enable debugging during boot if requested
 (unless (string= (or (getenv "MY_EMACS_DEBUG_INIT") "") "")
   (setq debug-on-error t
@@ -37,33 +38,6 @@
 (setq messages-buffer-max-lines t)
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Do this if we want dark mode
-;; Load theme
-(load-theme 'modus-vivendi-tinted)
-
-;; Setup display to have no decoration
-(tool-bar-mode -1)
-(tab-bar-mode -1)
-(menu-bar-mode -1)
-(scroll-bar-mode -1)
-
-;; Set the initial and default frame parameters to reflect the theme
-;; we loaded up front.
-(when-let* ((theme (car custom-enabled-themes))
-            (props (get theme 'theme-properties))
-            (bg-mode (plist-get props :background-mode))
-            (default-face (cadr (assq theme (plist-get (symbol-plist 'default) 'theme-face))))
-            (face-props (cdar default-face))
-            (bg (or (plist-get face-props :background) "#00000000"))
-            (fg (or (plist-get face-props :foreground) "#FFFFFFFF")))
-  (mapc
-   (lambda (fp)
-     ; (push fp initial-frame-alist)
-     (push fp default-frame-alist))
-   `((background-mode . ,bg-mode)
-     (foreground-color . ,fg)
-     (background-color . ,bg))))
-
 ;; Hide frames until they are setup
 (push '(visibility . nil) default-frame-alist)
 (add-hook 'after-make-frame-functions #'make-frame-visible)
