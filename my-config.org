@@ -3,8 +3,9 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Apr  8 12:46:12 EDT 2025>
+#+DATE: <Thu Apr 10 00:42:03 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -1154,22 +1155,142 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 #+END_SRC
 
 *** Enable debugging
-#+BEGIN_SRC emacs-lisp
-  (defun my-toggle-debug ()
-    (interactive)
-    (pcase (list (default-value 'debug-on-error)
-                 (default-value 'debug-on-quit))
-      ('(nil nil)
-       (set-default 'debug-on-error t))
-      ('(t nil)
-       (set-default 'debug-on-quit t))
-      ('(nil t)
-       (set-default 'debug-on-error t))
-      ('(t t)
-       (set-default 'debug-on-error nil)
-       (set-default 'debug-on-quit nil))))
+Enabling ~debug-on-error~ and ~debug-on-quit~ are flags I often set. This
+section defines a pseudo-minor mode. It is always active but the
+lighter demonstrates the settings of these two flags. The "toggling" of
+the minor mode results in the two flags being cycled through the four
+possible states. Every time the mode is toggled the lighter is
+recalculated to reflect the current state.
 
-  (global-set-key [(shift pause)] #'my-toggle-debug)
+#+BEGIN_SRC emacs-lisp
+  (defvar my-debug-mode t
+    "Is `debug-on-error' or `debug-on-quit' set?")
+
+  (defun my-debug-mode (&optional toggle)
+    "Toggle the settings of `debug-on-error' and `debug-on-quit'.
+
+  This command applies to all frames that exist and frames to be
+  created in the future.
+
+  This is a global minor mode.  If called interactively, cycle the debug
+  flags.  If the prefix argument is positive, enable the debug flags, and
+  if it is zero or negative, disable the flags.
+
+  If called from Lisp, toggle the mode if ARG is ‘toggle’.  Enable the
+  debug flags if ARG is nil, omitted, or is a positive number.  Disable
+  the flags if ARG is a negative number.
+
+  The cycling of the debug flags is as follows:
+
+    debug-on-error   nil -->  t  --> nil -->  t  --> nil
+    debug-on-quit    nil -->  t  -->  t  --> nil --> nil
+
+  The variable `my-debug-mode' will always be set; but the flags
+  `debug-on-error' and `debug-on-quit' can be evaluated to understand the
+  debug behavior."
+
+    (interactive (list (or current-prefix-arg 'toggle)))
+    (if (eq toggle 'toggle)
+        (pcase (list debug-on-error debug-on-quit)
+          ('(nil nil)
+           (setq debug-on-error t
+                 debug-on-quit  t))
+          ('(t t)
+           (setq debug-on-error nil
+                 debug-on-quit  t))
+          ('(nil t)
+           (setq debug-on-error t
+                 debug-on-quit  nil))
+          ('(t nil)
+           (setq debug-on-error nil
+                 debug-on-quit  nil)))
+      (let ((debug (> (prefix-numeric-value toggle) 0)))
+        (setq debug-on-error debug
+              debug-on-quit  debug)))
+    (setq my-debug-mode t)
+    (force-mode-line-update t))
+
+  (global-set-key [(shift pause)] #'my-debug-mode)
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (defconst my-debug-mode-settings-menu
+    (let ((menu (make-sparse-keymap "My Debug Mode")))
+      ;; reverse order of menu items
+      (define-key menu [toggle-debug-on-quit]
+                  '( menu-item "Debug on Quit" toggle-debug-on-quit
+                     :help "Enable the debugger on quit (C-g)."
+                     :button (:toggle bound-and-true-p debug-on-quit)))
+      (define-key menu [toggle-debug-on-error]
+                  '( menu-item "Debug on Error" toggle-debug-on-error
+                     :help "Enable the debugger on an error."
+                     :button (:toggle bound-and-true-p debug-on-error)))
+      menu)
+    "Mode line menu to control the `debug-on-*' flags.")
+
+  (defconst my-debug-mode-mouse-menu
+    (let ((menu (make-sparse-keymap)))
+      (define-key menu [down-mouse-3]
+                  #'my-debug-mode)
+      (define-key menu [mouse-2]
+                  (lambda () (interactive)
+                    (describe-function 'my-debug-mode)))
+      (define-key menu [down-mouse-1]
+                  my-debug-mode-settings-menu)
+      menu)
+    "Mouse actions for `my-debug-mode' mode line indicators.")
+
+  (defconst my-debug-mode-menu
+    (let ((menu (make-sparse-keymap)))
+      (define-key menu [header-line]  my-debug-mode-mouse-menu)
+      (define-key menu [mode-line]    my-debug-mode-mouse-menu)
+      menu)
+    "Mode line/Header line menus for `my-debug-mode' indicators.")
+
+#+END_SRC
+
+  Based on the settings of the ~debug-on-error~ and ~debug-on-quit~ a domino
+  shaped character is displayed in the minor mode portion of the mode
+  line. If both of the flags are set, a 1-over-1 domino is used. The top
+  section represents the error flag and the bottom, the quit flag. When
+  both flags are disabled, an empty string is used in place of the domino.
+
+  #+BEGIN_SRC emacs-lisp
+    (defcustom my-debug-mode-show-disabled nil
+      "If non-nil, display an empty domino piece, otherwise an empty string.")
+
+    (defun my-debug-mode-line ()
+      "Generate mode-line icon when debugging is active."
+      (pcase-let ((`(,lighter ,face ,help-base)
+                   (pcase (list debug-on-error debug-on-quit)
+                     ('(t t)
+                      '("\N{Domino Tile Vertical-01-01}" error   "Debug On Error or Quit"))
+                     ('(t nil)
+                      '("\N{Domino Tile Vertical-01-00}" warning "Debug On Error"))
+                     ('(nil t)
+                      '("\N{Domino Tile Vertical-00-01}" warning "Debug On Quit"))
+                     ('(nil nil)
+                      (when my-debug-mode-show-disabled
+                        '("\N{Domino Tile Vertical-00-00}" nil  "No Debug enabled"))))))
+        (when lighter
+            (concat
+             "\s"
+             (propertize lighter
+                         'face face
+                         'help-echo (concat help-base "\n"
+                                            "\\`mouse-1': Set Debug-on-* flags\n"
+                                            "\\`mouse-2': Describe debug mode\n"
+                                            "\\`mouse-3': Cycle debug mode.")
+                         'mouse-face 'mode-line-highlight
+                         'local-map my-debug-mode-menu)
+             "\s"))))
+
+    (unless (assq 'my-debug-mode mode-line-modes)
+      (add-to-list 'mode-line-modes
+                   `(my-debug-mode
+                     (:eval (my-debug-mode-line)))
+                   'append))
 
 #+END_SRC
 
