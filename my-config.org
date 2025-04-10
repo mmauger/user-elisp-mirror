@@ -997,7 +997,6 @@ Locate files that you have touched recently.
     :init
     (defun camel-case (s)
       (replace-regexp-in-string "[-_]\\([^-_]\\)"
-                                ;; (lambda (m) (upcase (substring m 1)))
                                 (##upcase (substring %1 1))
                                 (downcase s)))
 
@@ -1309,25 +1308,29 @@ Keep track of our preference for dark/light.
 #+END_SRC
 
 Select a theme based on our prefernce for =dark= or =light=.
-*** Modus Themes
+*** Prot's Modus Themes
 #+BEGIN_SRC emacs-lisp
   (use-package modus-themes
     :init
-    (setq modus-themes-mixed-fonts t
-          modus-themes-italic-constructs t
-          modus-themes-bold-constructs t
-          modus-themes-variable-pitch-ui t
-          modus-themes-org-blocks 'gray-background
-          modus-themes-common-palette-overrides
-          '((bg-tab-bar bg-main)
-            (bg-tab-current bg-cyan-intense)
-            (bg-tab-other bg-inactive)))
+    (setopt modus-themes-mixed-fonts t
+            modus-themes-italic-constructs t
+            modus-themes-bold-constructs t
+            modus-themes-variable-pitch-ui t
+            modus-themes-org-blocks 'gray-background
+            modus-themes-common-palette-overrides
+            '((bg-tab-bar bg-main)
+              (bg-tab-current bg-cyan-intense)
+              (bg-tab-other bg-inactive)))
 
     :config
     (load-theme (my-dark-or-light 'modus-vivendi-tinted 'modus-operandi-tinted) t)
 
     (set-face-background 'trailing-whitespace "gray50")
     (set-face-attribute 'mode-line nil :box (my-dark-or-light "white" "black"))
+    (setq mode-line-end-spaces
+          '(:eval (if (display-graphic-p)
+                      (propertize " " 'face '( :height 1.6 ))
+                    "-%-")))
     (set-face-background 'region "chocolate2")
 
     (set-face-attribute 'tab-bar-tab nil :height 1.2)
@@ -1472,8 +1475,6 @@ workflows)
 #+BEGIN_SRC emacs-lisp
   (defun my-copy-face (src dst &optional frame)
     (mapc
-     ;; (lambda (x)
-     ;;   (set-face-attribute dst frame (car x) (cdr x)))
      (##set-face-attribute dst frame (car %1) (cdr %1))
      (face-all-attributes src frame)))
 
@@ -1493,8 +1494,8 @@ created.
     (if after-init-time
         (my--do-frame-configuration config-func)
       (add-hook 'after-init-hook
-              (lambda ()
-                (my--do-frame-configuration config-func)))))
+                `(lambda ()
+  		 (my--do-frame-configuration (function ,config-func))))))
 
 #+END_SRC
 
@@ -2100,8 +2101,6 @@ simulate the embedded commas.
   (defun my-add-prettify-symbols ()
     "Add `prettify-symbols-alist' for the current `major-mode'."
     (mapc
-     ;; (lambda (pair)
-     ;;   (push pair prettify-symbols-alist))
      (##push %1 prettify-symbols-alist)
      (cdr (assq major-mode my-prettify-symbols))))
 
@@ -2622,10 +2621,20 @@ without having to commit to a full VC infrastructure.
 
 #+BEGIN_SRC emacs-lisp
   (use-package project
+    :preface
+    (defun my-project-mode-line-format ()
+      "Tweak the standard `project-mode-line-format' output."
+      (when-let* ((ml (project-mode-line-format)))
+        (if (string-prefix-p "\s" ml)
+            (concat "\s\N{Mathematical Script Capital P}" (substring ml 1))
+          ml)))
     :custom
     (project-vc-extra-root-markers '(".project.el" ".projectile" ".dir-locals.el"))
     (project-vc-merge-submodules t)
-    (project-mode-line t))
+    (project-mode-line t)
+    :config
+    (setopt project-mode-line-format '(:eval (my-project-mode-line-format))
+            project-mode-line-face 'modus-themes-fg-green))
 
 #+END_SRC
 
@@ -2685,7 +2694,7 @@ naming convention.
             (capitalize mode)
             ": "
             (if is-project
-                (concat "\N{Mathematical Script Capital P} " (downcase bufname))
+                (concat "\N{Mathematical Script Capital P}\s" (downcase bufname))
               (or bufname
                   (downcase
                    (file-name-nondirectory
@@ -2787,30 +2796,26 @@ Or, ~eshell~ within a project
 
 **** Shell Mode-Line Set-up
 #+BEGIN_SRC emacs-lisp
-  (defvar-local my-comint-mode-line-config nil
-    "Have we formatted the buffer-id in the mode line?")
+  (defvar-local my-comint--mode-line-face-remap nil
+    "The `face-remap-add-relative' cookie of the mode line display.")
 
   (defun my-comint-reset-mode-line (proc _event)
     (when-let* ((pbuf (process-buffer proc))
-                (dead (not (comint-check-proc pbuf))))
-        (with-current-buffer pbuf
-          (when (buffer-local-value 'my-comint-mode-line-config pbuf)
-            (face-remap-add-relative 'mode-line-buffer-id
-                                     '(( :foreground "dark red"
-                                         :background "white"
-                                         :inverse-video t )
-                                       mode-line-buffer-id))))))
+                (dead (not (comint-check-proc pbuf)))
+                (remap (buffer-local-value 'my-comint--mode-line-face-remap pbuf)))
+      (with-current-buffer pbuf
+        (face-remap-remove-relative remap)
+        (setq-local my-comint--mode-line-face-remap nil)
+        (face-remap-add-relative 'mode-line-buffer-id
+                                 'modus-themes-subtle-red))))
 
   (defun my-comint-set-mode-line ()
-    (setq-local my-comint-mode-line-config t)
-    (face-remap-add-relative 'mode-line-buffer-id
-                             '(( :foreground "dark green"
-                                 :background "white"
-                                 :inverse-video t )
-                               mode-line-buffer-id))
     (when-let* ((pbuf (current-buffer))
                 (proc (get-buffer-process pbuf))
                 (psts (comint-check-proc pbuf)))
+      (setq-local my-comint--mode-line-face-remap
+                  (face-remap-add-relative 'mode-line-buffer-id
+                                           'modus-themes-subtle-green))
       (if-let* ((psnt (process-sentinel proc)))
           (advice-add psnt :before #'my-comint-reset-mode-line)
         (set-process-sentinel proc #'my-comint-reset-mode-line))))
@@ -3095,8 +3100,6 @@ Liquibase uses SQL scripts to apply changes to a database.
         (format "  %s:%s"
                 name
                 (mapconcat
-                 ;; (lambda (s)
-                 ;;   (format (if (string-match-p (rx blank) s) "\"%s\"" "%s") s))
                  (##format (if (string-match-p (rx blank) %1) "\"%s\"" "%s") %1)
                  (string-split tags "," t (rx (1+ blank)))
                  ",")))))
