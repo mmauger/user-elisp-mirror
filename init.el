@@ -27,13 +27,7 @@
 
 ;;; Code:
 
-(setq debug-on-error (pcase (or (getenv "MY_EMACS_DEBUG_INIT") "")
-		       ("" nil)
-		       (_ t)))
-
-;; Make sure we don't loose any messages
-(setq messages-buffer-max-lines t)
-
+;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (require 'org)
 
 ;; configuration environment
@@ -66,6 +60,7 @@ configures Emacs for the \"XYZ\" enviironment.")
            (file-directory-p my-private-init-dir-name))
   (add-to-list 'load-path my-private-init-dir-name))
 
+;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; make sure our Library Of Babel has been loaded into
 ;; `org-babel-library-of-babel'
 (require 'ob-lob)
@@ -111,6 +106,9 @@ cannot be found."
             (my-load-file org-file nil noerror)
           (my-load-file (concat file-name ".el") nil noerror))))))
 
+;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Now load my configuration
+;; And load the location-specific configuration
 (my-require "my-config")
 (my-require (concat my-config-env "-config") :noerror)
 
