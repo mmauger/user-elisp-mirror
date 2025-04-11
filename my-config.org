@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Apr 10 00:42:03 EDT 2025>
+#+DATE: <Thu Apr 10 22:18:48 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -1161,6 +1161,9 @@ the minor mode results in the two flags being cycled through the four
 possible states. Every time the mode is toggled the lighter is
 recalculated to reflect the current state.
 
+**** My Debug Mode and Toggle/Cycle mode function
+Define the mode and a minor-mode-like toggle function. However, the
+nature of having two ~debug-on-*~ flags makes it a cycle operation.
 #+BEGIN_SRC emacs-lisp
   (defvar my-debug-mode t
     "Is `debug-on-error' or `debug-on-quit' set?")
@@ -1209,10 +1212,10 @@ recalculated to reflect the current state.
     (setq my-debug-mode t)
     (force-mode-line-update t))
 
-  (global-set-key [(shift pause)] #'my-debug-mode)
-
 #+END_SRC
 
+**** Mode Line menus
+Handle mouse clicks on the indicators.
 #+BEGIN_SRC emacs-lisp
   (defconst my-debug-mode-settings-menu
     (let ((menu (make-sparse-keymap "My Debug Mode")))
@@ -1249,47 +1252,109 @@ recalculated to reflect the current state.
 
 #+END_SRC
 
-  Based on the settings of the ~debug-on-error~ and ~debug-on-quit~ a domino
-  shaped character is displayed in the minor mode portion of the mode
-  line. If both of the flags are set, a 1-over-1 domino is used. The top
-  section represents the error flag and the bottom, the quit flag. When
-  both flags are disabled, an empty string is used in place of the domino.
+**** Debug Mode Line Indicators
+  Based on the settings of the ~debug-on-error~ and ~debug-on-quit~ an
+  indicator string is displayed in the minor mode portion of the mode
+  line. If both of the flags are set, a "filled" in indicator is
+  used. The first section represents the error flag and the second,
+  the quit flag. When both flags are disabled, an empty string is used
+  if the ~my-debug-mode-hide-disabled~ flag is set.
 
-  #+BEGIN_SRC emacs-lisp
-    (defcustom my-debug-mode-show-disabled nil
-      "If non-nil, display an empty domino piece, otherwise an empty string.")
+#+BEGIN_SRC emacs-lisp
+  (defgroup my-debug-mode nil
+    "Customize group for the Debug Mode indicators."
+    :tag "Debug Mode")
 
-    (defun my-debug-mode-line ()
-      "Generate mode-line icon when debugging is active."
-      (pcase-let ((`(,lighter ,face ,help-base)
-                   (pcase (list debug-on-error debug-on-quit)
-                     ('(t t)
-                      '("\N{Domino Tile Vertical-01-01}" error   "Debug On Error or Quit"))
-                     ('(t nil)
-                      '("\N{Domino Tile Vertical-01-00}" warning "Debug On Error"))
-                     ('(nil t)
-                      '("\N{Domino Tile Vertical-00-01}" warning "Debug On Quit"))
-                     ('(nil nil)
-                      (when my-debug-mode-show-disabled
-                        '("\N{Domino Tile Vertical-00-00}" nil  "No Debug enabled"))))))
-        (when lighter
-            (concat
-             "\s"
-             (propertize lighter
-                         'face face
-                         'help-echo (concat help-base "\n"
-                                            "\\`mouse-1': Set Debug-on-* flags\n"
-                                            "\\`mouse-2': Describe debug mode\n"
-                                            "\\`mouse-3': Cycle debug mode.")
-                         'mouse-face 'mode-line-highlight
-                         'local-map my-debug-mode-menu)
-             "\s"))))
+  (defcustom my-debug-mode-hide-disabled t
+    "If non-nil, make the indicator an empty string. Otherwise, use the first
+  string in the indicator list."
+    :group 'my-debug-mode
+    :type 'boolean)
 
-    (unless (assq 'my-debug-mode mode-line-modes)
-      (add-to-list 'mode-line-modes
-                   `(my-debug-mode
-                     (:eval (my-debug-mode-line)))
-                   'append))
+  (defcustom my-debug-mode-indicator-theme-alist
+    '(
+      (square   "\N{White Square}\N{White Square}"
+                "\N{White Square}\N{Black Square}"
+                "\N{Black Square}\N{White Square}"
+                "\N{Black Square}\N{Black Square}")
+      (domino-v "\N{Domino Tile Vertical-00-00}"
+                "\N{Domino Tile Vertical-00-01}"
+                "\N{Domino Tile Vertical-01-00}"
+                "\N{Domino Tile Vertical-01-01}")
+      (domino-h "\N{Domino Tile Horizontal-00-00}"
+                "\N{Domino Tile Horizontal-00-01}"
+                "\N{Domino Tile Horizontal-01-00}"
+                "\N{Domino Tile Horizontal-01-01}")
+      (letters  "\N{Circled Latin Small Letter e}\N{Circled Latin Small Letter q}"
+                "\N{Circled Latin Small Letter e}\N{Negative Circled Latin Capital Letter Q}"
+                "\N{Negative Circled Latin Capital Letter E}\N{Circled Latin Small Letter q}"
+                "\N{Negative Circled Latin Capital Letter E}\N{Negative Circled Latin Capital Letter Q}")
+      )
+    "An alist of themes for the debug indicator that appears in the mode line.
+  The key of each alist entry is a symbol that identifies the theme, and
+  the value is four strings which represent the indicator string in the
+  following order:
+
+      |      |Debug |Debug |
+      |      | On   | On   |
+      |Index |Error | Quit |
+      +------+------+------+
+      |  0   | nil  | nil  |
+      |  1   | nil  |  t   |
+      |  2   |  t   | nil  |
+      |  3   |  t   |  t   | "
+    :group 'my-debug-mode
+    :type '(alist :key-type symbol
+                  :value-type (list string string string string)))
+
+  (defcustom my-debug-mode-indicator (caar my-debug-mode-indicator-theme-alist)
+    "The key of the indicator set in `my-debug-mode-indicator-theme-alist'
+  that will be used for display."
+    :group 'my-debug-mode
+    :type 'symbol)
+
+#+END_SRC
+
+**** Display Debug Mode Line Indicators
+Display the mode line indicators based  on the settings of the
+~debug-on-*~ flags. The menus are attached to the indicators so that you
+may control the flags individually, similar to the =Options= menu entries.
+#+BEGIN_SRC emacs-lisp
+  (defun my-debug-mode-line ()
+    "Generate mode-line icon when debug-on- flags are enabled."
+    (pcase-let ((`(,index ,face ,help-base)
+                 (pcase (list debug-on-error debug-on-quit)
+                   ('(t t)
+                    '(3  error   "Debug On Error or Quit"))
+                   ('(t nil)
+                    '(2  warning "Debug On Error"))
+                   ('(nil t)
+                    '(1  warning "Debug On Quit"))
+                   ('(nil nil)
+                    (unless my-debug-mode-hide-disabled
+                      '(0  nil  "No Debug enabled"))))))
+      (when-let* ((indicators (cdr (assq my-debug-mode-indicator
+                                         my-debug-mode-indicator-theme-alist)))
+                  index)
+          (concat
+           "\s"
+           (propertize (nth index indicators)
+                       'face face
+                       'help-echo (concat help-base "\n"
+                                          "\\`mouse-1': Set Debug-on-* flags\n"
+                                          "\\`mouse-2': Describe debug mode\n"
+                                          "\\`mouse-3': Cycle debug mode.")
+                       'mouse-face 'mode-line-highlight
+                       'local-map my-debug-mode-menu)
+           "\s"))))
+
+  (global-set-key [(shift pause)] #'my-debug-mode)
+
+  (unless (assq 'my-debug-mode mode-line-modes)
+    (add-to-list 'mode-line-modes
+                 `(my-debug-mode
+                   (:eval (my-debug-mode-line)))
+                 'append))
 
 #+END_SRC
 
