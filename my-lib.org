@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Mar 16 00:42:01 EDT 2025>
+#+DATE: <Fri Apr 11 20:40:27 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -72,6 +72,29 @@ This is useful for sorting lists of string-lists.
          (rectangle-next-line -1)
          (kill-rectangle (point-min) (point)))
        (yank-rectangle)))
+
+#+END_SRC
+
+* Insert Character Name
+If the next character is not a simple ASCII (i.e., 7-bit character)
+then replace it with an elisp ~\N{char-name}~ expression.
+#+BEGIN_SRC emacs-lisp
+  (defun my-unicode-char-to-\\N-escape (&optional str)
+    "Replace a Unicode char with \\N{} escape."
+    (interactive)
+    (if-let* ((s (cond
+                  ((not str)
+                   (buffer-substring-no-properties
+                    (point) (1+ (point))))
+                  ((characterp str)
+                   (string str))
+                  ((stringp str)
+                   (substring-no-properties str 0 1))))
+              (ch (aref s 0))
+              ((< ch 128)))
+        (forward-char 1)
+      (delete-char 1)
+      (insert (format "\\N{%s}" (capitalize (char-to-name ch))))))
 
 #+END_SRC
 

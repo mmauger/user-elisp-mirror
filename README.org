@@ -2,8 +2,9 @@
 #+SUBTITLE: User-Elisp
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: [Wed Mar  5 16:49:39 EST 2025]
+#+DATE: [Fri Apr 11 20:40:26 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -29,7 +30,7 @@ configuration. The ~install.sh~ script will also install the
 ~early-init.el~ file if it exists.
 
 #+BEGIN_SRC sh
-  cd ~/Projects/user-elisp/ # or wherever the repo is cloned
+  cd ~/**/user-elisp/ # or wherever the repo is cloned
   ./install.sh
 #+END_SRC
 
@@ -62,6 +63,7 @@ company, or interfaces to manage cloud services will be loaded. Also
 setting up entries in =sql-connections-alist= is performed to make
 working with SQL databases much simpler.
 
+
 * Core configuration (=my-config.org=)
 
 ** Library of Babel (=my-library-of-babel.org=)
@@ -79,6 +81,7 @@ Defines org-mode ~noweb~ replacements for:
 Defines elisp functions:
 + ~(string-list-lessp A B)~
 + ~(insert-rectangle-text &rest BODY-TEXT)~
++ ~(my-unicode-char-to-\\N-escape &optional STR)~
 + ~(my-fetch-json URL)~
 + ~(center-string STR LEN &optional RIGHT-JUST)~
 
