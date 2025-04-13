@@ -89,8 +89,8 @@ Include a file and try rendering it with Org markdown.
               (setq bodyb (match-end 0)))
             ;; Mark start of Local Variables
             (goto-char bodyb)
-            (when (re-search-forward
-                   (rx bol (* any) (* blank) "Local Variables:")
+            (when (re-search-forward ;; Break up words to avoid unintended matches
+                   (rx bol (* any) (* blank) "Local " "Variables:")
                    nil t)
               (setq bodye (match-beginning 0)))
             ;; Remove trailing file newline(s)

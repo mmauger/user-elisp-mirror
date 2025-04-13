@@ -2447,7 +2447,6 @@ Narrow dired to match filter
 #+END_SRC
 
 ** Treemacs
-
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs
     ;; :after winum
