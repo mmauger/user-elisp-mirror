@@ -2584,6 +2584,16 @@ the external GNU ~getopt~ command to handle short and long options.
 
 #+END_SRC
 
+** Time Stamp
+Enable updating of time stamps in file before saving if the time stamp
+format has been established for the file.
+#+BEGIN_SRC emacs-lisp
+  (use-package time-stamp
+    :config
+    (setopt time-stamp-format "%a %b %_d %H:%M:%S %Z %Y") ;; "date" format
+    (add-hook 'before-save-hook #'time-stamp))
+
+#+END_SRC
 ** Client/Server mode
 Enable use of =emacsclient= with this Emacs instance.
 #+BEGIN_SRC emacs-lisp

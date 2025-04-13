@@ -423,26 +423,17 @@ On exit, restore the distractions.
 #+END_SRC
 
 ** Org Time stamp maintenance
-Use the =time-stamp= package to maintain the DATE: header in an Org
-file.
+Use the =time-stamp= package (which is already loaded) )to maintain the
+DATE: header in an Org file. We do this by updating the start and end
+patterns.
 #+BEGIN_SRC emacs-lisp
-  (require 'time-stamp)
-
-  (defun my--enable-time-stamp (lines start tsfmt end)
-    "Enable `time-stamp' in buffer."
-    (setq-local time-stamp-line-limit lines)
-    (setq-local time-stamp-start start)
-    (setq-local time-stamp-format tsfmt)
-    (setq-local time-stamp-end end)
-    (add-hook 'before-save-hook #'time-stamp))
-
-  (defun my-org-time-stamp ()
-    "Enable time-stamp in Org."
-    (my--enable-time-stamp 12
-                           "^#[+][dD][aA][tT][eE]:[\s\t]*[[<\"]"
-                           "%3a %3b %2d %02H:%02M:%02S %Z %Y" "[]>\"]"))
-
-  (add-hook 'org-mode-hook #'my-org-time-stamp)
+  (add-hook 'org-mode-hook
+            (defun my-org-time-stamp ()
+              "Enable time-stamp in Org."
+              (setq-local time-stamp-line-limit 12
+                          time-stamp-start (rx bol "#+" (any "Dd") (any "Aa") (any "Tt") (any "Ee") ":"
+                                               (* space) (any ?\[ ?< ?\" ?\'))
+                          time-stamp-end (rx (any ?\] ?> ?\" ?\')))))
 
 #+END_SRC
 
