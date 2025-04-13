@@ -403,22 +403,24 @@ On exit, restore the distractions.
   (define-auto-insert
     'org-mode
     '(nil
-       "#+TITLE: " (capitalize (replace-regexp-in-string "[-_. ]\+" " " (file-name-base (buffer-file-name)))) ?\n
-       ;; "#+SUBTITLE: " ?\n ?\n
-       "#+AUTHOR: " (user-full-name) ?\n
-       "#+EMAIL: " user-mail-address ?\n ?\n
-       "#+DATE: []" ?\n
-       "#+SPDX-License-Identifier: GPL-3.0-or-later" ?\n
-       "#+SPDX-FileCopyrightText: Copyright " (format-time-string "%Y") " " (user-full-name) " <" user-mail-address ">" ?\n ?\n
-       "#+STARTUP: showeverything inlineimages" ?\n
-       "#+OPTIONS: toc:nil" ?\n
-       "#+OPTIONS: ^:{}" ?\n
-       "#+OPTIONS: num:nil" ?\n
-       ?\n
-       ;; "#+HTML_HEAD: <style type=\"text/css\"><!--" ?\n
-       ;; "#+HTML_HEAD: blockquote { margin-left: 32px; border-left: 4px solid red; padding-left: 8px; }" ?\n
-       ;; "#+HTML_HEAD: --></style>" ?\n ?\n
-       "* " _))
+      "#+TITLE: " (capitalize
+                   (replace-regexp-in-string
+                    (rx (1+ (any ?- ?_ ?. ?\s))) "\s"
+                    (file-name-base (buffer-file-name)))) ?\n
+      ;; "#+SUBTITLE: " ?\n ?\n
+      "#+AUTHOR: " (user-full-name) ?\n
+      "#+EMAIL: " user-mail-address ?\n
+      ?\n
+      "#+DATE: []" ?\n
+      "#+SPDX-License-Identifier: " "GPL-3.0-or-later" ?\n
+      "#+SPDX-FileCopyrightText: " "Copyright " (format-time-string "%Y") " " (user-full-name) " <" user-mail-address ">" ?\n
+      ?\n
+      "#+STARTUP: showeverything inlineimages" ?\n
+      "#+OPTIONS: toc:nil" ?\n
+      "#+OPTIONS: ^:{}" ?\n
+      "#+OPTIONS: num:nil" ?\n
+      ?\n
+      "* " _))
 
 #+END_SRC
 
