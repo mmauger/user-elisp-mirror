@@ -1,9 +1,15 @@
 ;;; region-size-mode.el --- Display region size in mode line  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2014, 2015  Michael R. Mauger
+;; Copyright (C) 2014-2025  Michael R. Mauger
 
 ;; Author: Michael R. Mauger <michael@mauger.com>
-;; Keywords: local
+;; Maintainer: Michael R. Mauger <michael@mauger.com>
+;; Package-Type: simple
+;; Package-Requires: ((emacs "27.1"))
+;; Keywords: convenience, maint, tools
+;; Version: 1.0
+
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -20,13 +26,14 @@
 
 ;;; Commentary:
 
-;; Adds a lighter to mode line to display region size
+;; Adds a lighter to mode line to display the region size
 
 ;;; Code:
 
 (require 'cl-lib)
 (require 'rect)
 
+;;;###autoload
 (define-minor-mode region-size-mode
   "Toggle Region Size Mode With arg, turn mode on iff arg is positive.
 When Region Size mode is enabled, the size of the selected region is
@@ -35,17 +42,13 @@ displayed on the mode line."
   :group 'region-size)
 
 (defcustom region-size-enclose-selection
-  (list "\N{Halfwidth Left Corner Bracket}"
-        " /"
-        "\N{Halfwidth Right Corner Bracket}")
+  '("\N{Halfwidth Left Corner Bracket}"  " /"  "\N{Halfwidth Right Corner Bracket}")
   "List of displayed selection open, separator, and close tokens."
   :type '(list string string string)
   :group 'region-size)
 
 (defcustom region-size-enclose-rectangle-selection
-  (list "\N{Left White Square Bracket}"
-        " \N{Vector Or Cross Product} "
-        "\N{Right White Square Bracket}")
+  '("\N{Left White Square Bracket}"  " \N{Vector Or Cross Product} "  "\N{Right White Square Bracket}")
   "List of displayed rectangular selection open, separator, and close tokens."
   :type '(list string string string)
   :group 'region-size)
@@ -56,7 +59,7 @@ displayed on the mode line."
   "Face for `region-size-mode'."
   :group 'region-size)
 
-(defun region-size-mode-line ()
+(defun region-size--mode-line ()
   "Format mode line string when a region is selected."
   (when (region-active-p)
     (let*
@@ -118,7 +121,7 @@ displayed on the mode line."
                (assq-delete-all 'region-size-mode
                                 (default-value 'mode-line-position))
                '((region-size-mode
-                  (:eval (region-size-mode-line))))))
+                  (:eval (region-size--mode-line))))))
 
 (provide 'region-size-mode)
 ;;; region-size-mode.el ends here

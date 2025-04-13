@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Tue Apr  8 14:47:17 EDT 2025]
+#+DATE: [Sun Apr 13 01:12:50 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -282,7 +282,10 @@ Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#
 which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Roulund's Pretty Org babel blocks]]
 
 #+BEGIN_SRC emacs-lisp
-  (my-require 'org-babel-prettify-blocks)
+  (use-package org-babel-prettify-blocks
+    :load-path (lambda () (my-personal-elpa-repo 'org-babel-prettify-blocks))
+    :config
+    (add-hook 'org-mode-hook #'org-babel-prettify-blocks))
 
 #+END_SRC
 

@@ -88,13 +88,8 @@ which does:
 + Remove trailing white spaces
   + Replace the removed text with a single space, unless
     At start of line, or the immediately preceding character is white space
-+ Remove preceding white space
-
-** Liquibase (=liquibase.org=)
-File editing mode for Liquibase SQL formatted files.
-
-** Region Size (=region-size-mode.org=)
-Minor mode that shows the selected region size in the mode line.
++ Remove preceding white space if there are no trailing spaces
+With a prefix command, spaces include vertical spacing like new lines.
 
 ** Org (=my-org.org=)
 Load Org Mode with settings to make documents look reasonable when
@@ -110,10 +105,6 @@ editing them.
 + Enable ~org-present~ for slide shows.
 + Create Auto Insert template for new Org Mode files.
 + Automatically maintain the ~#+DATE:~ line when an Org Mode file is saved.
-
-*** Org Babel Prettify Blocks (=org-babel-prettify-blocks.el=)
-Prettifies the display of ~SRC~ blocks in Org Mode files so that
-locating and identifying Babel blocks is easier.
 
 ** Eshell (=my-eshell.org=)
 
@@ -159,3 +150,16 @@ and then weather and tide information if available for the current
 location. Weather and tide data are fetched from NOAA websites until
 the fascists sell it off to a corporation that will charge you for
 what you can see outside.
+
+
+* Packages
+** Liquibase (=liquibase.org=)
+File editing mode for Liquibase SQL formatted files.
+
+** Region Size (=region-size-mode.org=)
+Minor mode that shows the selected region size in the mode line.
+
+** Org Babel Prettify Blocks (=org-babel-prettify-blocks.el=)
+Prettifies the display of ~SRC~ blocks in Org Mode files so that
+locating and identifying Babel blocks is easier.
+

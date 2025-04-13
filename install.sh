@@ -27,10 +27,10 @@ elif (( $# > 1 )); then
     exit 1
 fi
 
-# Batch compile files
+# Batch tangle files the core my-*.org files
+tangle-core () { # myorg
+    local MYORG=$1
 
-cd "${PDIR}"
-for MYORG in my-*.org; do
     MYEL="${MYORG%.org}.el"
     echo; echo '===[' "${MYORG##*/}" ']==='
     emacs --batch \
@@ -41,24 +41,56 @@ for MYORG in my-*.org; do
           --eval '(org-babel-lob-ingest "my-library-of-babel.org")' \
           "${MYORG}" \
           --eval "(org-babel-tangle nil \"${MYEL}\" "'"\\`\\(?:e\\(?:\\(?:macs-\\)?lisp\\)\\)\\'"'\")"
-done
+}
+
+# Batch compile out personal packages
+compile-package () { # pkg
+    local P=$1
+
+    PKG="${P}/${P}.el"
+
+    echo; echo '===[' "${P}" ']==='
+
+    # Remove previous artifacts
+    [[ -e ${P}/${P}-autoloads.el ]] && rm -f "${P}/${P}-autoloads.el" || :
+    [[ -e ${P}/${P}-pkg.el ]]       && rm -f "${P}/${P}-pkg.el" || :
+    [[ -e ${P}/${P}.elc ]]          && rm -f "${P}/${P}.elc" || :
+
+    # Byte Compile the package
+    emacs --batch \
+	  --eval "(setq package-directory-list (list \"${PKG}\") \
+			load-prefer-newer t \
+	                package-user-dir \"${PWD}\")" \
+	  --funcall package-activate-all \
+	  --directory "${P}/" \
+          --funcall batch-byte-compile \
+          "${PKG}"
+
+    # Generate autoloads
+    emacs --batch \
+          --load admin.el \
+          --funcall batch-generate-autoloads \
+          "${PKG}"
+
+    # Generate package declaration
+    emacs --batch \
+          --load admin.el \
+	  --funcall batch-generate-description-file \
+          "${PKG}"
+
+    ls -laF "${P}"
+}
 
 # Link to `init.el' and `early-init.el'
-
-EMACS_CONFIG="${HOME}/.config/emacs"
-if [[ -d "${HOME}/.emacs.d" ]]; then
-    EMACS_CONFIG="${HOME}/.emacs.d"
-fi
-mkdir --parents --verbose "${EMACS_CONFIG}"
-
 function link_elisp { # name
-    local SRC="${PDIR}/$1"
+    local SRC="$1"
     local DST="${EMACS_CONFIG}/$1"
 
+    echo; echo '===[' "${SRC}" ']==='
     if [[ -e "${SRC}" ]]; then
         if [[ -L "${DST}" ]]; then
             if ! [[ "${SRC}" -ef "${DST}" ]]; then
-                echo >&2 "${PROG}: $1 is a link but to a different file"
+                echo >&2 "${PROG}: ${DST} is a link but to a different file"
                 ls -l "${DST}"
                 diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s
 
@@ -72,12 +104,12 @@ function link_elisp { # name
                     ln --symbolic --backup --verbose "${SRC}" "${DST}"
                 fi
             fi
- 
+
         elif [[ -f "${DST}" ]]; then
-            echo >&2 "${PROG}: $1 is not a link"
+            echo >&2 "${PROG}: ${DST} is not a link"
             ls -l "${DST}"
             diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s
- 
+
             if ${DO_FORCE}; then
                 ln --symbolic --backup --verbose "${SRC}" "${DST}"
             fi
@@ -87,6 +119,30 @@ function link_elisp { # name
         fi
     fi
 }
+
+## ########################################
+## Tangle my .org files
+cd "${PDIR}"
+for MYORG in my-*.org; do
+    tangle-core "${MYORG}"
+done
+
+## Packages
+cd "${PDIR}/packages"
+declare -a PKGS
+mapfile -t PKGS < <( find . -maxdepth 1 -type d \
+                         | sed -e '/^[.]$/d ; s#^[.]/##g' )
+for P in "${PKGS[@]}"; do
+    compile-package "${P}"
+done
+
+## Link init/early-init.el
+cd "${PDIR}"
+EMACS_CONFIG="${HOME}/.config/emacs"
+if [[ -d "${HOME}/.emacs.d" ]]; then
+    EMACS_CONFIG="${HOME}/.emacs.d"
+fi
+mkdir --parents --verbose "${EMACS_CONFIG}"
 
 link_elisp early-init.el
 link_elisp init.el

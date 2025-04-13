@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Apr 10 22:18:48 EDT 2025>
+#+DATE: <Sat Apr 12 22:20:29 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -114,6 +114,15 @@ See ~early-init.el~ for the base setup.
                (if (file-exists-p pkgel)
                    pkgdir
                  (package-desc-dir (package-get-descriptor pkgname)))))
+
+  (defun my-personal-elpa-repo (pkgname)
+    "Folder containing an ELPA package named PKGNAME in this repo."
+    (when-let* ((repo   (expand-file-name "packages" my-init-dir-name))
+                (pkgstr (symbol-name pkgname))
+                (pkgdir (file-name-concat repo pkgstr))
+                (pkgel  (file-name-concat pkgdir (concat pkgstr ".el"))))
+               (when (file-exists-p pkgel)
+                   pkgdir)))
 
 #+END_SRC
 
@@ -499,8 +508,10 @@ And disable the mouse entirely in a text/programming buffer
 I created this mode to show the size of a selected region in the mode
 line.
 #+BEGIN_SRC emacs-lisp
-  (require 'region-size-mode)
-  (region-size-mode +1)
+  (use-package region-size-mode
+    :load-path (lambda () (my-personal-elpa-repo 'region-size-mode))
+    :config
+    (region-size-mode +1))
 
 #+END_SRC
 
@@ -3153,39 +3164,40 @@ Language Server Protocol support.
 ** Liquibase
 Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
-  (defvar my-sql-object-types '( Table View Procedure Function Package
-                                 Cluster Index Trigger Sequence Rule User
-                                 Database Server Schema SQL )
-    "List of object types.")
+  (use-package liquibase
+    :load-path (lambda () (my-personal-elpa-repo 'liquibase))
+    :preface
+    (defvar my-sql-object-types '( Table View Procedure Function Package
+                                   Cluster Index Trigger Sequence Rule User
+                                   Database Server Schema SQL )
+      "List of object types.")
 
-  (defun my-liquibase-ask-tag-list (prompt name)
-    "PROMPT for list of tags and return formatted tag list with NAME."
-    (let* ((tags (string-trim (read-string (concat prompt ": ")))))
-      (unless (string-empty-p tags)
-        (format "  %s:%s"
-                name
-                (mapconcat
-                 (##format (if (string-match-p (rx blank) %1) "\"%s\"" "%s") %1)
-                 (string-split tags "," t (rx (1+ blank)))
-                 ",")))))
-
-  (setopt liquibase-file-template  "-- liquibase formatted sql"
-          liquibase-changeset-line-template
-          '("-- changeset  "
-            (downcase (completing-read "Object type" my-sql-object-types))
-            ":"
-            (file-name-sans-extension (file-name-nondirectory (buffer-file-name)))
-            (my-liquibase-ask-tag-list "Context (schema)" "context")
-            (my-liquibase-ask-tag-list "Labels (tags,…)"  "labels")
-            (if (y-or-n-p "Always run? ")
-                "  runAlways:true"
-              (if (y-or-n-p "Run on any change? ")
-                  "  runOnChange:true"
-                ""))
-            "  endDelimiter:\"\"")
-          liquibase-changeset-body-template  '(?\n _ ?\n ?\n "--"))
-
-  (my-require 'liquibase)
+    (defun my-liquibase-ask-tag-list (prompt name)
+      "PROMPT for list of tags and return formatted tag list with NAME."
+      (let* ((tags (string-trim (read-string (concat prompt ": ")))))
+        (unless (string-empty-p tags)
+          (format "  %s:%s"
+                  name
+                  (mapconcat
+                   (##format (if (string-match-p (rx blank) %1) "\"%s\"" "%s") %1)
+                   (string-split tags "," t (rx (1+ blank)))
+                   ",")))))
+    :custom
+    (liquibase-file-template '("-- liquibase formatted sql"))
+    (liquibase-changeset-line-template
+     '("-- changeset  "
+       (downcase (completing-read "Object type" my-sql-object-types))
+       ":"
+       (file-name-sans-extension (file-name-nondirectory (buffer-file-name)))
+       (my-liquibase-ask-tag-list "Context (schema)" "context")
+       (my-liquibase-ask-tag-list "Labels (tags,…)"  "labels")
+       (if (y-or-n-p "Always run? ")
+           "  runAlways:true"
+         (if (y-or-n-p "Run on any change? ")
+             "  runOnChange:true"
+           ""))
+       "  endDelimiter:\"\""))
+    (liquibase-changeset-body-template '(?\n _ ?\n ?\n "--")))
 
 #+END_SRC
 

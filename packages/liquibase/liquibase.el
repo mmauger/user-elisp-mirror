@@ -3,9 +3,13 @@
 ;; Copyright (C) 2023-2025  Michael R. Mauger
 
 ;; Author: Michael R. Mauger <michael@mauger.com>
-;; Version: 1.0
+;; Maintainer: Michael R. Mauger <michael@mauger.com>
 ;; Package-Type: simple
-;; Keywords: local
+;; Package-Requires: ((emacs "27.1"))
+;; Keywords: languages, tools
+;; Version: 1.0
+
+;; SPDX-License-Identifier: GPL-3.0-or-later
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -30,7 +34,9 @@
 
 (defgroup liquibase nil
   "Liquibase SQL formatted file."
-  :group nil
+  :group 'languages
+  :group 'tools
+  :group 'SQL
   :prefix "liquibase-")
 
 (defun liquibase-buffer-p (&optional buf)
@@ -50,31 +56,36 @@
 
 ;; Font lock matching for iquibase changesets
 
-(defface liguibase-changelog
+(defface liquibase-changelog
   '((((background light))
      :overline "gray10" :background "DarkSlateGray4" :weight bold :extend t :inherit variable-pitch)
     (((background dark))
      :overline "gray90" :background "DarkSlateGray1" :weight bold :extend t :inherit variable-pitch))
-  "Liquibase ChangeLog magic string.")
+  "Liquibase ChangeLog magic string."
+  :group 'liquibase)
 
 (defface liquibase-changeset
   '((((background light))
      :overline "gray10" :background "DarkSlateGray1" :extend t :inherit variable-pitch)
     (((background dark))
      :overline "gray90" :background "DarkSlateGray4" :extend t :inherit variable-pitch))
-  "Liquibase ChangeSet header.")
+  "Liquibase ChangeSet header."
+  :group 'liquibase)
 
 (defface liquibase-changeset-name
-  '((t (:weight bold :inverse-video t :inherit 'liquibase-changeset)))
-  "Liquibase ChangeSet name.")
+  '((t (:weight bold :inverse-video t :inherit liquibase-changeset)))
+  "Liquibase ChangeSet name."
+  :group 'liquibase)
 
 (defface liquibase-changeset-always
-  '((t (:weight bold :foreground "dark red" :inherit 'liquibase-changeset)))
-  "Liquibase ChangeSet runAlways.")
+  '((t (:weight bold :foreground "dark red" :inherit liquibase-changeset)))
+  "Liquibase ChangeSet runAlways."
+  :group 'liquibase)
 
 (defface liquibase-changeset-on-change
-  '((t (:foreground "dark blue" :inherit 'liquibase-changeset)))
-  "Liquibase ChangeSet runOnChange.")
+  '((t (:foreground "dark blue" :inherit liquibase-changeset)))
+  "Liquibase ChangeSet runOnChange."
+  :group 'liquibase)
 
 (defun liquibase-add-font-lock-keywords ()
   "Add Liquibase changeset highlighting."
@@ -106,10 +117,10 @@
                (seq name colon value))))
         (opt (seq blank (0+ nonl)))    ; optional garbage
         eol))
-     '(0 'liquibase-changeset) t)
-     '(1 'liquibase-changeset-name t)
-     '(2 'liquibase-changeset-always t t)
-     '(3 'liquibase-changeset-on-change t t))))
+     '(0 liquibase-changeset) t)
+     '(1 liquibase-changeset-name t)
+     '(2 liquibase-changeset-always t t)
+     '(3 liquibase-changeset-on-change t t))))
 
 ;; Imenu entries for Liquibase changesets
 
@@ -125,9 +136,10 @@
 
 ;; Liquibase auto-insert rules
 
-(defcustom liquibase-file-template "--liquibase formatted sql"
+(defcustom liquibase-file-template '("--liquibase formatted sql")
   "File header to identify a Liquibase SQL formatted file."
-  :type 'string)
+  :type 'sexp
+  :group 'liquibase)
 
 (defcustom liquibase-changeset-line-template
   '("--changeset "
@@ -136,11 +148,13 @@
   "Liquibase changeset `skeleton-insert' SKELETON template line.
 This defines only the changeset header line.  The default merely formats
 the line and prompts for the identification tokens."
-  :type 'sexp)
+  :type 'sexp
+  :group 'liquibase)
 
 (defcustom liquibase-changeset-body-template '(_)
   "Liquibase changeset body `skeleton-insert' SKELETON template."
-  :type 'sexp)
+  :type 'sexp
+  :group 'liquibase)
 
 (define-auto-insert
   'sql-mode
@@ -178,6 +192,7 @@ the line and prompts for the identification tokens."
 (put 'changeset 'bounds-of-thing-at-point
      #'liquibase-bounds-of-changeset-at-point)
 
+;;;###autoload
 (defun liquibase-mark-changeset ()
   "Position poind at start of, and mark at end of a changeset."
   (interactive)
@@ -185,6 +200,7 @@ the line and prompts for the identification tokens."
     (push-mark (cdr bnd) t t)
     (goto-char (car bnd))))
 
+;;;###autoload
 (defun liquibase-narrow-to-changeset ()
   "Narrow to the current changeset."
   (interactive)
@@ -201,7 +217,17 @@ the line and prompts for the identification tokens."
     (define-key sql-mode-map [?\C-c ?i ?C] #'liquibase-insert-changeset)
     (define-key narrow-map [?C] #'liquibase-narrow-to-changeset)))
 
-(add-hook 'sql-mode-hook #'liquibase-setup-buffer)
+;;;###autoload
+(define-minor-mode liquibase-mode
+  "Highlight and generate Liquibase SQL formatted file."
+  :lighter " Lq"
+  :init-value nil
+  :group 'liquibase
+  (if liquibase-mode
+      (if (derived-mode-p 'sql-mode)
+          (add-hook 'sql-mode-hook #'liquibase-setup-buffer)
+        (error "`liquibase-mode' can only be used in `sql-mode'"))
+    (remove-hook 'sql-mode-hook #'liquibase-setup-buffer)))
 
 (provide 'liquibase)
 ;;; liquibase.el ends here
