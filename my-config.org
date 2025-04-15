@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sat Apr 12 22:20:29 EDT 2025>
+#+DATE: <Mon Apr 14 18:34:17 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -493,8 +493,11 @@ And disable the mouse entirely in a text/programming buffer
 
 *** Highlight current line
 #+BEGIN_SRC emacs-lisp
-  (use-package emacs
-    :hook ((text-mode prog-mode) . #'hl-line-mode))
+  (use-package hl-line
+    :custom
+    (global-hl-line-sticky-flag t)
+    :config
+    (global-hl-line-mode +1))
 
 #+END_SRC
 
@@ -510,6 +513,7 @@ line.
 #+BEGIN_SRC emacs-lisp
   (use-package region-size-mode
     :load-path (lambda () (my-personal-elpa-repo 'region-size-mode))
+    :ensure nil :demand
     :config
     (region-size-mode +1))
 
@@ -2921,8 +2925,8 @@ Search a topic on the web (in Duck Duck Go) all within Emacs.
 ** Eglot
 Language Server Protocol support.
 #+BEGIN_SRC emacs-lisp
-  (require 'eglot)
   (use-package eglot
+    :ensure nil :demand
     :bind ( :map eglot-mode-map
   	  ("C-c C-d" . eglot-help-at-point)
   	  ("C-c C-r" . eglot-code-actions)))
@@ -2989,6 +2993,7 @@ Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
   (use-package liquibase
     :load-path (lambda () (my-personal-elpa-repo 'liquibase))
+    :ensure nil :demand
     :preface
     (defvar my-sql-object-types '( Table View Procedure Function Package
                                    Cluster Index Trigger Sequence Rule User
