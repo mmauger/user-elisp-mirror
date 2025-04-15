@@ -2919,6 +2919,8 @@ Or, ~eshell~ within a project
 Search a topic on the web (in Duck Duck Go) all within Emacs.
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-websearch)
+  (setopt my-websearch-browser 'w3m)
+  (define-key global-map [f7] #'my-websearch-run-query)
 
 #+END_SRC
 
