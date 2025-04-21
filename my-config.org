@@ -2573,20 +2573,29 @@ without having to commit to a full VC infrastructure.
 
 *** Make a new project
 Create the project folder.  And we cheat by setting up =eshell= before
-we do that for the established projects.
+we do that for the established projects. Clone the git repository if requested.
 #+BEGIN_SRC emacs-lisp
-  (defun my-make-project (name)
-    "Create a new project called NAME."
+  (defun my-make-project (name-or-repo-url &optional single-branch)
+    "Create a new project called NAME-OR-REPO-URL (possibly SINGLE-BRANCH)."
     (interactive "sProject name: ")
-    (let* ((proj-name (downcase name))
-           (proj-root (file-name-concat my-project-tree proj-name))
-           (proj-file (car project-vc-extra-root-markers))
-           (proj-mark (file-name-concat proj-root proj-file)))
+    (when-let* ((name-or-repo (url-generic-parse-url name-or-repo-url))
+                (repo-url  (when (url-type name-or-repo) name-or-repo-url))
+                (proj-name (downcase (file-name-base (url-filename name-or-repo))))
+                (proj-root (expand-file-name proj-name my-project-tree))
+                (git-clone (flatten-list (list "clone" 
+                                               (when single-branch "--single-branch")
+                                               "--" repo-url proj-root))))
       (when (file-directory-p proj-root)
-        (error "Project %S already exists." name))
-      (make-directory proj-root)
-      (with-temp-file proj-mark
-        (insert ";; " proj-file))
+        (error "Project %S already exists." proj-name))
+      (if repo-url
+          (message "make-project: %s"
+                   (with-temp-buffer
+                     (apply #'call-process "git" nil nil t git-clone)
+                     (buffer-string)))
+        (make-directory proj-root t)
+        (let ((default-directory proj-root)
+              (proj-ind (car project-vc-extra-root-markers)))
+          (call-process dired-touch-program nil nil nil proj-ind)))
       (my-eshell--shell-alias proj-name proj-root "project-shell")))
 
 #+END_SRC
