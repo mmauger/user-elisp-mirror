@@ -89,25 +89,31 @@ function link_elisp { # name
     echo; echo '===[' "${SRC}" ']==='
     if [[ -e "${SRC}" ]]; then
         if [[ -L "${DST}" ]]; then
-            if ! [[ "${SRC}" -ef "${DST}" ]]; then
-                echo >&2 "${PROG}: ${DST} is a link but to a different file"
-                ls -l "${DST}"
-                diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s
+            if [[ -e "${DST}" ]]; then
+                if ! [[ "${SRC}" -ef "${DST}" ]]; then
+                    echo >&2 "${PROG}: ${DST} is a link but to a different file"
+                    ls -lA "${DST}" || true
+                    diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s
 
-                if ${DO_FORCE}; then
-                    ln --symbolic --backup --verbose "${SRC}" "${DST}"
+                    if ${DO_FORCE}; then
+                        ln --symbolic --backup --verbose "${SRC}" "${DST}"
+                    fi
+
+                else
+                    # file is already linked; do nothing unless --force
+                    if ${DO_FORCE}; then
+                        ln --symbolic --backup --verbose "${SRC}" "${DST}"
+                    fi
                 fi
 
             else
-                # file is already linked; do nothing unless --force
-                if ${DO_FORCE}; then
-                    ln --symbolic --backup --verbose "${SRC}" "${DST}"
-                fi
+                # file is a link to non-existing file
+                ln --symbolic --backup --verbose "${SRC}" "${DST}"
             fi
 
         elif [[ -f "${DST}" ]]; then
             echo >&2 "${PROG}: ${DST} is not a link"
-            ls -l "${DST}"
+            ls -lA "${DST}" || true
             diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s
 
             if ${DO_FORCE}; then
