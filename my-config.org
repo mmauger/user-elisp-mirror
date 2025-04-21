@@ -1203,7 +1203,12 @@ recalculated to reflect the current state.
 ** Display Effects
 Keep track of our preference for dark/light.
 #+BEGIN_SRC emacs-lisp
-  (defvar my-display-theme 'dark
+  (defvar my-display-theme
+    (let ((env (getenv "MY_EMACS_DARK_MODE")))
+      (pcase (or env "dark")
+        ((or "dark" "d" "true" "t") 'dark)
+        ((or "light" "lite" "l" "false" "f" "nil" "") 'light)
+        (_ 'dark)))
     "My primary display theme")
 
   (defun my-dark-or-light (d l)
