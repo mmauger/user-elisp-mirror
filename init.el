@@ -50,7 +50,8 @@ configures Emacs for the \"XYZ\" enviironment.")
 (defvar my-private-init-dir-name
   (abbreviate-file-name
    (or (getenv "MY_EMACS_PRIVATE_INIT_DIR")
-       (expand-file-name "../private-elisp" my-init-dir-name)))
+       (expand-file-name "private-elisp"
+                         (file-name-parent-directory my-init-dir-name))))
   "The folder where private configuration files are located.")
 
 ;; add my init dir and subdirs to the start of the `load-path'
