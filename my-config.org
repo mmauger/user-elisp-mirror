@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Apr 14 18:34:17 EDT 2025>
+#+DATE: <Fri Apr 18 15:29:35 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -228,59 +228,18 @@ I want to make sure that I can issue messages and locate them in the
 =*Messages*= buffer. So I build a message like function that precedes
 the message with an indicator character.
 
+The ~eyespy~ module implements this with the macro named 👀
+
 #+BEGIN_SRC emacs-lisp
-  (require 'backtrace)
-
-  (defun my-trace-frame ()
-    "Display the meaningful caller."
-    (catch 'caller
-      ;; go back thru frames starting with caller of the log function
-      (dolist (frame (cdr (backtrace-frames 'message)))
-        (let* ((fun (cadr frame))
-               (arg (caddr frame))
-               (nam (prin1-to-string fun)))
-          (and (symbolp fun)
-               (cond
-                ;; ignore `my-trace-frame'
-                ((eq fun 'my-trace-frame)
-                 nil)
-                ;; did we C-x C-e the expression
-                ((eq fun 'elisp--eval-last-sexp)
-                 (throw 'caller 'eval))
-                ;; Is the caller a "my-…" function
-                ((or (string-prefix-p "my-" nam)
-                     (string-prefix-p "xx-" nam)
-                     (string-prefix-p "xyzxx-" nam))
-                 (throw 'caller (cons fun arg)))
-                ;; Is the caller not part of the Emacs C core
-                ((symbol-file fun)
-                 (throw 'caller (cons fun arg)))))))))
-
-  (defmacro 📜 (fmt &rest args)
-    "Display message FMT/ARGS preceded by an emoji and the function name."
-    (let (retval)
-      ;; Treat (📜 '(asdf hjkl)) as print the (asdf hjkl) value and return it
-      ;; this allows scroll to be easily be incorporated in the midst of expressions
-      ;; Treat (📜 =abc) as print "abc=<value of abc>" and return the value of abc
-      ;; this is less useful in the midst of expression but easier to parse in *Messages*
-      (when (not args)
-        (let* ((fmt-str (prin1-to-string fmt))
-               (has-eq  (string-prefix-p "=" fmt-str))
-               (eq-fmt  (when has-eq (substring fmt-str 1))))
-          (if (and (symbolp fmt) has-eq)
-              (setq args   (list eq-fmt (intern eq-fmt))
-                    retval (intern eq-fmt)
-                    fmt    "%s=%S")
-            (setq args   (list fmt)
-                  retval fmt
-                  fmt    "%S"))))
-      ;; print msg with caller's name
-      `(let ((message-truncate-lines t)
-             print-length
-             print-level)
-         (message ,(concat "📜 %S  \N{Long Rightwards Arrow From Bar}  " fmt)
-                  (my-trace-frame) ,@args)
-         ,retval)))
+  (use-package eyespy
+    :load-path (lambda () (my-personal-elpa-repo 'eyespy))
+    :ensure nil :demand
+    :custom
+    (eyespy-caller-matchers '("^my-" "^[xyz]\{2\}-" "^xyzxx-"))
+    :bind ( :map emacs-lisp-mode-map
+            ([?\C-c ?E] . #'eyespy-insert)
+            :map lisp-interaction-mode-map
+            ([?\C-c ?E] . #'eyespy-insert) ))
 
 #+END_SRC
 
@@ -888,15 +847,20 @@ In ~*​scratch*~ buffer:
   ~*​scratch*~ buffer itself
 
 #+BEGIN_SRC emacs-lisp
-  (setq eval-expression-print-length 12
-        eval-expression-print-limit 6)
-
-  (require 'elisp-mode)
-  (keymap-set lisp-interaction-mode-map "C-j"
-              '(lambda () (interactive)
-                 (newline)
-                 (let (print-level print-length)
-                   (pp-eval-last-sexp t))))
+  (use-package elisp-mode
+    :ensure nil :demand
+    :preface
+    (defun my-eval-print-last-expr ()
+      (interactive)
+      (newline)
+      (let (print-level print-length)
+        (pp-eval-last-sexp t)))
+    :config
+    (eyespy-make-eval #'my-eval-print-last-expr)
+    (setopt eval-expression-print-length 12
+            eval-expression-print-limit 6)
+    :bind ( :map lisp-interaction-mode-map
+            ([remap eval-print-last-sexp] . #'my-eval-print-last-expr)))
 
 #+END_SRC
 
