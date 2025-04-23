@@ -124,9 +124,8 @@ See ~early-init.el~ for the base setup.
                 (pkgstr (symbol-name pkgname))
                 (pkgdir (file-name-concat repo pkgstr))
                 (pkgel  (file-name-concat pkgdir (concat pkgstr ".el"))))
-               (if (file-exists-p pkgel)
-                   pkgdir
-                 (package-desc-dir (package-get-descriptor pkgname)))))
+               (when (file-exists-p pkgel)
+                   pkgdir)))
 
   (defun my-personal-elpa-repo (pkgname)
     "Folder containing an ELPA package named PKGNAME in this repo."
@@ -144,7 +143,9 @@ See ~early-init.el~ for the base setup.
   ;; load my bugfix for diminish anti-feature
   ;; mailto:77446@debbugs.gnu.org
   ;; https://debbugs.gnu.org/cgi/bugreport.cgi?bug=77446
-  (load-file (file-name-concat (my-elpa-repo 'diminish) "diminish.el"))
+  (if-let* ((diminish-pkg (my-elpa-repo 'diminish)))
+      (load-file (file-name-concat diminish-pkg "diminish.el"))
+    (package-install 'diminish))
 
   ;; Make sure use-package is available
   (unless (package-installed-p 'use-package)
