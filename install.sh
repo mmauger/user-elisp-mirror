@@ -28,26 +28,28 @@ elif (( $# > 1 )); then
 fi
 
 # Batch tangle files the core my-*.org files
-tangle-core () { # myorg
-    local MYORG=$1
 
-    MYEL="${MYORG%.org}.el"
-    echo; echo '===[' "${MYORG##*/}" ']==='
+tangle-core () { # myorg
+    local ORG=$1
+
+    EL="${ORG//.org/.el}"
+    echo; echo '===[' "${ORG##*/}" ']==='
     emacs --batch \
           --load org \
           --load ob-lob \
-          --eval '(setq org-src-preserve-indentation t)' \
+          --eval '(setq org-src-preserve-indentation nil)' \
           --eval '(setq org-confirm-babel-evaluate nil)' \
-          --eval '(org-babel-lob-ingest "my-library-of-babel.org")' \
-          "${MYORG}" \
-          --eval "(org-babel-tangle nil \"${MYEL}\" "'"\\`\\(?:e\\(?:\\(?:macs-\\)?lisp\\)\\)\\'"'\")"
+          --eval '(org-babel-lob-ingest "../user-elisp/my-library-of-babel.org")' \
+          "${ORG}" \
+          --eval "(org-babel-tangle nil \"${EL}\" "'"\\`\\(?:e\\(?:\\(?:macs-\\)?lisp\\)\\)\\'"'\")"
+    echo
 }
 
-# Batch compile out personal packages
+# Batch compile our personal packages
+
 compile-package () { # pkg
     local P=$1
-
-    PKG="${P}/${P}.el"
+    local PKGEL="${P}/${P}.el"
 
     echo; echo '===[' "${P}" ']==='
 
@@ -58,32 +60,33 @@ compile-package () { # pkg
 
     # Byte Compile the package
     emacs --batch \
-	  --eval "(setq package-directory-list (list \"${PKG}\") \
+	  --eval "(setq package-directory-list (list \"${PKGEL}\") \
+                        package-activated-list nil \
 			load-prefer-newer t \
 	                package-user-dir \"${PWD}\")" \
-	  --funcall package-activate-all \
 	  --directory "${P}/" \
           --funcall batch-byte-compile \
-          "${PKG}"
+          "${PKGEL}"
 
     # Generate autoloads
     emacs --batch \
           --load admin.el \
           --funcall batch-generate-autoloads \
-          "${PKG}"
+          "${PKGEL}"
 
     # Generate package declaration
     emacs --batch \
           --load admin.el \
 	  --funcall batch-generate-description-file \
-          "${PKG}"
+          "${PKGEL}"
 
     ls -laF "${P}"
 }
 
-# Link to `init.el' and `early-init.el'
+# Link elisp init files to EMACS_CONFIG folder
+
 function link_elisp { # name
-    local SRC="$1"
+    local SRC="${PDIR}/$1"
     local DST="${EMACS_CONFIG}/$1"
 
     echo; echo '===[' "${SRC}" ']==='
@@ -93,7 +96,7 @@ function link_elisp { # name
                 if ! [[ "${SRC}" -ef "${DST}" ]]; then
                     echo >&2 "${PROG}: ${DST} is a link but to a different file"
                     ls -lA "${DST}" || true
-                    diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s
+                    ( diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s ) || true
 
                     if ${DO_FORCE}; then
                         ln --symbolic --backup --verbose "${SRC}" "${DST}"
@@ -107,14 +110,14 @@ function link_elisp { # name
                 fi
 
             else
-                # file is a link to non-existing file
+                # the file is linked but the file it is linked to doesn't exist
                 ln --symbolic --backup --verbose "${SRC}" "${DST}"
             fi
 
         elif [[ -f "${DST}" ]]; then
             echo >&2 "${PROG}: ${DST} is not a link"
             ls -lA "${DST}" || true
-            diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s
+            ( diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s ) || true
 
             if ${DO_FORCE}; then
                 ln --symbolic --backup --verbose "${SRC}" "${DST}"
@@ -127,26 +130,31 @@ function link_elisp { # name
 }
 
 ## ########################################
-## Tangle my .org files
+
+## Tangle .org files
 cd "${PDIR}"
 for MYORG in my-*.org; do
     tangle-core "${MYORG}"
 done
 
-## Packages
+## Personal Packages
+
 cd "${PDIR}/packages"
 declare -a PKGS
-mapfile -t PKGS < <( find . -maxdepth 1 -type d \
-                         | sed -e '/^[.]$/d ; s#^[.]/##g' )
+mapfile -t PKGS < <( find . -maxdepth 1 -type d -exec basename '{}' ';' \
+                         | sed -e '/^[.]$/d' \
+			 | sort )
 for P in "${PKGS[@]}"; do
     compile-package "${P}"
 done
 
 ## Link init/early-init.el
+
 cd "${PDIR}"
 EMACS_CONFIG="${HOME}/.config/emacs"
-if [[ -d "${HOME}/.emacs.d" ]]; then
+if ! [[ -d ${EMACS_CONFIG} ]] && [[ -d "${HOME}/.emacs.d" ]]; then
     EMACS_CONFIG="${HOME}/.emacs.d"
+    echo >&2 "${PROG}: Emacs home is in ${EMACS_CONFIG}"
 fi
 mkdir --parents --verbose "${EMACS_CONFIG}"
 
