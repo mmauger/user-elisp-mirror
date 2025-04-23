@@ -157,6 +157,62 @@ See ~early-init.el~ for the base setup.
 
 #+END_SRC
 
+*** Add ~:my-devel~ keyword to ~use-package~
+The ~:my-devel~ keyword will check if there is a local modified version
+of the package.  If so, it will set the ~:load-path~ to the local path.
+If there is no local copy of the package, nothing is done and the
+official version of the package taken from the package archive is
+installed.
+
+**** Normalize
+If there is no ~:my-devel~ argument, then see if we have a local ELPA
+source package definition.  Otherwise, treat it exactly like
+~:load-path~ does.
+#+BEGIN_SRC emacs-lisp
+  (defun use-package-normalize/:my-devel (name-symbol keyword args)
+    "Add ARGS as `:load-path' if populated."
+    (use-package-as-one (symbol-name keyword) args
+      (lambda (label arg)
+        (cond
+         ((null args)
+          (when-let* ((repo (my-elpa-repo name-symbol)))
+            (list repo)))
+         ((symbolp args)
+          (when-let* ((repo (my-elpa-repo args)))
+            (list repo)))
+         (t
+          (use-package-normalize-paths label arg))))
+      t))
+
+#+END_SRC
+
+**** Handle
+If we have a ~:my-devel~ argument, treat as we would ~:load-path~.
+#+BEGIN_SRC emacs-lisp
+  (defun use-package-handler/:my-devel (name keyword arg rest state)
+    (when arg
+      (use-package-handler/:load-path name keyword arg rest state)))
+
+#+END_SRC
+
+**** Installation
+Insert the ~:devel~ keyword before the ~:load-path~ keyword.
+#+BEGIN_SRC emacs-lisp
+  (defun my-insert-use-package-keywords (new-kw before-kw kw-list)
+    "Insert NEW-KW into KW-LIST before the BEFORE-KW entry."
+    (cond
+     ((null kw-list)
+      (list new-kw))
+     ((eq (car kw-list) before-kw)
+      (cons new-kw kw-list))
+     (t
+      (setcdr kw-list (my-insert-use-package-keywords new-kw before-kw (cdr kw-list)))
+      kw-list)))
+
+  (my-insert-use-package-keywords :my-devel :load-path use-package-keywords)
+
+#+END_SRC
+
 ** Customize
 I generally shy away from using the Emacs customize facility in order
 to maintain control over my configuration. Preserving configuration
@@ -1726,19 +1782,22 @@ Completing Read (Multiple)
 #+END_SRC
 
 
-** COMMENT Shell Elisp (shelisp)
+** Shell Elisp (shelisp)
 Yep, I had my hand in this one.
 #+BEGIN_SRC emacs-lisp
   (use-package shelisp
+    :my-devel
+    :diminish " \N{Ornate Left Parenthesis}\N{Greek Small Letter Lambda}\N{Ornate Right Parenthesis}"
     :hook
     (shell-mode term-mode vterm-mode))
 
 #+END_SRC
 
-** COMMENT Green Bar output
+** Green Bar output
 Yep, another one
 #+BEGIN_SRC emacs-lisp
   (use-package greenbar
+    :my-devel
     :hook (comint-mode))
 
 #+END_SRC
