@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Sun Apr 13 01:12:50 EDT 2025]
+#+DATE: [Tue Apr 29 13:04:15 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -231,6 +231,23 @@ features, I just want these bindings to go away.
 
 #+END_SRC
 
+In prose text, treat the emphasis characters as electric pairs.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-emphasis-pairs ()
+    "Set up emphasis characters as electric pairs."
+    (mapc
+     (lambda (emph)
+       (let* ((e (aref (car emph) 0))
+              (p (cons e e)))
+         (unless (member p electric-pair-text-pairs)
+           (push p electric-pair-text-pairs))))
+     org-emphasis-alist))
+
+  (add-hook 'org-mode-hook #'my-org-emphasis-pairs)
+
+#+END_SRC
+
 ** Fonts and Display
 #+BEGIN_SRC emacs-lisp
   (defun my-org-set-buffer-faces ()
@@ -260,6 +277,13 @@ features, I just want these bindings to go away.
            ;;        			 (face-attribute 'org-indent :inherit nil))))
            )))))
   (add-hook 'org-mode-hook #'my-org-set-buffer-faces)
+
+#+END_SRC
+
+** Org Sticky Headers
+#+BEGIN_SRC emacs-lisp
+  (use-package org-sticky-header
+    :hook (org-mode))
 
 #+END_SRC
 
