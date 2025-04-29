@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Apr 21 21:23:48 EDT 2025>
+#+DATE: <Tue Apr 29 00:15:08 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -292,7 +292,7 @@ The ~eyespy~ module implements this with the macro named 👀
     :load-path (lambda () (my-personal-elpa-repo 'eyespy))
     :ensure nil :demand
     :custom
-    (eyespy-caller-matchers '("^my-" "^[xyz]\{2\}-" "^xyzxx-"))
+    (eyespy-caller-matchers '("^my-" "^[xyz]\\{2\\}-" "^xyzxx-"))
     :bind ( :map emacs-lisp-mode-map
             ([?\C-c ?E] . #'eyespy-insert)
             :map lisp-interaction-mode-map
@@ -1034,8 +1034,8 @@ Locate files that you have touched recently.
       (my-copy-rest-of-other-line (or n 1)))
 
     :bind
-    ([(control ?c) up]   . my-copy-rest-of-prev-line)
-    ([(control ?c) down] . my-copy-rest-of-next-line)
+    ([(control ?c) up]   . #'my-copy-rest-of-prev-line)
+    ([(control ?c) down] . #'my-copy-rest-of-next-line)
     )
 
 #+END_SRC
