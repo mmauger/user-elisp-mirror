@@ -1244,25 +1244,26 @@ Select a theme based on our prefernce for =dark= or =light=.
 *** Prot's Modus Themes
 #+BEGIN_SRC emacs-lisp
   (use-package modus-themes
-    :init
-    (setopt modus-themes-mixed-fonts t
-            modus-themes-italic-constructs t
-            modus-themes-bold-constructs t
-            modus-themes-variable-pitch-ui t
-            modus-themes-org-blocks 'gray-background
-            modus-themes-common-palette-overrides
-            '((bg-tab-bar bg-main)
-              (bg-tab-current bg-cyan-intense)
-              (bg-tab-other bg-inactive)))
+    :custom
+    (modus-themes-mixed-fonts        t)
+    (modus-themes-italic-constructs  t)
+    (modus-themes-bold-constructs    t)
+    (modus-themes-variable-pitch-ui  t)
+    (modus-themes-common-palette-overrides
+     '((bg-tab-bar            bg-main)
+       (bg-tab-current        bg-cyan-intense)
+       (bg-tab-other          bg-inactive)
+       (bg-paren-match        bg-cyan-intense)
+       (bg-paren-expression   bg-yellow-subtle)))
 
     :config
-    (load-theme (my-dark-or-light 'modus-vivendi-tinted 'modus-operandi-tinted) t)
+    (load-theme (my-dark-or-light 'modus-vivendi 'modus-operandi) t)
 
     (set-face-background 'trailing-whitespace "gray50")
     (set-face-attribute 'mode-line nil :box (my-dark-or-light "white" "black"))
     (setq mode-line-end-spaces
           '(:eval (if (display-graphic-p)
-                      (propertize " " 'face '( :height 1.6 ))
+                      (propertize " " 'face '( :height 1.5 ))
                     "-%-")))
     (set-face-background 'region "chocolate2")
 
@@ -2412,6 +2413,7 @@ Keeping track of parenthesis is vital in programming.
 #+BEGIN_SRC emacs-lisp
   (use-package paren
     :custom
+    (show-paren-style 'mixed)
     (show-paren-when-point-inside-paren t)
     (show-paren-when-point-in-periphery t)
     :config
