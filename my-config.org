@@ -104,6 +104,7 @@ See ~early-init.el~ for the base setup.
 #+END_SRC
 
 ** Support for locally cloned ELPA repository
+First, where are my development files located?
 #+BEGIN_SRC emacs-lisp
   (defvar my-project-tree (cl-find-if
                            (lambda (d)
@@ -118,23 +119,39 @@ See ~early-init.el~ for the base setup.
                              "~"))
     "Directory where projects are likely to be found.")
 
+#+END_SRC
+
+Now let's locate development repositories of ELPA packages and
+personal package repositories.
+#+BEGIN_SRC emacs-lisp
   (defun my-elpa-repo (pkgname)
     "Folder containing an ELPA package named PKGNAME."
-    (when-let* ((repo   (expand-file-name "elpa/packages" my-project-tree))
-                (pkgstr (symbol-name pkgname))
-                (pkgdir (file-name-concat repo pkgstr))
-                (pkgel  (file-name-concat pkgdir (concat pkgstr ".el"))))
-               (when (file-exists-p pkgel)
-                   pkgdir)))
+    (my-package-repo pkgname 
+                     (expand-file-name "elpa/packages" my-project-tree)))
 
   (defun my-personal-elpa-repo (pkgname)
     "Folder containing an ELPA package named PKGNAME in this repo."
-    (when-let* ((repo   (expand-file-name "packages" my-init-dir-name))
-                (pkgstr (symbol-name pkgname))
-                (pkgdir (file-name-concat repo pkgstr))
-                (pkgel  (file-name-concat pkgdir (concat pkgstr ".el"))))
-               (when (file-exists-p pkgel)
-                   pkgdir)))
+    (my-package-repo pkgname 
+                     (expand-file-name "packages" my-init-dir-name)))
+
+  (defun my-package-repo (pkgname pkgtree)
+    "Folder containing an ELPA package named PKGNAME."
+    (when-let* ((pkgstr (if (symbolp pkgname)
+                            (symbol-name pkgname)
+                          pkgname))
+                (pkgdir (expand-file-name pkgstr pkgtree))
+                ( (my-package-repo-p pkgdir pkgstr) ))
+      pkgdir))
+
+  (defun my-package-repo-p (pkgdir &optional pkgname)
+    "Is PKGDIR a package repo for PKGNAME?"
+    (let* ((pkgstr (or pkgname (file-name-base pkgdir)))
+           (el    (expand-file-name (concat pkgstr ".el") pkgdir))
+           (pkg   (expand-file-name (concat pkgstr "-pkg.el") pkgdir))
+           (autol (expand-file-name (concat pkgstr "-autoloads.el") pkgdir)))
+      (and (file-exists-p el)
+           (file-exists-p pkg)
+           (file-exists-p autol))))
 
 #+END_SRC
 
