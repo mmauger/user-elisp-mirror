@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Apr 29 00:15:08 EDT 2025>
+#+DATE: <Fri May  2 23:34:18 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -173,43 +173,50 @@ source package definition.  Otherwise, treat it exactly like
     "Add ARGS as `:load-path' if populated."
     (use-package-as-one (symbol-name keyword) args
       (lambda (label arg)
-        (cond
-         ((null args)
-          (when-let* ((repo (my-elpa-repo name-symbol)))
-            (list repo)))
-         ((symbolp args)
-          (when-let* ((repo (my-elpa-repo args)))
-            (list repo)))
-         (t
-          (use-package-normalize-paths label arg))))
-      t))
+        (let ((repo (cond
+                     ((null arg)
+                      (my-elpa-repo name-symbol))
+                     ((symbolp arg)
+                      (my-elpa-repo arg))
+                     ((stringp arg)
+  	            (expand-file-name arg))
+                     ((consp arg)
+                      arg))))
+          (use-package-normalize-paths :my-devel repo)))
+      'allow-empty))
 
 #+END_SRC
 
 **** Handle
-If we have a ~:my-devel~ argument, treat as we would ~:load-path~.
+If we have a ~:my-devel~ argument, treat as we would ~:load-path~. And set
+~:ensure~ to ~nil~.
 #+BEGIN_SRC emacs-lisp
-  (defun use-package-handler/:my-devel (name keyword arg rest state)
-    (when arg
-      (use-package-handler/:load-path name keyword arg rest state)))
+  (defun my-use-package-plist-put (plist prop value set-or-append)
+    "Put a PLIST PROP VALUE by either SET-OR-APPEND to existing value."
+    (let ((new-value (pcase set-or-append
+                       ('set value)
+                       ('append (append value (plist-get plist prop))))))
+      (if (plist-member plist prop)
+          (plist-put plist prop new-value)
+        (append (list prop new-value) plist))))
+
+  (defun use-package-handler/:my-devel (name _keyword arg rest state)
+    (let* ((rest (if arg
+                     (my-use-package-plist-put
+                      (my-use-package-plist-put
+                       rest
+                       :ensure '(nil) 'set)
+                      :load-path arg 'append)
+                   rest)))
+      (use-package-process-keywords name rest nil)))
 
 #+END_SRC
 
 **** Installation
-Insert the ~:devel~ keyword before the ~:load-path~ keyword.
+Insert the ~:my-devel~ keyword before the ~:ensure~ keyword.
 #+BEGIN_SRC emacs-lisp
-  (defun my-insert-use-package-keywords (new-kw before-kw kw-list)
-    "Insert NEW-KW into KW-LIST before the BEFORE-KW entry."
-    (cond
-     ((null kw-list)
-      (list new-kw))
-     ((eq (car kw-list) before-kw)
-      (cons new-kw kw-list))
-     (t
-      (setcdr kw-list (my-insert-use-package-keywords new-kw before-kw (cdr kw-list)))
-      kw-list)))
-
-  (my-insert-use-package-keywords :my-devel :load-path use-package-keywords)
+  (setopt use-package-keywords
+          (use-package-list-insert :my-devel use-package-keywords :ensure))
 
 #+END_SRC
 
@@ -837,6 +844,7 @@ type of file/mode.
 Delete selected text when we type text.
 #+BEGIN_SRC emacs-lisp
   (delete-selection-mode +1)
+
 #+END_SRC
 
 *** Electric Modes
