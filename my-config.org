@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Fri May  2 23:34:18 EDT 2025>
+#+DATE: <Sun May  4 13:51:16 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -186,19 +186,29 @@ If there is no ~:my-devel~ argument, then see if we have a local ELPA
 source package definition.  Otherwise, treat it exactly like
 ~:load-path~ does.
 #+BEGIN_SRC emacs-lisp
+  (defun my-use-package-my-devel (pkgname arg)
+    "Normalize `:my-devel' argument.
+  Is the an ELPA package in my development tree, or a package in one of my
+  repositories?"
+    (cond
+     ((null arg)
+      (or (my-elpa-repo pkgname)
+          (my-personal-elpa-repo pkgname)))
+     ((symbolp arg)
+      (or (my-elpa-repo arg)
+          (my-personal-elpa-repo arg)))
+     ((stringp arg)
+      (or (when-let* ((dir (expand-file-name arg))
+                      ( (my-package-repo-p dir) ))
+            dir)
+          (my-elpa-repo arg)
+          (my-personal-elpa-repo arg)))))
+
   (defun use-package-normalize/:my-devel (name-symbol keyword args)
     "Add ARGS as `:load-path' if populated."
     (use-package-as-one (symbol-name keyword) args
       (lambda (label arg)
-        (let ((repo (cond
-                     ((null arg)
-                      (my-elpa-repo name-symbol))
-                     ((symbolp arg)
-                      (my-elpa-repo arg))
-                     ((stringp arg)
-  	            (expand-file-name arg))
-                     ((consp arg)
-                      arg))))
+        (let ((repo (my-use-package-my-devel name-symbol arg)))
           (use-package-normalize-paths :my-devel repo)))
       'allow-empty))
 
@@ -208,24 +218,18 @@ source package definition.  Otherwise, treat it exactly like
 If we have a ~:my-devel~ argument, treat as we would ~:load-path~. And set
 ~:ensure~ to ~nil~.
 #+BEGIN_SRC emacs-lisp
-  (defun my-use-package-plist-put (plist prop value set-or-append)
-    "Put a PLIST PROP VALUE by either SET-OR-APPEND to existing value."
-    (let ((new-value (pcase set-or-append
-                       ('set value)
-                       ('append (append value (plist-get plist prop))))))
-      (if (plist-member plist prop)
-          (plist-put plist prop new-value)
-        (append (list prop new-value) plist))))
-
   (defun use-package-handler/:my-devel (name _keyword arg rest state)
-    (let* ((rest (if arg
-                     (my-use-package-plist-put
-                      (my-use-package-plist-put
-                       rest
-                       :ensure '(nil) 'set)
-                      :load-path arg 'append)
-                   rest)))
-      (use-package-process-keywords name rest nil)))
+    "Handle `:my-devel' keyword by setting :load-path to ARG and disabling :ensure."
+    (use-package-process-keywords name
+      (if arg
+          (use-package-sort-keywords
+           (plist-put
+            (plist-put
+             rest
+             :load-path arg)
+            :ensure '(nil)))
+        rest)
+      state))
 
 #+END_SRC
 
