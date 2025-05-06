@@ -1,7 +1,7 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Apr 14 18:32:54 EDT 2025>
+#+DATE: <Tue May  6 12:17:58 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -17,9 +17,9 @@ This document describes the web search facility built-in to Emacs so
 that questions can be answered quickly without having to turn to a
 separate browser.
 
-The search will either be done via the built-in EWW browser, or use
-the external =w3m= browser. We can switch between them with a prefix
-argument.
+The search can be done via the built-in EWW browser, the external =w3m=
+browser, if it is installed, or an external browser like Firefox.  We
+can switch between them with a prefix argument.
 
 #+BEGIN_SRC emacs-lisp
   ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
@@ -49,7 +49,10 @@ Lets make sure we have our browsers available.
 #+BEGIN_SRC emacs-lisp
   (require 'url-util)
   (use-package eww :defer t)
-  (use-package w3m :defer t)
+
+  (use-package w3m
+    :defer t
+    :if (executable-find "w3m"))
 
   (use-package browse-url
     :custom
@@ -61,20 +64,38 @@ Lets make sure we have our browsers available.
 Define how to navigate to each browser.
 #+BEGIN_SRC emacs-lisp
   (defvar my-websearch-browser-alist
-    '((eww . eww-browse-url)
-      (w3m . w3m-goto-url)
-      (ext . browse-url-firefox))
+    (delete nil
+            (list
+             '(eww . eww-browse-url)
+             (when (featurep 'w3m)
+               '(w3m . w3m-goto-url))
+             '(ext . browse-url-firefox)))
     "An alist of functions used to invoke each web browser.")
 
 #+END_SRC
 
 And identify the preferred browser
 #+BEGIN_SRC emacs-lisp
-  (defcustom my-websearch-browser 'eww
+  (defcustom my-websearch-browser (if (featurep 'w3m) 'w3m 'eww)
     "Default search browser."
     :type (cons 'choice
                 (mapcar
-                 (lambda (b) `(const :tag ,(format "%s (%s)" (car b) (cdr b)) ,(car b)))
+                 (##let ((key (car %1))
+                         (fcn (cdr %1)))
+                   `(const :tag ,(format "%s (%s)" key fcn) ,key))
+                 my-websearch-browser-alist)))
+
+#+END_SRC
+
+For good measure, let's identify the "alt" browser.
+#+BEGIN_SRC emacs-lisp
+  (defcustom my-websearch-alt-browser 'ext
+    "Alternative search browser."
+    :type (cons 'choice
+                (mapcar
+                 (##let ((key (car %1))
+                         (fcn (cdr %1)))
+                   `(const :tag ,(format "%s (%s)" key fcn) ,key))
                  my-websearch-browser-alist)))
 
 #+END_SRC
@@ -102,7 +123,7 @@ simplify establishing the context of the search.
     '((emacs-lisp-mode        . (t "elisp"))
       (lisp-interaction-mode  . (t "elisp"))
       (shell-mode             . (system-type
-                                 (file-name-nondirectory sh-shell-file)))
+                                 (file-name-base sh-shell-file)))
       (sql-interactive-mode   . ((sql-get-product-feature sql-product :name)
                                  (sql-get-product-feature sql-product :sqli-program)))
       (sql-mode               . ((sql-get-product-feature sql-product :name)))
@@ -116,13 +137,13 @@ simplify establishing the context of the search.
 
 *** Get search prefix in different modes
 #+BEGIN_SRC emacs-lisp
-  (defun my-websearch-get-mode-context (&rest context)
+  (defun my-websearch-get-mode-context (&optional context)
     "Set the WebSearch context based on the CONTEXT items."
     (let* ((mode-context (or context
-  			   (cdar (seq-filter #'identity
-  					     (mapcar
-  					      (##assq %1 my-websearch-mode-context-alist)
-  					      (derived-mode-all-parents major-mode))))
+  			   (cdar (delete nil
+  					 (mapcar
+  					  (##assq %1 my-websearch-mode-context-alist)
+  					  (derived-mode-all-parents major-mode))))
   			   '(t)))
   	 (eval-context (flatten-list
   			(mapcar #'eval
@@ -145,7 +166,7 @@ simplify establishing the context of the search.
 #+BEGIN_SRC emacs-lisp
   (defvar my-websearch-history nil "Web Search History")
 
-  (defun my-websearch-ask-query (&rest context)
+  (defun my-websearch-ask-query (&optional context)
     "Prompt the user for a query string."
     (let* ((ctx (my-websearch-get-mode-context context))
            (ival (when (and ctx (not (string-empty-p ctx)))
@@ -160,11 +181,11 @@ simplify establishing the context of the search.
 #+BEGIN_SRC emacs-lisp
   (defun my-websearch-choose-browser (&optional use-alt-browser)
     "Select a browser based on USE-ALT-BROWSER."
-    (cl-flet ((neq (x y) (not (eq x y))))
-      (cdr
-       (assoc my-websearch-browser
-              my-websearch-browser-alist
-              (if use-alt-browser #'neq #'eq)))))
+    (cdr
+     (assoc (if use-alt-browser
+                my-websearch-alt-browser
+              my-websearch-browser)
+            my-websearch-browser-alist)))
 
 #+END_SRC
 
