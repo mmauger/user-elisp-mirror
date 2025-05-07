@@ -132,21 +132,25 @@ function link_elisp { # name
 ## ########################################
 
 ## Tangle .org files
-cd "${PDIR}"
-for MYORG in my-*.org; do
-    tangle-core "${MYORG}"
-done
+if type emacs; then
+    cd "${PDIR}"
+    for MYORG in my-*.org; do
+        tangle-core "${MYORG}"
+    done
+fi
 
 ## Personal Packages
 
-cd "${PDIR}/packages"
-declare -a PKGS
-mapfile -t PKGS < <( find . -maxdepth 1 -type d -exec basename '{}' ';' \
-                         | sed -e '/^[.]$/d' \
-			 | sort )
-for P in "${PKGS[@]}"; do
-    compile-package "${P}"
-done
+if type emacs; then
+    cd "${PDIR}/packages"
+    declare -a PKGS
+    mapfile -t PKGS < <( find . -maxdepth 1 -type d -exec basename '{}' ';' \
+                             | sed -e '/^[.]$/d' \
+			     | sort )
+    for P in "${PKGS[@]}"; do
+        compile-package "${P}"
+    done
+fi
 
 ## Link init/early-init.el
 
