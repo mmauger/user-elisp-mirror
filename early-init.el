@@ -31,8 +31,8 @@
 ;; Enable debugging during boot if requested
 (unless (string= (or (getenv "MY_EMACS_DEBUG_INIT") "") "")
   (setq debug-on-error t
-        debug-on-quit t)
-  (message "📜 Debugging enabled"))
+        debug-on-quit  t)
+  (message "\N{Eyes} Debug-Init Enabled"))
 
 ;; Make sure we don't loose any messages
 (setq messages-buffer-max-lines t)
@@ -57,18 +57,18 @@
 (mapc
  (lambda (package-entry)
    (add-to-list 'package-archives package-entry t))
- '(("melpa-dev" . "https://melpa.org/packages/") ; usually melpa
-   ("melpa"     . "https://stable.melpa.org/packages/"))) ; usually melpa-stable
+ '(("melpa-dev" . "https://melpa.org/packages/")           ; usually melpa
+   ("melpa"     . "https://stable.melpa.org/packages/")))  ; usually melpa-stable
 
-(setq package-archive-priorities '(("gnu" . 100)
-                                   ("nongnu" . 80)
-                                   ("melpa" . 20)
-                                   ("melpa-dev" . 10)))
+(setopt package-archive-priorities '(("gnu"        . 100)
+                                     ("nongnu"     .  80)
+                                     ("melpa"      .  20)
+                                     ("melpa-dev"  .  10)))
 
 ;; Do not restore existing packages--start fresh
 (setopt package-enable-at-startup nil
         package-selected-packages nil
-        package-load-list '(all))
+        package-load-list         nil)
 
 (provide 'early-init)
 ;;; early-init.el ends here
