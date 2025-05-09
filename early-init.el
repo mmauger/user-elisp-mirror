@@ -67,8 +67,7 @@
 
 ;; Do not restore existing packages--start fresh
 (setopt package-enable-at-startup nil
-        package-selected-packages nil
-        package-load-list         nil)
+        package-selected-packages nil)
 
 (provide 'early-init)
 ;;; early-init.el ends here
