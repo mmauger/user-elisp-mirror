@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sun May  4 13:51:16 EDT 2025>
+#+DATE: <Wed May  7 16:33:59 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -2645,7 +2645,7 @@ we do that for the established projects. Clone the git repository if requested.
       (if repo-url
           (message "make-project: %s"
                    (with-temp-buffer
-                     (apply #'call-process "git" nil nil t git-clone)
+                     (apply #'call-process "git" nil t t git-clone)
                      (buffer-string)))
         (make-directory proj-root t)
         (let ((default-directory proj-root)
