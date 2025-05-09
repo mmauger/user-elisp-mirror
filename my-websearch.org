@@ -1,7 +1,7 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue May  6 12:17:58 EDT 2025>
+#+DATE: <Thu May  8 22:34:58 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -42,6 +42,7 @@ can switch between them with a prefix argument.
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-lib)
 
+  (require 'llama)
 #+END_SRC
 
 ** Selection of web browser
@@ -67,7 +68,7 @@ Define how to navigate to each browser.
     (delete nil
             (list
              '(eww . eww-browse-url)
-             (when (featurep 'w3m)
+             (when (functionp 'w3m-goto-url)
                '(w3m . w3m-goto-url))
              '(ext . browse-url-firefox)))
     "An alist of functions used to invoke each web browser.")
@@ -76,7 +77,10 @@ Define how to navigate to each browser.
 
 And identify the preferred browser
 #+BEGIN_SRC emacs-lisp
-  (defcustom my-websearch-browser (if (featurep 'w3m) 'w3m 'eww)
+  (defcustom my-websearch-browser
+    (if (memq 'w3m (mapcar #'car my-websearch-browser-alist))
+        'w3m
+      'eww)
     "Default search browser."
     :type (cons 'choice
                 (mapcar
