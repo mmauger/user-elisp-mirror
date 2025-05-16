@@ -1422,10 +1422,24 @@ First we need to simplify selecting an available font family.
 *** Format a Font Name
 Format a family and size into a GNOME style font name.
 #+BEGIN_SRC emacs-lisp
-  (defun my-font-name (name size)
-    "Return a GNOME style font specification"
-    (when name
-      (format "%s %d" name size)))
+  (defun my-gnome-face (font-setting)
+    "Return GNOME font face for FONT-SETTING."
+    (when font-setting
+      (let* ((status nil)
+             (spec (process-lines-handling-status
+                    "gsettings"
+                    (lambda (sts) (unless (zerop sts)
+                               (setq status sts)))
+                    "get" "org.gnome.desktop.interface" font-setting)))
+        (unless status
+          (string-trim (car spec) "['\"]" "\\([\s][[:digit:].]\\{1,\\}\\)?['\"]")))))
+
+  (defun my-font-name (name size &optional gnome-setting)
+    "Return a GNOME style font specification."
+    (when size
+      (format "%s %d"
+              (or (my-gnome-face gnome-setting) name)
+              size)))
 
 #+END_SRC
 
@@ -1552,11 +1566,13 @@ characters; This and the =fixed-font= should be compatible.
           (fixed-name
            (my-font-name
             (my-fixed-font-family frame)
-            (1- my-font-size)))
+            (1- my-font-size)
+            "monospace-font-name"))
           (variable-name
            (my-font-name
             (my-variable-font-family frame)
-            (1- my-font-size))))
+            (1- my-font-size)
+            "font-name")))
       (when default-name
         (set-face-font 'default default-name frame))
       (when fixed-name
