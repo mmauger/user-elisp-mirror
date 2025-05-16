@@ -146,31 +146,41 @@ personal package repositories.
   (defun my-package-repo-p (pkgdir &optional pkgname)
     "Is PKGDIR a package repo for PKGNAME?"
     (let* ((pkgstr (or pkgname (file-name-base pkgdir)))
-           (el    (expand-file-name (concat pkgstr ".el") pkgdir))
-           (pkg   (expand-file-name (concat pkgstr "-pkg.el") pkgdir))
-           (autol (expand-file-name (concat pkgstr "-autoloads.el") pkgdir)))
-      (and (file-exists-p el)
-           (file-exists-p pkg)
-           (file-exists-p autol))))
+           (el    (expand-file-name (concat pkgstr ".el") pkgdir)))
+      (file-exists-p el)))
 
 #+END_SRC
 
 ** Enable =use-package=
+*** Diminish or Delight
+Diminish has some gaps in it's implementation, for which I have
+submitted a bug report and a patch to fix it.
 #+BEGIN_SRC emacs-lisp
-  ;; load my bugfix for diminish anti-feature
-  ;; mailto:77446@debbugs.gnu.org
-  ;; https://debbugs.gnu.org/cgi/bugreport.cgi?bug=77446
-  (if-let* ((diminish-pkg (my-elpa-repo 'diminish)))
-      (load-file (file-name-concat diminish-pkg "diminish.el"))
-    (package-install 'diminish))
+  ;; ;; load my bugfix for diminish anti-feature
+  ;; ;; mailto:77446@debbugs.gnu.org
+  ;; ;; https://debbugs.gnu.org/cgi/bugreport.cgi?bug=77446
+  ;; (if-let* ((diminish-pkg (my-elpa-repo 'diminish)))
+  ;;     (load-file (file-name-concat diminish-pkg "diminish.el"))
+  ;;   (package-install 'diminish))
+#+END_SRC
 
+Delight is a newer version that seems to work better.
+#+BEGIN_SRC emacs-lisp
+  (package-install 'delight)
+
+#+END_SRC
+
+*** Load ~use-package~ and ensure packages are installed
+See =early-init.el= for how we force packages to be explicitly invoked
+within the configuration rather than just refreshing what was loaded
+during previous sessions.
+#+BEGIN_SRC emacs-lisp
   ;; Make sure use-package is available
-  (unless (package-installed-p 'use-package)
-     (package-install 'use-package))
+  (package-install 'use-package)
 
   (require 'use-package)
   (require 'use-package-ensure)
-  (setopt use-package-always-ensure t)
+  (setopt use-package-always-ensure t) ;; since most packages come from ELPA et al.
 
 #+END_SRC
 
@@ -1707,9 +1717,10 @@ makes LSP packages available on demand.
 Display documentation where it is available.
 #+BEGIN_SRC emacs-lisp
   (use-package eldoc
-    :diminish nil
+    :delight
+    :custom
+    (eldoc-documentation-strategy #'eldoc-documentation-enthusiast)
     :init
-    (setq eldoc-documentation-strategy #'eldoc-documentation-enthusiast)
     (global-eldoc-mode +1))
 
 #+END_SRC
@@ -1732,7 +1743,7 @@ Display documentation where it is available.
 Display help information about functions while you program.
 #+BEGIN_SRC emacs-lisp
   (use-package which-func
-    :diminish (which-function-mode . nil)
+    :delight (which-function-mode . nil)
     :config
     (which-function-mode +1))
 
@@ -1741,7 +1752,7 @@ Display help information about functions while you program.
 ** Which Key
 #+BEGIN_SRC emacs-lisp
   (use-package which-key
-    :diminish nil
+    :delight
     :custom
     ; (which-key-lighter "")
     (which-key-sort-order 'which-key-description-order)
@@ -1753,7 +1764,7 @@ Display help information about functions while you program.
 Use a posframe if available
 #+BEGIN_SRC emacs-lisp
   (use-package which-key-posframe
-    :diminish nil
+    :delight
     :after (which-key posframe)
     :custom
     (which-key-posframe-poshandler my-posframe-poshandler)
@@ -1811,13 +1822,12 @@ Completing Read (Multiple)
 
 #+END_SRC
 
-
 ** Shell Elisp (shelisp)
 Yep, I had my hand in this one.
 #+BEGIN_SRC emacs-lisp
   (use-package shelisp
     :my-devel
-    :diminish " \N{Ornate Left Parenthesis}\N{Greek Small Letter Lambda}\N{Ornate Right Parenthesis}"
+    :delight " \N{Ornate Left Parenthesis}\N{Greek Small Letter Lambda}\N{Ornate Right Parenthesis}"
     :hook
     (shell-mode term-mode vterm-mode))
 
@@ -1835,7 +1845,7 @@ Yep, another one
 ** Flyspell
 #+BEGIN_SRC emacs-lisp
   (use-package flyspell
-    :diminish nil
+    :delight
     :hook
     (text-mode . flyspell-mode)
     (prog-mode . flyspell-prog-mode))
@@ -1892,7 +1902,7 @@ Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
   (use-package annotate
     :disabled
-    :diminish nil
+    :delight
     :custom
     (annotate-annotation-max-size-not-place-new-line 45)
     ;; :config
@@ -1937,9 +1947,8 @@ Leave ethereal notes in files.
 Detect errors in LISP code as you type.
 #+BEGIN_SRC emacs-lisp
   (use-package flylisp
-    :diminish nil
-    :hook
-    (emacs-lisp-mode))
+    :delight
+    :hook (emacs-lisp-mode))
 
 #+END_SRC
 
@@ -2009,7 +2018,9 @@ KLUDGE)
 
 #+BEGIN_SRC emacs-lisp
   (use-package fic-mode
-    :diminish nil
+    :delight
+    :custom
+    (fic-highlighted-words '("FIXME" "TODO" "BUG" "KLUDGE"))
     :config
     (my-copy-face 'warning 'fic-face)
     :hook (prog-mode))
@@ -2027,7 +2038,7 @@ simulate the embedded commas.
 
 #+BEGIN_SRC emacs-lisp
   (use-package num3-mode
-    :diminish nil
+    :delight
     :init
     (defun my-num3-set-face (frame)
       "Set up num3 face color."
@@ -2046,7 +2057,7 @@ simulate the embedded commas.
 ** Highlight Quoted Symbols
 #+BEGIN_SRC emacs-lisp
   (use-package highlight-quoted
-    :diminish nil
+    :delight
     :hook (emacs-lisp-mode))
 
 #+END_SRC
@@ -2268,7 +2279,7 @@ simulate the embedded commas.
 Narrow dired to match filter
 #+BEGIN_SRC emacs-lisp
   (use-package dired-narrow
-    :diminish nil
+    :delight
     :bind ( :map dired-mode-map
             ("/" . dired-narrow) ))
 
@@ -2277,7 +2288,7 @@ Narrow dired to match filter
 ** Dash library
 #+BEGIN_SRC emacs-lisp
   (use-package dash
-    :diminish (dash-fontify-mode . nil)
+    :delight (dash-fontify-mode . nil)
     :config
     (global-dash-fontify-mode +1))
 
@@ -2314,11 +2325,10 @@ Narrow dired to match filter
 ** Expand existing region
 #+BEGIN_SRC emacs-lisp
   (use-package expand-region
-    :diminish nil
+    :delight
     :bind ("C-=" . er/expand-region))
 
 #+END_SRC
-
 ** BASH Completion
 #+BEGIN_SRC emacs-lisp
   (use-package bash-completion

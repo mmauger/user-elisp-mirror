@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Mar 26 17:07:20 EDT 2025>
+#+DATE: <Mon May 12 21:14:11 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -149,7 +149,7 @@ Mini-Buffer Actions Rooted in Keymaps
 Completion of programming names
 #+BEGIN_SRC emacs-lisp
   (use-package company
-    :diminish nil
+    :delight
     :init
     (require 'company-dabbrev)
     (require 'company-etags)
@@ -320,7 +320,7 @@ Use posframe if available.
 ** Completion Preview
 #+BEGIN_SRC emacs-lisp
   (use-package completion-preview
-    :diminish nil
+    :delight
     :init
     (global-completion-preview-mode +1))
 

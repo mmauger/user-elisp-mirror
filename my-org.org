@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Tue Apr 29 13:04:15 EDT 2025]
+#+DATE: [Thu May 15 22:58:53 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -42,13 +42,13 @@ literate code for processing.
 #+END_SRC
 
 ** Baseline config
-
 #+BEGIN_SRC emacs-lisp
   ;; We know org has been loaded
   (setopt org-hide-emphasis-markers t
           org-confirm-babel-evaluate nil
           org-use-sub-superscripts nil
           org-pretty-entities-include-sub-superscripts t
+          org-fontify-quote-and-verse-blocks t
           org-ellipsis " …"
 
           ;; editting config
@@ -203,7 +203,7 @@ it is tangled whenever the file is saved.
 
 #+BEGIN_SRC emacs-lisp
   (use-package org-auto-tangle
-    :diminish nil
+    :delight
     :vc (:url "https://github.com/yilkalargaw/org-auto-tangle")
     :custom
     (org-auto-tangle-default nil)
