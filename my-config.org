@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed May  7 16:33:59 EDT 2025>
+#+DATE: <Thu May 15 23:33:52 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -91,6 +91,7 @@ previously installed packages but we do refresh the list of local
 locations where the packages were installed to so that we can avoid
 an unnecessary repeated download.
 
+
 * Package Manager
 ** Initialize packages for startup
 See ~early-init.el~ for the base setup.
@@ -126,7 +127,7 @@ personal package repositories.
 #+BEGIN_SRC emacs-lisp
   (defun my-elpa-repo (pkgname)
     "Folder containing an ELPA package named PKGNAME."
-    (my-package-repo pkgname 
+    (my-package-repo pkgname
                      (expand-file-name "elpa/packages" my-project-tree)))
 
   (defun my-personal-elpa-repo (pkgname)
@@ -202,17 +203,17 @@ source package definition.  Otherwise, treat it exactly like
   repositories?"
     (cond
      ((null arg)
-      (or (my-elpa-repo pkgname)
-          (my-personal-elpa-repo pkgname)))
+      (or (my-personal-elpa-repo pkgname)
+          (my-elpa-repo pkgname)))
      ((symbolp arg)
-      (or (my-elpa-repo arg)
-          (my-personal-elpa-repo arg)))
+      (or (my-personal-elpa-repo arg)
+          (my-elpa-repo arg)))
      ((stringp arg)
       (or (when-let* ((dir (expand-file-name arg))
                       ( (my-package-repo-p dir) ))
             dir)
-          (my-elpa-repo arg)
-          (my-personal-elpa-repo arg)))))
+          (my-personal-elpa-repo arg)
+          (my-elpa-repo arg)))))
 
   (defun use-package-normalize/:my-devel (name-symbol keyword args)
     "Add ARGS as `:load-path' if populated."
@@ -229,22 +230,22 @@ If we have a ~:my-devel~ argument, treat as we would ~:load-path~. And set
 ~:ensure~ to ~nil~.
 #+BEGIN_SRC emacs-lisp
   (defun use-package-handler/:my-devel (name _keyword arg rest state)
-    "Handle `:my-devel' keyword by setting :load-path to ARG and disabling :ensure."
+    "Handle `:my-devel' keyword by setting :load-path to ARG and enabling :vc."
     (use-package-process-keywords name
       (if arg
           (use-package-sort-keywords
            (plist-put
             (plist-put
-             rest
-             :load-path arg)
-            :ensure '(nil)))
+              rest
+              :load-path arg)
+             :vc t))
         rest)
       state))
 
 #+END_SRC
 
 **** Installation
-Insert the ~:my-devel~ keyword before the ~:ensure~ keyword.
+Insert the ~:my-devel~ keyword before the ~:ensure~ (and ~:vc~) keyword.
 #+BEGIN_SRC emacs-lisp
   (setopt use-package-keywords
           (use-package-list-insert :my-devel use-package-keywords :ensure))
@@ -278,7 +279,7 @@ configuration and removed from the custom file.
 #+END_SRC
 
 ** Llama
-Add ~##~ syntax.
+Add ~##~ syntax to emulate ~(lambda (%1 ...) )~ expressions.
 #+BEGIN_SRC emacs-lisp
   (use-package llama
     :config
@@ -327,13 +328,10 @@ The ~eyespy~ module implements this with the macro named 👀
 
 #+BEGIN_SRC emacs-lisp
   (use-package eyespy
-    :load-path (lambda () (my-personal-elpa-repo 'eyespy))
-    :ensure nil :demand
+    :my-devel
     :custom
     (eyespy-caller-matchers '("^my-" "^[xyz]\\{2\\}-" "^xyzxx-"))
-    :bind ( :map emacs-lisp-mode-map
-            ([?\C-c ?E] . #'eyespy-insert)
-            :map lisp-interaction-mode-map
+    :bind ( :map lisp-mode-shared-map
             ([?\C-c ?E] . #'eyespy-insert) ))
 
 #+END_SRC
@@ -728,7 +726,6 @@ Skip the initial splash screen.
 
 #+END_SRC
 
-
 ** Functional behavior
 *** Lock files
 Disable the creation of lock files (~#filename#~)
@@ -813,7 +810,6 @@ with it.
   (add-hook 'write-file-functions #'my-cleanup-file-on-write)
 
 #+END_SRC
-
 
 ** Editing behavior
 *** Expert Mode
@@ -959,7 +955,6 @@ In ~*​scratch*~ buffer:
             ([remap eval-print-last-sexp] . #'my-eval-print-last-expr)))
 
 #+END_SRC
-
 
 ** Personalized key bindings
 *** Base global keys
@@ -1372,7 +1367,6 @@ Tab bar theme
 
 #+END_SRC
 
-
 ** Fringe (tilde)
 Add tilde in the fringe for all lines after the last line of a buffer.
 #+BEGIN_SRC emacs-lisp
@@ -1404,7 +1398,6 @@ Add tilde in the fringe for all lines after the last line of a buffer.
   (fringe-mode 15)
 
 #+END_SRC
-
 
 ** Font selection
 
@@ -1589,7 +1582,6 @@ Configure each frame
 
 #+END_SRC
 
-
 ** Casual
 Transient based UI to existing Emacs features.
 
@@ -1681,7 +1673,6 @@ Transient based UI to existing Emacs features.
     :after (bookmark))
 
 #+END_SRC
-
 
 ** Tree Sitter
 Tree Sitter has become an important feature for Emacs starting with
@@ -1928,7 +1919,7 @@ Leave ethereal notes in files.
 
 #+END_SRC
 
-** COMMENT Parenthesis editing
+** Parenthesis editing
 #+BEGIN_SRC emacs-lisp
   (use-package paredit
     :disabled
@@ -1939,6 +1930,7 @@ Leave ethereal notes in files.
 
 #+BEGIN_SRC emacs-lisp
   (use-package paredit-everywhere
+    :disabled
     :after paredit
     :hook (prog-mode))
 
@@ -1949,13 +1941,13 @@ Leave ethereal notes in files.
   (use-package flycheck
     :custom
     (flycheck-mode-line-prefix " ☑")
-    :init
+    :preface
     (defun my-org-flycheck-setup ()
       (setq-local flycheck-disabled-checkers
                   (append '(emacs-lisp-checkdoc) flycheck-disabled-checkers)))
+    (add-hook 'org-src-mode-hook #'my-org-flycheck-setup)
     :config
-    (global-flycheck-mode +1)
-    (add-hook 'org-src-mode-hook #'my-org-flycheck-setup))
+    (global-flycheck-mode +1))
 
 #+END_SRC
 
@@ -2009,9 +2001,7 @@ Organize the window reasonably for the current frame.
 ** CSV
 #+BEGIN_SRC emacs-lisp
   (use-package csv-mode
-    :init
-    (setq csv-align-padding 0)
-
+    :preface
     (defun my-csv-buffer-config ()
       "Set local configuration."
       (setq-local buffer-invisibility-spec nil)
@@ -2022,7 +2012,8 @@ Organize the window reasonably for the current frame.
                     ("\\.psv" "[|]")
                     (_ (or csv-separator-regexp "[,|\t]"))))
       (setq mode-name (concat "CSV" csv-separator-regexp)))
-
+    :custom
+    (csv-align-padding 0)
     :hook (csv-mode . my-csv-buffer-config)
     :mode "\\.[ctp]sv\\'")
 
