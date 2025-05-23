@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Apr 21 14:18:05 EDT 2025>
+#+DATE: <Wed May 21 18:44:40 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -66,7 +66,7 @@ Display a summary of what's going on
       (with-temp-buffer
         (insert
          (string-replace "Sunrise" "\N{Sun with Face}"
-                         (string-replace "sunset" "\N{Last Quarter Moon with Face}"
+                         (string-replace "sunset" "\N{Crescent Moon}"
                                          (solar-sunrise-sunset-string today)))
          ?\n ?\n)
         (setq top-of-cal (point))
@@ -166,10 +166,14 @@ Get the Lunar phase
     (when-let* ((mm    (nth 0 date))
                 (dd    (nth 1 date))
                 (yyyy  (nth 2 date))
-                (lunar-phase-names '("\N{New Moon with Face}"
-                                     "\N{First Quarter Moon with Face}"
-                                     "\N{Full Moon with Face}"
-                                     "\N{Last Quarter Moon with Face}"))
+                ;; (lunar-phase-names '("\N{New Moon with Face}"
+                ;;                      "\N{First Quarter Moon with Face}"
+                ;;                      "\N{Full Moon with Face}"
+                ;;                      "\N{Last Quarter Moon with Face}"))
+                (lunar-phase-names '("\N{New Moon Symbol}"
+                                     "\N{First Quarter Moon Symbol}"
+                                     "\N{Full Moon Symbol}"
+                                     "\N{Last Quarter Moon Symbol}"))
                 (lunar (assoc date (lunar-phase-list mm yyyy))))
       (string-trim
        (concat
@@ -530,27 +534,30 @@ is an "UV Alert" issued (what "UV Alert" means we do not yet know).
                              (format "ZIP/%s" my-location-zip)
                            (format "CITY/%s/STATE/%s" my-location-city my-location-state))
                          "/JSON"))))
-      (if (and uvi ;; data is a one element array with a dictionary within it
-               (consp uvi)
-               (consp (car uvi))
-               (not (cdr uvi)))
-          (let-alist (car uvi)
-            (let* ((time (date-to-time .DATE))
-                   (dt   (decode-time time))
-                   (uv-date (list
-                             (decoded-time-month dt)
-                             (decoded-time-day dt)
-                             (decoded-time-year dt)))
-                   (uv-index (string-to-number .UV_INDEX)))
-              (if (equal uv-date date)
-                  (list
-                   :uv-index uv-index
-                   :uv-alert (string-to-number .UV_ALERT)
-                   :uv-color (=uv-color uv-index))
-                ;; (message "my-eshell-today--get-uv-data: UV Index data for %S is not available; got %s" date .DATE)
-                nil)))
-        (message "my-eshell-today--get-uv-data: UV Index is not available or badly formed: %S." uvi)
-        nil)))
+      (if uvi
+          (if (and (consp uvi) ;; data is a one element array with a dictionary within it
+                   (consp (car uvi))
+                   (not (cdr uvi)))
+              (if (not (eq 'error (caar uvi)))
+                  (let-alist (car uvi)
+                    (let* ((time (date-to-time .DATE))
+                           (dt   (decode-time time))
+                           (uv-date (list
+                                     (decoded-time-month dt)
+                                     (decoded-time-day dt)
+                                     (decoded-time-year dt)))
+                           (uv-index (string-to-number .UV_INDEX)))
+                      (if (equal uv-date date)
+                          (list
+                           :uv-index uv-index
+                           :uv-alert (string-to-number .UV_ALERT)
+                           :uv-color (=uv-color uv-index))
+                        ;; (message "my-eshell-today--get-uv-data: UV Index data for %S is not available; got %s" date .DATE)
+                        nil)))
+                (message "my-eshell-today--get-uv-data: %s" (cdar uvi)))
+            (message "my-eshell-today--get-uv-data: UV Index is not available or badly formed: %S." uvi))
+        (message "my-eshell-today--get-uv-data: no data found."))
+    nil))
 
 #+END_SRC
 
