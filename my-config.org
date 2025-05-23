@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu May 15 23:33:52 EDT 2025>
+#+DATE: <Wed May 21 23:14:41 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -1976,8 +1976,11 @@ Organize the window reasonably for the current frame.
         (split-window-vertically)))))
 
   (with-eval-after-load 'ediff-wind
-    (setq-default ediff-window-setup-function #'ediff-setup-windows-plain
-                  ediff-split-window-function #'my-ediff-split-window))
+    (setopt ediff-window-setup-function #'ediff-setup-windows-plain
+            ediff-split-window-function #'my-ediff-split-window))
+
+  (with-eval-after-load 'ediff-init
+    (setopt ediff-keep-variants nil))
 
 #+END_SRC
 
