@@ -1,0 +1,32 @@
+#+TITLE: Yow
+
+#+DATE: [Wed Jul  2 18:34:15 EDT 2025]
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+* Yow Files (Zippy the Pinhead)
+Support for Zippy non-sequiturs was dropped by Emacs after version
+21.3 (March 2003) due to lack of Copyright access. The list of
+Zippyisms was replaced by a single complaint:
+#+begin_quote
+Yow!  Legally-imposed CULTURE-reduction is CABBAGE-BRAINED!
+#+end_quote
+And all support for Zippy/Yow was removed in Emacs 29.1 (July 2023).
+
+The ~yow.lines~ and ~yow.el~ in this repository were taken from the
+official GNU Emacs GIT repository by the following commands:
+#+BEGIN_SRC sh
+  git -C <local-emacs-clone> show refs/tags/emacs-29.1:lisp/obsolete/yow.el > yow.el
+  git -C <local-emacs-clone> show refs/tags/emacs-21.3:etc/yow.lines        > yow.lines
+#+END_SRC
+
+* Use Yow
+To use the ~yow~ package, do the following:
+#+BEGIN_SRC emacs-lisp
+  (use-package yow
+    :ensure nil)
+
+#+END_SRC
