@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed May 21 23:14:41 EDT 2025>
+#+DATE: <Wed Jul  2 19:04:48 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -1845,7 +1845,6 @@ Yep, I had my hand in this one.
 Yep, another one
 #+BEGIN_SRC emacs-lisp
   (use-package greenbar
-    :my-devel
     :hook (comint-mode))
 
 #+END_SRC
@@ -2872,7 +2871,7 @@ Or, ~eshell~ within a project
 **** Shell Set-up
 #+BEGIN_SRC emacs-lisp
   (defun my-comint-filter-common-commands (str)
-    (not (or (string-match "\\`\\s *\\'" str)
+    (not (or (string-match-p (rx bos (1+ space)) str)
              (member str '("exit" "pwd" "ll" "ls")))))
 
   (defun my-shell-setup ()
@@ -2929,6 +2928,7 @@ Or, ~eshell~ within a project
 
 #+END_SRC
 
+Is this the buffer we are looking for?
 #+BEGIN_SRC emacs-lisp
   (defun my-switch-to-p (buf prefix modes &optional local-var value)
     "Does BUF match PREFIX and in one of MODES (and LOCAL-VAR has VALUE)?"
@@ -3288,18 +3288,19 @@ version 2.0.9 which is lacking support in Geiser.
     :config
     ;; "guile" is already in the list, add "guileN.M"
     (push `(,(rx "guile" (1+ digit) (optional ?. (1+ digit))) . scheme-mode)
-          interpreter-mode-alist))
+          interpreter-mode-alist)
 
-  (define-auto-insert
-    'scheme-mode
-    '(nil
-      "#! /usr/bin/env -S " (file-name-nondirectory geiser-guile-binary) " \\\\" ?\n
-      "--no-auto-compile -e main -s" ?\n
-      "!#" ?\n
-      ?\n
-      "(define (main args)" ?\n
-      "  )" ?\n
-      ))
+    :preface
+    (define-auto-insert
+      'scheme-mode
+      '(nil
+        "#! /usr/bin/env -S " (file-name-nondirectory geiser-guile-binary) " \\\\" ?\n
+        "--no-auto-compile -e main -s" ?\n
+        "!#" ?\n
+        ?\n
+        "(define (main args)" ?\n
+        "  )" ?\n
+        )))
 
 #+END_SRC
 
