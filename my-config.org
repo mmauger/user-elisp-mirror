@@ -1143,15 +1143,16 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 *** Copy filename to the kill ring
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
+    :preface
     (defun my-copy-file-name-to-kill-ring (&optional buffer)
       "Copy the filename associated with BUFFER to the kill ring."
       (interactive)
       (if-let* ((filen (buffer-file-name buffer))
                 (basen (abbreviate-file-name filen)))
-          (kill-new basen)
-        (user-error "No file attached to this buffer"))
-      (message "Copied %S to clipboard." basen))
+          (progn
+            (kill-new basen)
+            (message "Copied %S to clipboard." basen))
+        (user-error "No file attached to this buffer")))
 
     :bind
     ( :map ctl-x-map
