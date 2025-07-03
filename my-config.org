@@ -3082,6 +3082,16 @@ Language Server Protocol support.
 
 #+END_SRC
 
+** Yow
+Hello, Zippy the PinHead!!
+#+BEGIN_SRC emacs-lisp
+  (use-package yow
+    :ensure nil
+    :custom
+    (yow-file (locate-library "yow.lines")))
+
+#+END_SRC
+
 ** Liquibase
 Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
