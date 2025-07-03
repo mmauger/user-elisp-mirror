@@ -3160,11 +3160,11 @@ Liquibase uses SQL scripts to apply changes to a database.
           diary-list-include-blanks t)
     :config
     (add-hook 'calendar-today-visible-hook #'calendar-mark-today)
-    (add-hook 'calendar-move-hook (##diary-view-entries 1)))
+    (add-hook 'calendar-move-hook (##diary-view-entries 1))
 
-  (setq calendar-view-diary-initially-flag t
-        diary-number-of-entries [0 2 2 2 2 4 1]
-        diary-display-function #'diary-fancy-display)
+    (setopt calendar-view-diary-initially-flag t
+            diary-number-of-entries [2 2 2 2 2 4 2]
+            diary-display-function #'diary-fancy-display))
 
 #+END_SRC
 
@@ -3178,19 +3178,23 @@ Liquibase uses SQL scripts to apply changes to a database.
     (let* ((new-diary-file-name (concat diary-name ".diary"))
            (new-diary-file (file-name-concat (file-name-directory diary-file)
                                              new-diary-file-name))
-           (new-diary-buffer (find-file new-diary-file))
-           (inhibit-message t)
-           import-err)
-      (with-current-buffer new-diary-buffer
+           (inhibit-message t))
+      (with-current-buffer (find-file new-diary-file)
         (erase-buffer)
         (save-buffer 0)
         (kill-buffer))
       (with-temp-buffer
         (insert-file-contents (url-file-local-copy (apply #'concat cloud-ics params)))
-        (setq import-err (icalendar-import-buffer new-diary-file t)))
-      ;; TODO Insert #include in the diary-file for this imported file
-      (unless import-err
-        (pop-to-buffer "*icalendar-errors*" t)))
+        (if (icalendar-import-buffer new-diary-file t)
+            (with-current-buffer (find-file new-diary-file)
+              (my-calendar-adjust-anniversary-dates)
+              (my-calendar-add-anniversary-years "\N{Birthday Cake}" "%dyo")
+              (my-calendar-add-anniversary-years "\N{Party Popper}" "%d%s")
+              (my-calendar-add-anniversary-years "\N{Party Popper}\N{No Entry Sign}" "%d%s")
+              (my-calendar-add-anniversary-years "\N{Headstone}" "%dyr")
+              (save-buffer)
+              (bury-buffer))
+          (pop-to-buffer "*icalendar-errors*" t))))
     (message "Fetching the %s calendar...done" diary-name))
 
 #+END_SRC
@@ -3200,9 +3204,59 @@ Liquibase uses SQL scripts to apply changes to a database.
       "Fetch cloud calendar diary entries."
       (interactive)
       (mapc (lambda (c) (apply #'my-import-calendar c)) my-cloud-calendars))
-  ;; TODO Do we have to refresh the diary after the import?
 
   (add-hook 'calendar-mode-hook #'my-refresh-calendar-diary)
+
+#+END_SRC
+
+**** Adjust anniversary year
+For =diary-anniversary= entries imported from a cloud service, the cloud
+service may artificially limit the start year in its own calendar
+(i.e., to the Unix epoch).  For those entries, if the description
+contains the year within parenthesis at the end of the description,
+that year is used to update the anniversary year.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-calendar-adjust-anniversary-dates ()
+    "Adjust year component of `diary-anniversary' entries, if we can."
+    (goto-char (point-min))
+    (let ((anniv-re (rx bol
+                        "%%"
+                        "(diary-anniversary"
+                        (1+ space) (** 1 2 digit)
+                        (1+ space) (** 1 2 digit)
+                        (1+ space) (group-n 1 (= 4 digit))
+                        ")"
+                        (1+ nonl)
+                        "(" (group-n 2 (= 4 digit)) ")"
+                        eol)))
+      (while (re-search-forward anniv-re nil t)
+        (let ((cloud-year (string-to-number (match-string 1)))
+              (anniv-year (string-to-number (match-string 2))))
+          (unless (= cloud-year anniv-year)
+            (replace-match (number-to-string anniv-year) t t nil 1))))))
+
+#+END_SRC
+
+**** Compute anniversary date in years
+The Emacs diary has a feature where =%d= and =%d%s= in the description
+text of anniversaries can be replaced by the number of years since the
+start of the anniversary (along with the correct ordinal in the second
+case).
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-calendar-add-anniversary-years (flag yr-text)
+    "Add YR-TEXT to anniversary entries containing FLAG."
+    (goto-char (point-min))
+    (let ((anniv-re (rx bol
+                        "%%"
+                        "(diary-anniversary" (1+ nonl) ")"
+                        (1+ nonl)
+                        "\s" (literal flag) "\s"
+                        "(" (group-n 1 (= 4 digit)) ")"
+                        eol)))
+      (while (re-search-forward anniv-re nil t)
+        (replace-match (concat (match-string 1) ":\s" yr-text) t t nil 1))))
 
 #+END_SRC
 
