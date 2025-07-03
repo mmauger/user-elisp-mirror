@@ -1004,7 +1004,7 @@ Locate files that you have touched recently.
           (rf-cache-home     (and (fboundp 'xdg-cache-home)
                                   (recentf-apply-filename-handlers (xdg-cache-home)))))
       (mapc (apply-partially #'add-to-list 'recentf-exclude)
-            (list (rx bos (literal rf-init-dir-name) "/my-" (0+ anychar) ".el" eos)
+            (list (rx bos (literal rf-init-dir-name) "/my-" (0+ nonl) ".el" eos)
                   (rx bos (literal rf-user-emacs-dir))
                   (when rf-cache-home (rx bos (literal rf-cache-home)))
                   (rx bos "/usr/share/")

@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed May 21 18:44:40 EDT 2025>
+#+DATE: <Mon Jun 30 22:38:29 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -277,7 +277,7 @@ reformatted into the format configured by
              (rx bos (* space)
                  (group-n 1 (regexp d-t-re))
                  (? "-" (group-n 2 (regexp d-t-re)))
-                 " " (group-n 3 (0+ anychar))
+                 " " (group-n 3 (0+ nonl))
                  eos))
            entry)
           (let ((stime (match-string 1 entry))
