@@ -2769,9 +2769,7 @@ Or, ~eshell~ within a project
 **** Shell Variables
 #+BEGIN_SRC emacs-lisp
   (defvar my-shell-setup-commands
-    '("TERM=eterm-color"
-      "export TERM"
-      "PS1=$ "
+    '("PS1=$ "
       "tput smso"
       "source $HOME/.bashrc"
       "echo `uname -sr` ' ' `uptime`"
@@ -2908,6 +2906,7 @@ Or, ~eshell~ within a project
         (when (and setup-script (file-exists-p setup-script))
           (comint-send-string proc (format "source ./%s\n" setup-script))))))
 
+  (setopt comint-terminfo-terminal "eterm-color")
   (add-hook 'shell-mode-hook #'my-shell-setup)
 
 #+END_SRC
