@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Fri Apr 11 20:40:27 EDT 2025>
+#+DATE: <Mon Jun  9 19:44:01 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -113,6 +113,8 @@ file. The result of this function is designed for use by =let-alist=.
           (t (insert (json-encode (list e))))))
       (goto-char (point-min))
       (condition-case e
+          ;; The JSON Parse C (non-libjasson) library
+          ;;   is 4x faster than the JSON Read elisp library
           (if (fboundp 'json-parse-buffer)
               (json-parse-buffer
                :object-type 'alist
