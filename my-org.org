@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Thu May 15 22:58:53 EDT 2025]
+#+DATE: [Sat May 24 01:14:27 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -236,6 +236,7 @@ In prose text, treat the emphasis characters as electric pairs.
 #+BEGIN_SRC emacs-lisp
   (defun my-org-emphasis-pairs ()
     "Set up emphasis characters as electric pairs."
+    (setq-local electric-pair-text-pairs electric-pair-text-pairs)
     (mapc
      (lambda (emph)
        (let* ((e (aref (car emph) 0))
