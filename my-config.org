@@ -1127,7 +1127,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 *** Shrink Other Window to fit a Buffer
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
+    :preface
     (defun my-shrink-other-window-if-larger-than-buffer ()
       "Shrink the size of the other window."
       (interactive)
@@ -1178,7 +1178,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 *** FFAP and VFAP
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :init
+    :preface
     (require 'ffap)
     (defun my-ffap (&optional filename)
       "Find File at Point and possibly a specific line."
