@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Sat May 24 01:14:27 EDT 2025]
+#+DATE: [Tue Jul  8 18:03:37 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -43,29 +43,36 @@ literate code for processing.
 
 ** Baseline config
 #+BEGIN_SRC emacs-lisp
-  ;; We know org has been loaded
-  (setopt org-hide-emphasis-markers t
-          org-confirm-babel-evaluate nil
-          org-use-sub-superscripts nil
-          org-pretty-entities-include-sub-superscripts t
-          org-fontify-quote-and-verse-blocks t
-          org-ellipsis " …"
+  (use-package org
+    :custom
+    (org-hide-emphasis-markers t)
+    (org-confirm-babel-evaluate nil)
+    (org-use-sub-superscripts nil)
+    (org-pretty-entities-include-sub-superscripts t)
+    (org-fontify-quote-and-verse-blocks t)
+    (org-ellipsis " …")
 
-          ;; editting config
-          org-auto-align-tags t
-          org-tags-column 0
-          org-fold-catch-invisible-edits 'show-and-error
-          org-special-ctrl-a/e t
-          org-insert-heading-respect-content t
+    ;; editting config
+    (org-auto-align-tags t)
+    (org-tags-column 0)
+    (org-fold-catch-invisible-edits 'show-and-error)
+    (org-special-ctrl-a/e t)
+    (org-insert-heading-respect-content t)
 
-          ;; SRC editting
-          org-src-fontify-natively t
-          org-src-tab-acts-natively t
-          org-edit-src-content-indentation 2)
+    ;; SRC editting
+    (org-src-fontify-natively t)
+    (org-src-tab-acts-natively t)
+    (org-edit-src-content-indentation 2)
 
-  (require 'org-indent)
-  (mapc (apply-partially #'add-hook 'org-mode-hook)
-        '(org-indent-mode auto-fill-mode flyspell-mode))
+    :config
+    (use-package org-indent
+      :ensure nil
+      :delight
+      :hook org-mode)
+
+    (add-hook 'org-mode-hook #'auto-fill-mode)
+    (add-hook 'org-mode-hook #'flyspell-mode))
+
 #+END_SRC
 
 ** Enable Org Babel support
@@ -110,7 +117,8 @@ literate code for processing.
            (result (apply orig-func args)))
       (if (zerop (or exit-code 0))
           (set-window-configuration wincfg t t))))
-  (advice-add 'org-babel-eval-error-notify :around #'my-org-babel-eval-error-notify)
+  (advice-add 'org-babel-eval-error-notify
+              :around #'my-org-babel-eval-error-notify)
 
 #+END_SRC
 
@@ -173,7 +181,9 @@ package is needed.
 
           (when (and org-html-head
                      (not (string-empty-p org-html-head)))
-            (while (string-match (rx ccs-pre.src-begin (1+ (not "}")) ccs-pre.src-end)
+            (while (string-match (rx (literal ccs-pre.src-begin)
+                                     (1+ (not "}"))
+                                     (literal ccs-pre.src-end))
                                  org-html-head)
               (setq org-html-head (replace-match "" t t org-html-head))))
 
