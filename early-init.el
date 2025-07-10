@@ -49,21 +49,53 @@
 ;; explicitly install each of them
 
 (require 'package)
+(require 'url-http)
 
 ;; Add MELPA archives to the package search. Treat the `melpa-stable' as
 ;; the preferred archive and the latest `melpa' archive as the "dev"
-;; resource. Favor ELPA over both and MELPA (stable) over the dev
-;; archive.
-(mapc
- (lambda (package-entry)
-   (add-to-list 'package-archives package-entry t))
- '(("melpa-dev" . "https://melpa.org/packages/")           ; usually melpa
-   ("melpa"     . "https://stable.melpa.org/packages/")))  ; usually melpa-stable
+;; resource.  And make sure all archive exist and are available.
+(defconst my-package-archive-available-timeout-seconds 5
+  "Number of seconds to wait for an HTTP response from a package archive.
+If it responds quicker, then either it is available, or the site
+generated an HTTP error.")
 
-(setopt package-archive-priorities '(("gnu"        . 100)
-                                     ("nongnu"     .  80)
-                                     ("melpa"      .  20)
-                                     ("melpa-dev"  .  10)))
+(defun my-package-archive-available-p (archive)
+  "Is package ARCHIVE available?
+Limit the request to `my-package-archive-available-timeout-seconds'
+seconds before giving up.  If the URL in the archive specification is
+incorrect or unavailable, print a clear message in the `*Messages*'
+buffer and exclude it from the package archive list."
+  (let* ((name (car archive))
+         (url  (cdr archive)))
+    (condition-case err
+        (with-timeout
+            (my-package-archive-available-timeout-seconds
+             (error "Exceeded fetch timeout"))
+          (url-http-file-exists-p url))
+      (error
+       (message "\N{Heavy Exclamation Mark Symbol} Package Archive `%s' (%s) is unavailable -- %s."
+                name url err)
+       nil))))
+
+(setopt package-archives
+        (delete-dups
+         (seq-filter #'my-package-archive-available-p
+                     (append package-archives
+                             '(("melpa-dev" . "https://melpa.org/packages/")              ; usually melpa
+                               ("melpa"     . "https://stable.melpa.org/packages/"))))))  ; usually melpa-stable
+
+;; Favor ELPA (gnu and nongnu) over both and MELPA (stable) and (dev)
+;; archive.  Include the archive in the list only if it is available
+;; in `package-archives'.
+(setopt package-archive-priorities
+        (seq-filter
+         (lambda (priority)
+           (alist-get (car priority) package-archives
+                      nil nil #'string-equal))
+         '(("gnu"        . 100)
+           ("nongnu"     .  80)
+           ("melpa"      .  20)
+           ("melpa-dev"  .  10))))
 
 ;; Do not restore existing packages--start fresh
 (setopt package-enable-at-startup nil
