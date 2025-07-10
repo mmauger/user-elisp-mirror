@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Jul  2 19:04:48 EDT 2025>
+#+DATE: <Thu Jul 10 15:21:01 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -1419,21 +1419,31 @@ Format a family and size into a GNOME style font name.
   (defun my-gnome-face (font-setting)
     "Return GNOME font face for FONT-SETTING."
     (when font-setting
-      (let* ((status nil)
-             (spec (process-lines-handling-status
-                    "gsettings"
-                    (lambda (sts) (unless (zerop sts)
-                               (setq status sts)))
-                    "get" "org.gnome.desktop.interface" font-setting)))
-        (unless status
-          (string-trim (car spec) "['\"]" "\\([\s][[:digit:].]\\{1,\\}\\)?['\"]")))))
+      (condition-case err
+          (let* ((spec (car (process-lines "gsettings" "get"
+                                           "org.gnome.desktop.interface" font-setting)))
+                 (ch1 (aref spec 0))
+                 (len (length spec))
+                 (chn (aref spec (1- len))))
+            (when (and
+                   (memq ch1 '(?\' ?\"))
+                   (= ch1 chn))
+              (setq spec (substring spec 1 (1- len))))
+
+            (if (string-match (rx bos (group (1+ nonl)) ?\s (group (1+ (in digit ?.))) eos) spec)
+                (cons (match-string 1 spec)
+                      (- (string-to-number (match-string 2 spec)) 2)) ; Adjust GNOME UI size to useful Emacs size
+              (cons spec nil)))
+        (error nil))))
 
   (defun my-font-name (name size &optional gnome-setting)
     "Return a GNOME style font specification."
-    (when size
+    (let* ((gfont (my-gnome-face gnome-setting))
+           (gname (car gfont))
+           (gsize (cdr gfont)))
       (format "%s %d"
-              (or (my-gnome-face gnome-setting) name)
-              size)))
+              (or gname name)
+              (or gsize size))))
 
 #+END_SRC
 
