@@ -1923,7 +1923,7 @@ Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
   (use-package paredit
     :disabled
-    :init
+    :config
     (paredit-mode +1))
 
 #+END_SRC
@@ -1957,6 +1957,21 @@ Detect errors in LISP code as you type.
   (use-package flylisp
     :delight
     :hook (emacs-lisp-mode))
+
+#+END_SRC
+
+** Beacon
+Highlight the cursor when you move it or refresh the screen.
+#+BEGIN_SRC emacs-lisp
+  (use-package beacon
+    :delight
+    :custom
+    (beacon-color "yellow")
+    (beacon-size  20)
+    :config
+    (beacon-mode +1)
+    :bind
+    ( ( "C-<f12>" . #'beacon-blink) ))
 
 #+END_SRC
 
@@ -3086,6 +3101,7 @@ Language Server Protocol support.
 Hello, Zippy the PinHead!!
 #+BEGIN_SRC emacs-lisp
   (use-package yow
+    :load-path (lambda () (my-personal-elpa-repo 'yow))
     :ensure nil
     :custom
     (yow-file (locate-library "yow.lines")))
