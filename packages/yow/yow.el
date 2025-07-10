@@ -6,6 +6,7 @@
 ;; Maintainer: emacs-devel@gnu.org
 ;; Keywords: games
 ;; Obsolete-since: 24.4
+;; Version: 29.1
 
 ;; This file is part of GNU Emacs.
 
