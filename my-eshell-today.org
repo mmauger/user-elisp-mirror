@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Jun 30 22:38:29 EDT 2025>
+#+DATE: <Thu Jul 10 15:04:33 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -271,23 +271,21 @@ reformatted into the format configured by
                       tm
                     (solar-time-string (+ hh (/ mm 60.0)) nil)))))
       (if (string-match
-           ;; nested groupings in `diary-time-regexp' break matches
-           ;; so make them silent groups
-           (let ((d-t-re (string-replace "\\(" "\\(?:" diary-time-regexp)))
-             (rx bos (* space)
-                 (group-n 1 (regexp d-t-re))
-                 (? "-" (group-n 2 (regexp d-t-re)))
-                 " " (group-n 3 (0+ nonl))
-                 eos))
+           (rx bos
+               (* space)
+               (group-n 10 (regexp diary-time-regexp))
+               (? "-" (group-n 20 (regexp diary-time-regexp)))
+               ?\s (group-n 30 (+ anychar))
+               eos)
            entry)
-          (let ((stime (match-string 1 entry))
-                (etime (match-string 2 entry))
-                (desc  (match-string 3 entry)))
+          (let ((stime (match-string 10 entry))
+                (etime (match-string 20 entry))
+                (desc  (match-string 30 entry)))
             (concat (propertize (concat (display-time stime)
                                         (when etime
                                           (concat "-" (display-time etime))))
                                 'face 'diary-time)
-                    (concat " " desc)))
+                    " " desc))
         entry)))
 
   (setq diary-modify-entry-list-string-function #'=diary-format-entry)
