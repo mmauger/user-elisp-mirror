@@ -2,7 +2,7 @@
 #+SUBTITLE: User-Elisp
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: [Fri Apr 11 20:40:26 EDT 2025]
+#+DATE: [Sun Jul 13 15:06:01 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -85,6 +85,20 @@ Defines elisp functions:
 + ~(my-fetch-json URL)~
 + ~(center-string STR LEN &optional RIGHT-JUST)~
 
+** Completions (=my-completions.org=)
+Configures a set of packages intended to improve the completion
+experience in Emacs:
++ All the Icons (=all-the-icons= and =all-the-icons-completion=)
++ Save History (=savehist=)
++ Vertico (=vertico= and =vertico-posframe=)
++ Orderless (=orderless=)
++ Marginalia (=marginalia=)
++ Corfu (=corfu=, =cape=, and =kind-icon=)
+
+Note that unlike some configuration examples, I do not use =embark=
+since I found it to be confusing and added to much noise. I may
+revisit this at some point in the future.
+
 ** Cycle Spacing (=my-cycle-spacing.org=)
 Defines my own version of ~(my-just-one-space &optional MULTI-LINE)~
 which does:
@@ -154,15 +168,37 @@ location. Weather and tide data are fetched from NOAA websites until
 the fascists sell it off to a corporation that will charge you for
 what you can see outside.
 
+** Web Search (=my-websearch=)
+Defines a function to initiate a web search based on the current
+cursor location. It pre-populates the query string with relevant
+keywords which can be altered or added to. It then initiates a search
+query that is either shown in an Emacs buffer or an external browser.
 
 * Packages
-** Liquibase (=liquibase.org=)
+** Eye Spy (=eyespy.el=)
+Defines a simple macro for displaying elisp epression values in the
+~*Messages*~ buffer. The macro is named 👀 and the messages are prefixed
+by that as well. This makes locating debugging code simple in
+your code and easy to locate its output as well.
+
+** Show Debug (=show-debug-mode.el=)
+This adds a simple indicator to the current buffer's mode line that
+displays the settings of the ~debug-on-error~ and ~debug-on-quit~ flags
+and allows the quick setting of them with the mouse.
+
+** Liquibase (=liquibase.el=)
 File editing mode for Liquibase SQL formatted files.
 
-** Region Size (=region-size-mode.org=)
+** Region Size (=region-size-mode.el=)
 Minor mode that shows the selected region size in the mode line.
 
 ** Org Babel Prettify Blocks (=org-babel-prettify-blocks.el=)
 Prettifies the display of ~SRC~ blocks in Org Mode files so that
 locating and identifying Babel blocks is easier.
+
+** Yow (=yow.el=)
+This is a copy of ~lisp/obsolete/yow.el~ from Emacs 29.1 and
+~etc/yow.lines~ from Emacs 21.3. The inclusion of copyright material
+from Zippy the Pinhead in Emacs was removed in 2003 although the code
+and copyright data still resides in the Emacs git repository.
 

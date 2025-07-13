@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon May 12 21:14:11 EDT 2025>
+#+DATE: <Sun Jul 13 14:57:54 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -91,7 +91,7 @@ Use posframe if available
 
 #+END_SRC
 
-** Ordeless
+** Orderless
 Match selection regardless of te order of matched words.
 #+BEGIN_SRC emacs-lisp
   (use-package orderless
