@@ -2,7 +2,7 @@
 #+SUBTITLE: User-Elisp
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: [Sun Jul 13 15:06:01 EDT 2025]
+#+DATE: [Sun Jul 13 15:15:44 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -96,7 +96,7 @@ experience in Emacs:
 + Corfu (=corfu=, =cape=, and =kind-icon=)
 
 Note that unlike some configuration examples, I do not use =embark=
-since I found it to be confusing and added to much noise. I may
+since I found it to be confusing and added too much noise. I may
 revisit this at some point in the future.
 
 ** Cycle Spacing (=my-cycle-spacing.org=)
@@ -142,10 +142,10 @@ mode" to make it act more like the Plan9 shell and keep the focus on
 the last command.
 
 Finally I create aliases to simplify my interaction with Emacs. This
-includes ~e~ {edit =find-file=}, ~v~ (view =view-file=), ~ll~ (=ls -la=), and
+includes ~e~ (edit =find-file=), ~v~ (view =view-file=), ~ll~ (=ls -la=), and
 plenty of others. In addition, aliases are established to invoke ~shell~
 in project folders, and SQL interactive sessions for entries in the
-~sql-connection-alist~. 
+~sql-connection-alist~.
 
 *** Include (=my-eshell-include.org=)
 Defines a function that returns a file's contents properly propertied
@@ -168,7 +168,7 @@ location. Weather and tide data are fetched from NOAA websites until
 the fascists sell it off to a corporation that will charge you for
 what you can see outside.
 
-** Web Search (=my-websearch=)
+** Web Search (=my-websearch.org=)
 Defines a function to initiate a web search based on the current
 cursor location. It pre-populates the query string with relevant
 keywords which can be altered or added to. It then initiates a search
