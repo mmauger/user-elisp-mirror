@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Jul 10 15:21:01 EDT 2025>
+#+DATE: <Fri Jul 11 00:28:12 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -991,11 +991,19 @@ Locate files that you have touched recently.
                         (project-root (project-current nil default-directory))
                       (t default-directory)))
              (tocpl (mapcar
-                     (##cons (file-relative-name %1 root) %1)
+                     (##cons
+                      (let* ((abso-fn (abbreviate-file-name %1))
+                             (rela-fn (file-relative-name abso-fn root)))
+                        (if (> (length abso-fn) (length rela-fn))
+                            rela-fn
+                          abso-fn))
+                      %1)
                      recentf-list))
-             (fname (completing-read "File name: " tocpl nil nil)))
+             (fname (let ((completions-sort nil)
+                          (vertico-sort-function nil))
+                      (completing-read "Recent file name: " tocpl nil nil))))
         (when fname
-          (find-file (cdr (assoc-string fname tocpl))))))
+          (find-file (alist-get fname tocpl nil nil #'string-equal)))))
     :bind
     ([?\C-x ?\C-r] . my-find-recentf-files)
     :config
