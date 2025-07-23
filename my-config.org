@@ -107,17 +107,22 @@ See ~early-init.el~ for the base setup.
 ** Support for locally cloned ELPA repository
 First, where are my development files located?
 #+BEGIN_SRC emacs-lisp
-  (defvar my-project-tree (cl-find-if
-                           (lambda (d)
-                             (let ((l (downcase d)))
-                               (cond
-                                ((file-directory-p d) d)
-                                ((file-directory-p l) l))))
-                           '("~/Projects"
-                             "~/Project"
-                             "~/Development"
-                             "~/Develop"
-                             "~"))
+  (defvar my-project-tree
+    (or (when-let* ((env (getenv "MY_EMACS_PROJECT_TREE"))
+                    ( (file-directory-p env) ))
+          env)
+        (cl-find-if #'identity
+                    (mapcar
+                     (lambda (d)
+                       (let ((l (downcase d)))
+                         (cond
+                          ((file-directory-p d) d)
+                          ((file-directory-p l) l))))
+                     '("~/Projects"
+                       "~/Project"
+                       "~/Development"
+                       "~/Develop"
+                       "~"))))
     "Directory where projects are likely to be found.")
 
 #+END_SRC
