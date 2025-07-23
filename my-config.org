@@ -128,31 +128,42 @@ First, where are my development files located?
 #+END_SRC
 
 Now let's locate development repositories of ELPA packages and
-personal package repositories.
+personal package archives.
 #+BEGIN_SRC emacs-lisp
-  (defun my-elpa-repo (pkgname)
+  (defun my-elpa-archive (pkgname)
     "Folder containing an ELPA package named PKGNAME."
-    (my-package-repo pkgname
-                     (expand-file-name "elpa/packages" my-project-tree)))
+    (my-package-archive-dir pkgname
+                            (expand-file-name "elpa/packages" my-project-tree)))
 
-  (defun my-personal-elpa-repo (pkgname)
-    "Folder containing an ELPA package named PKGNAME in this repo."
-    (my-package-repo pkgname 
-                     (expand-file-name "packages" my-init-dir-name)))
+  (defun my-personal-package-archive (pkgname)
+    "Folder containing an package named PKGNAME in this repo."
+    (my-package-archive-dir pkgname
+                            (expand-file-name "packages" my-init-dir-name)))
 
-  (defun my-package-repo (pkgname pkgtree)
-    "Folder containing an ELPA package named PKGNAME."
+  (defun my-private-package-archive (pkgname)
+    "Folder containing an package named PKGNAME in the private repo."
+    (my-package-archive-dir pkgname
+                            (expand-file-name "packages" my-private-init-dir-name)))
+
+  (defun my-package-archive (pkgname)
+    "Folder containing an package named PKGNAME."
+    (or (my-private-package-archive pkgname)
+        (my-personal-package-archive pkgname)
+        (my-elpa-archive pkgname)))
+
+  (defun my-package-archive-dir (pkgname pkgtree)
+    "Folder containing an package archive named PKGNAME."
     (when-let* ((pkgstr (if (symbolp pkgname)
                             (symbol-name pkgname)
                           pkgname))
                 (pkgdir (expand-file-name pkgstr pkgtree))
-                ( (my-package-repo-p pkgdir pkgstr) ))
+                ( (my-package-archive-dir-p pkgdir pkgstr) ))
       pkgdir))
 
-  (defun my-package-repo-p (pkgdir &optional pkgname)
-    "Is PKGDIR a package repo for PKGNAME?"
+  (defun my-package-archive-dir-p (pkgdir &optional pkgname)
+    "Is PKGDIR a package archive for PKGNAME?"
     (let* ((pkgstr (or pkgname (file-name-base pkgdir)))
-           (el    (expand-file-name (concat pkgstr ".el") pkgdir)))
+           (el     (expand-file-name (concat pkgstr ".el") pkgdir)))
       (file-exists-p el)))
 
 #+END_SRC
@@ -165,7 +176,7 @@ submitted a bug report and a patch to fix it.
   ;; ;; load my bugfix for diminish anti-feature
   ;; ;; mailto:77446@debbugs.gnu.org
   ;; ;; https://debbugs.gnu.org/cgi/bugreport.cgi?bug=77446
-  ;; (if-let* ((diminish-pkg (my-elpa-repo 'diminish)))
+  ;; (if-let* ((diminish-pkg (my-package-archive 'diminish)))
   ;;     (load-file (file-name-concat diminish-pkg "diminish.el"))
   ;;   (package-install 'diminish))
 #+END_SRC
@@ -182,7 +193,8 @@ within the configuration rather than just refreshing what was loaded
 during previous sessions.
 #+BEGIN_SRC emacs-lisp
   ;; Make sure use-package is available
-  (package-install 'use-package)
+  (unless (package-installed-p 'use-package)
+    (package-install 'use-package))
 
   (require 'use-package)
   (require 'use-package-ensure)
@@ -204,21 +216,18 @@ source package definition.  Otherwise, treat it exactly like
 #+BEGIN_SRC emacs-lisp
   (defun my-use-package-my-devel (pkgname arg)
     "Normalize `:my-devel' argument.
-  Is the an ELPA package in my development tree, or a package in one of my
-  repositories?"
+  Is the an package archive in my development tree, or a package in one of my
+  code repositories?"
     (cond
      ((null arg)
-      (or (my-personal-elpa-repo pkgname)
-          (my-elpa-repo pkgname)))
+      (my-package-archive pkgname))
      ((symbolp arg)
-      (or (my-personal-elpa-repo arg)
-          (my-elpa-repo arg)))
+      (my-package-archive arg))
      ((stringp arg)
-      (or (when-let* ((dir (expand-file-name arg))
-                      ( (my-package-repo-p dir) ))
-            dir)
-          (my-personal-elpa-repo arg)
-          (my-elpa-repo arg)))))
+      (if-let* ((dir (expand-file-name arg))
+                ( (my-package-repo-p dir) ))
+          dir
+        (my-package-archive arg)))))
 
   (defun use-package-normalize/:my-devel (name-symbol keyword args)
     "Add ARGS as `:load-path' if populated."
@@ -1273,8 +1282,7 @@ recalculated to reflect the current state.
 
 #+BEGIN_SRC emacs-lisp
   (use-package show-debug-mode
-    :load-path (lambda () (my-personal-elpa-repo 'show-debug-mode))
-    :ensure nil :demand  ;; Make sure it get immediately loaded
+    :my-devel
     :config
     (show-debug-mode +1)
     :bind
@@ -3137,8 +3145,7 @@ Language Server Protocol support.
 Hello, Zippy the PinHead!!
 #+BEGIN_SRC emacs-lisp
   (use-package yow
-    :load-path (lambda () (my-personal-elpa-repo 'yow))
-    :ensure nil
+    :my-devel
     :custom
     (yow-file (locate-library "yow.lines")))
 
@@ -3148,8 +3155,7 @@ Hello, Zippy the PinHead!!
 Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
   (use-package liquibase
-    :load-path (lambda () (my-personal-elpa-repo 'liquibase))
-    :ensure nil :demand
+    :my-devel
     :preface
     (defvar my-sql-object-types '( Table View Procedure Function Package
                                    Cluster Index Trigger Sequence Rule User
