@@ -122,11 +122,11 @@ not be efficient."
   (add-hook 'post-command-hook #'rasmus/org-prettify-src t t))
 
 ;;;###autoload
-(define-minor-mode org-babel-prettify-blocks
+(define-minor-mode org-babel-prettify-blocks-mode
   "Highlight SRC blocks in org documents."
   :lighter nil
   :init-val nil
-  (if org-babel-prettify-blocks
+  (if org-babel-prettify-blocks-mode
       (if (derived-mode-p 'org-mode)
           (add-hook 'org-mode-hook #'rasmus/org-prettify-symbols)
         (error "`my-org-babel-prettify-blocks' is only useful in `org-mode'"))
