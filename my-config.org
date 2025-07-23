@@ -577,17 +577,16 @@ I created this mode to show the size of a selected region in the mode
 line.
 #+BEGIN_SRC emacs-lisp
   (use-package region-size-mode
-    :load-path (lambda () (my-personal-elpa-repo 'region-size-mode))
-    :ensure nil :demand
+    :my-devel
     :config
-    (region-size-mode +1))
+    (global-region-size-mode +1))
 
 #+END_SRC
 
 *** Auto Fill
 #+BEGIN_SRC emacs-lisp
   (when (fboundp 'auto-fill-mode)
-    (diminish 'auto-fill-function))
+    (delight 'auto-fill-function))
 
 #+END_SRC
 

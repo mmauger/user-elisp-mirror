@@ -38,7 +38,12 @@
   "Toggle Region Size Mode With arg, turn mode on iff arg is positive.
 When Region Size mode is enabled, the size of the selected region is
 displayed on the mode line."
-  :init-value t
+  :init-value nil
+  :group 'region-size)
+
+;;;###autoload
+(define-globalized-minor-mode global-region-size-mode
+  region-size-mode region-size-mode
   :group 'region-size)
 
 (defcustom region-size-enclose-selection
