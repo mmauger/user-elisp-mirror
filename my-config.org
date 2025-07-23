@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Fri Jul 11 00:28:12 EDT 2025>
+#+DATE: <Tue Jul 22 21:17:36 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -75,7 +75,7 @@ loaded.
 Setting themes and frame configuration in ~early-init.el~ should be
 invisible to the display user, however, initiating an session with
 ~emacsclient~ will display an empty frame before colors and window
-configuration is applied. The result, at least with ~pgtk~ is a
+configuration are applied. The result, at least with ~pgtk~ is a
 white/light-mode frame replaced by a properly decorated frame. Once a
 frame has been opened, all future frames, whether opened directly
 within the Emacs session, or invoked by ~emacsclient~, are decorated
@@ -1035,7 +1035,7 @@ Locate files that you have touched recently.
 
 #+END_SRC
 
-*** COMMENT Compare buffer with file on disk
+*** Compare buffer with file on disk
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :bind
