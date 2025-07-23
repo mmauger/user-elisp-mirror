@@ -71,7 +71,8 @@ buffer and exclude it from the package archive list."
         (with-timeout
             (my-package-archive-available-timeout-seconds
              (error "Exceeded fetch timeout"))
-          (url-http-file-exists-p url))
+          (let ((url-show-status nil))
+            (url-http-file-exists-p url)))
       (error
        (message "\N{Heavy Exclamation Mark Symbol} Package Archive `%s' (%s) is unavailable -- %s."
                 name url err)

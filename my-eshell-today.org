@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Thu Jul 10 15:04:33 EDT 2025>
+#+DATE: <Tue Jul 22 19:21:42 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -116,8 +116,6 @@ dedicated window on demand.
         (delete-region (point-min) (point-max))
         (insert (my-eshell-today))
         (goto-char (point-max))
-        ;; (when (looking-back "\n\\{2,\\}" nil t)
-        ;;   (replace-match ""))
         (shrink-window-if-larger-than-buffer)
         (goto-char (point-min))
         (font-lock-mode +1)
@@ -714,7 +712,9 @@ returns the local file name containing the image.
                            my-init-dir-name)))
       (unless (file-exists-p for-file)
         (with-temp-file for-file
-          (insert-file-contents (url-file-local-copy (concat icon-url "?size=small")))))
+          (insert-file-contents
+           (let ((url-show-status nil))
+             (url-file-local-copy (concat icon-url "?size=small"))))))
       for-file))
 
 #+END_SRC

@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Jun  9 19:44:01 EDT 2025>
+#+DATE: <Tue Jul 22 19:27:25 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -107,7 +107,7 @@ file. The result of this function is designed for use by =let-alist=.
   (defun my-fetch-json (url)
     "Fetch URL and return the JSON data retrieved."
     (with-temp-buffer
-      (let ((inhibit-message t))
+      (let ((url-show-status nil))
         (condition-case e
             (insert-file-contents (url-file-local-copy url))
           (t (insert (json-encode (list e))))))

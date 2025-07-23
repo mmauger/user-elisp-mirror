@@ -3227,7 +3227,9 @@ Liquibase uses SQL scripts to apply changes to a database.
         (save-buffer 0)
         (kill-buffer))
       (with-temp-buffer
-        (insert-file-contents (url-file-local-copy (apply #'concat cloud-ics params)))
+        (insert-file-contents
+         (let ((url-show-status nil))
+           (url-file-local-copy (apply #'concat cloud-ics params))))
         (if (icalendar-import-buffer new-diary-file t)
             (with-current-buffer (find-file new-diary-file)
               (my-calendar-adjust-anniversary-dates)
