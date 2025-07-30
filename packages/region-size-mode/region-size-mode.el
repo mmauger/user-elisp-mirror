@@ -33,36 +33,33 @@
 (require 'cl-lib)
 (require 'rect)
 
+(defgroup region-size-mode nil
+  "Customize group for the Region Size mode indicators."
+  :tag "Region Size Mode"
+  :group 'lisp)
+
 ;;;###autoload
 (define-minor-mode region-size-mode
   "Toggle Region Size Mode With arg, turn mode on iff arg is positive.
 When Region Size mode is enabled, the size of the selected region is
 displayed on the mode line."
-  :init-value nil
-  :group 'region-size)
-
-;;;###autoload
-(define-globalized-minor-mode global-region-size-mode
-  region-size-mode region-size-mode
-  :group 'region-size)
+  :global t
+  :init-value nil)
 
 (defcustom region-size-enclose-selection
   '("\N{Halfwidth Left Corner Bracket}"  " /"  "\N{Halfwidth Right Corner Bracket}")
   "List of displayed selection open, separator, and close tokens."
-  :type '(list string string string)
-  :group 'region-size)
+  :type '(list string string string))
 
 (defcustom region-size-enclose-rectangle-selection
   '("\N{Left White Square Bracket}"  " \N{Vector Or Cross Product} "  "\N{Right White Square Bracket}")
   "List of displayed rectangular selection open, separator, and close tokens."
-  :type '(list string string string)
-  :group 'region-size)
+  :type '(list string string string))
 
 (defface region-size-face '(( default
                               :inherit (region mode-line default)
                               :height 0.8))
-  "Face for `region-size-mode'."
-  :group 'region-size)
+  "Face for `region-size-mode'.")
 
 (defun region-size--mode-line ()
   "Format mode line string when a region is selected."
