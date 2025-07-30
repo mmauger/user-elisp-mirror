@@ -8,7 +8,7 @@ DO_FORCE=false
 if (( $# > 0 )) && [[ $1 == --help || $1 == -h ]]; then
     cat >&2 <<-ENDHELP
 	usage: ${PROG} [-f | --force]
-		Installs init files in this repository
+	    Installs init files in this repository
 	options:
 	    -f or --force:
 	        Link installed files to their source regardless of whether they exist
@@ -60,11 +60,11 @@ compile-package () { # pkg
 
     # Byte Compile the package
     emacs --batch \
-	  --eval "(setq package-directory-list (list \"${PKGEL}\") \
+          --eval "(setq package-directory-list (list \"${PKGEL}\") \
                         package-activated-list nil \
-			load-prefer-newer t \
-	                package-user-dir \"${PWD}\")" \
-	  --directory "${P}/" \
+                        load-prefer-newer t \
+                        package-user-dir \"${PWD}\")" \
+          --directory "${P}/" \
           --funcall batch-byte-compile \
           "${PKGEL}"
 
@@ -77,7 +77,7 @@ compile-package () { # pkg
     # Generate package declaration
     emacs --batch \
           --load admin.el \
-	  --funcall batch-generate-description-file \
+          --funcall batch-generate-description-file \
           "${PKGEL}"
 
     ls -laF "${P}"
@@ -132,7 +132,7 @@ function link_elisp { # name
 ## ########################################
 
 ## Tangle .org files
-if type emacs; then
+if type -p emacs &>/dev/null; then
     cd "${PDIR}"
     for MYORG in my-*.org; do
         tangle-core "${MYORG}"
@@ -141,12 +141,12 @@ fi
 
 ## Personal Packages
 
-if type emacs; then
+if type -p emacs &>/dev/null; then
     cd "${PDIR}/packages"
     declare -a PKGS
     mapfile -t PKGS < <( find . -maxdepth 1 -type d -exec basename '{}' ';' \
                              | sed -e '/^[.]$/d' \
-			     | sort )
+                             | sort )
     for P in "${PKGS[@]}"; do
         compile-package "${P}"
     done
