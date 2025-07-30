@@ -144,24 +144,24 @@ simplify establishing the context of the search.
   (defun my-websearch-get-mode-context (&optional context)
     "Set the WebSearch context based on the CONTEXT items."
     (let* ((mode-context (or context
-  			   (cdar (delete nil
-  					 (mapcar
-  					  (##assq %1 my-websearch-mode-context-alist)
-  					  (derived-mode-all-parents major-mode))))
-  			   '(t)))
-  	 (eval-context (flatten-list
-  			(mapcar #'eval
+                             (cdar (delete nil
+                                           (mapcar
+                                            (##assq %1 my-websearch-mode-context-alist)
+                                            (derived-mode-all-parents major-mode))))
+                             '(t)))
+           (eval-context (flatten-list
+                          (mapcar #'eval
                                  (if (consp mode-context)
-  				   mode-context
-  				 (list mode-context)))))
-  	 (full-context (mapcar
-  			(lambda (c)
+                                     mode-context
+                                   (list mode-context)))))
+           (full-context (mapcar
+                          (lambda (c)
                             (if (eq c t) my-websearch-context c))
-  			eval-context))
-  	 (context-str  (string-trim
-  			(mapconcat
-  			 (##prin1-to-string %1 t)
-  			 full-context " "))))
+                          eval-context))
+           (context-str  (string-trim
+                          (mapconcat
+                           (##prin1-to-string %1 t)
+                           full-context " "))))
       context-str))
 
 #+END_SRC
