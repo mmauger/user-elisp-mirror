@@ -36,109 +36,86 @@
 
 ;;; Code:
 
-;;;###autoload
-(defvar show-debug-mode t
-  "Show whether `debug-on-error' and `debug-on-quit' are set.
-
-When non-nil, indicators will appear in the mode-line that reflect the
-setting of the `debug-on-*' flags.  Calling the `show-debug-mode' function
-will set or cycle the `debug-on-*' flags but not this variable.  This
-variable does control the display, but must be manipulated directly,
-rather than thru the toggle function like minor modes do.")
-(defun show-debug-mode-on  ()
-  "Turn on `show-debug-mode'."
-  (interactive)
-  (setq show-debug-mode t))
-(defun show-debug-mode-off ()
-  "Turn off `show-debug-mode'."
-  (interactive)
-  (setq show-debug-mode nil))
-
-;;;###autoload
-(defun show-debug-mode (&optional toggle)
-  "Toggle the settings of `debug-on-error' and `debug-on-quit' based on TOGGLE.
-
-This command applies to all frames that exist and frames to be
-created in the future.
-
-This is a global minor mode.  If called interactively, cycle the debug
-flags.  If the prefix argument is positive, enable the debug flags, and
-if it is zero or negative, disable the flags.
-
-If called from Lisp, toggle the mode if ARG is ‘toggle’.  Enable the
-mode if ARG is nil, omitted, or is a positive number.  Disable the mode
-if ARG is a negative number.
-
-The cycling of the debug flags is as follows:
-
-  `debug-on-error'   nil ⟶  t  ⟶ nil ⟶  t  ⟶ nil
-  `debug-on-quit'    nil ⟶  t  ⟶  t  ⟶ nil ⟶ nil
-
-The variable `show-debug-mode' will remain set when invoked
-interactively; the flags `debug-on-error' and `debug-on-quit' indicate
-the debug behavior.  If you wish to disable the mode, set the variable
-`show-debug-mode' to nil, or execute \\[show-debug-mode-off]."
-
-  (interactive (list (or current-prefix-arg 'toggle)))
-  (if (eq toggle 'toggle)
-      (let* ((cycle '((nil . nil) (t . t) (nil . t) (t . nil) (nil . nil)))
-             (this (cons debug-on-error debug-on-quit))
-             (next (cadr (member this cycle))))
-        (setq debug-on-error (car next)
-              debug-on-quit  (cdr next)))
-    (let ((flag (> (prefix-numeric-value toggle) 0)))
-      (if (called-interactively-p 'interactive)
-          (setq debug-on-error flag
-                debug-on-quit  flag)
-        (setq show-debug-mode flag))))
-  (when show-debug-mode
-    (force-mode-line-update t)))
-
 (defgroup show-debug-mode nil
   "Customize group for the Debug Mode indicators."
   :tag "Debug Mode"
   :group 'lisp)
 
 ;;;###autoload
+(define-minor-mode show-debug-mode
+  "Display `debug-on-error' and `debug-on-quit'.
+
+This command applies to all frames that exist and frames to be
+created in the future.
+
+This is a global minor mode.  If called interactively, cycle the debug
+flags."
+  :global t
+  :init-value nil
+  :lighter nil
+
+  (let ((entry '(show-debug-mode (:eval (show-debug-mode-line-lighter)))))
+    (if show-debug-mode
+        (add-to-list 'mode-line-modes entry 'append)
+      (set mode-line-modes (assq-delete-all (car entry) mode-line-modes)))))
+
+(defun show-debug-mode-toggle-debug ()
+  "Cycles the `debug-on-error' and `debug-on-quit' flags.
+
+The cycle is as follows:
+
+  `debug-on-error'   nil ⟶  t  ⟶ nil ⟶  t  ⟶ nil
+  `debug-on-quit'    nil ⟶  t  ⟶  t  ⟶ nil ⟶ nil"
+  (interactive)
+  (when show-debug-mode
+    (let* ((NONE   '(nil . nil))
+           (ERROR  '(t . nil))
+           (QUIT   '(nil . t))
+           (BOTH   '(t . t))
+           (cycle  (list NONE ERROR QUIT BOTH NONE))
+           (this   (cons (not (not debug-on-error))
+                         (not (not debug-on-quit))))
+           (next   (or (cadr (member this cycle))
+                       NONE)))
+      (setq-default debug-on-error  (car next)
+                    debug-on-quit   (cdr next)))))
+
 (defcustom show-debug-mode-hide-disabled nil
   "If non-nil, make the lighter an empty string.
-Otherwise, use the first string in the lighter list."
+Otherwise, use the theme specified by `show-debug-mode-lighter-theme'."
   :group 'show-debug-mode
   :type 'boolean)
 
-;;;###autoload
 (defcustom show-debug-mode-lighter-theme-alist
-  '(
-    (square   "\N{White Square}\N{White Square}"
-              "\N{White Square}\N{Black Square}"
-              "\N{Black Square}\N{White Square}"
-              "\N{Black Square}\N{Black Square}")
+  '( (square   "\N{White Square}\N{White Square}"
+               "\N{White Square}\N{Black Square}"
+               "\N{Black Square}\N{White Square}"
+               "\N{Black Square}\N{Black Square}")
 
-    (circle   "\N{White Circle}\N{White Circle}"
-              "\N{White Circle}\N{Black Circle}"
-              "\N{Black Circle}\N{White Circle}"
-              "\N{Black Circle}\N{Black Circle}")
+     (circle   "\N{White Circle}\N{White Circle}"
+               "\N{White Circle}\N{Black Circle}"
+               "\N{Black Circle}\N{White Circle}"
+               "\N{Black Circle}\N{Black Circle}")
 
-    (flag     "\N{White Flag}\N{White Flag}"
-              "\N{White Flag}\N{Black Flag}"
-              "\N{Black Flag}\N{White Flag}"
-              "\N{Black Flag}\N{Black Flag}")
+     (flag     "\N{White Flag}\N{White Flag}"
+               "\N{White Flag}\N{Black Flag}"
+               "\N{Black Flag}\N{White Flag}"
+               "\N{Black Flag}\N{Black Flag}")
 
-    (domino-v "\N{Domino Tile Vertical-00-00}"
-              "\N{Domino Tile Vertical-00-01}"
-              "\N{Domino Tile Vertical-01-00}"
-              "\N{Domino Tile Vertical-01-01}")
+     (domino-v "\N{Domino Tile Vertical-00-00}"
+               "\N{Domino Tile Vertical-00-01}"
+               "\N{Domino Tile Vertical-01-00}"
+               "\N{Domino Tile Vertical-01-01}")
 
-    (domino-h "\N{Domino Tile Horizontal-00-00}"
-              "\N{Domino Tile Horizontal-00-01}"
-              "\N{Domino Tile Horizontal-01-00}"
-              "\N{Domino Tile Horizontal-01-01}")
+     (domino-h "\N{Domino Tile Horizontal-00-00}"
+               "\N{Domino Tile Horizontal-00-01}"
+               "\N{Domino Tile Horizontal-01-00}"
+               "\N{Domino Tile Horizontal-01-01}")
 
-    (letter   "\N{Circled Latin Small Letter e}\N{Circled Latin Small Letter q}"
-              "\N{Circled Latin Small Letter e}\N{Negative Circled Latin Capital Letter Q}"
-              "\N{Negative Circled Latin Capital Letter E}\N{Circled Latin Small Letter q}"
-              "\N{Negative Circled Latin Capital Letter E}\N{Negative Circled Latin Capital Letter Q}")
-    )
+     (letter   "\N{Circled Latin Small Letter e}\N{Circled Latin Small Letter q}"
+               "\N{Circled Latin Small Letter e}\N{Negative Circled Latin Capital Letter Q}"
+               "\N{Negative Circled Latin Capital Letter E}\N{Circled Latin Small Letter q}"
+               "\N{Negative Circled Latin Capital Letter E}\N{Negative Circled Latin Capital Letter Q}") )
   "An alist of themes for the debug lighters that appear on the mode line.
 The key of each alist entry is a symbol that identifies the theme, and
 the value is four strings which represent the lighter strings in the
@@ -179,8 +156,8 @@ following order:
                 '( menu-item "Enter Debugger on Error" toggle-debug-on-error
                    :help "Enable the debugger on an error."
                    :button (:toggle . (bound-and-true-p debug-on-error))))
-    (define-key menu [show-debug-mode-off]
-                '( menu-item "Turn On Show Debug Mode" show-debug-mode-off
+    (define-key menu [show-debug-mode]
+                '( menu-item "Toggle Show Debug Mode" show-debug-mode
                    :help "Enable display of Debug-on-* state."
                    :button (:toggle . show-debug-mode)))
     menu)
@@ -189,7 +166,7 @@ following order:
 (defconst show-debug-mode-mouse-menu
   (let ((menu (make-sparse-keymap)))
     (define-key menu [down-mouse-3]
-                #'show-debug-mode)
+                #'show-debug-mode-toggle-debug)
     (define-key menu [mouse-2]
                 (lambda () (interactive)
                   (describe-function 'show-debug-mode)))
@@ -232,12 +209,6 @@ But only display the lighter in the selected window."
                      'mouse-face 'mode-line-highlight
                      'local-map show-debug-mode-menu)
          "\s")))))
-
-(unless (assq 'show-debug-mode mode-line-modes)
-  (add-to-list 'mode-line-modes
-               `(show-debug-mode
-                 (:eval (show-debug-mode-line-lighter)))
-               'append))
 
 (provide 'show-debug-mode)
 ;;; show-debug-mode.el ends here
