@@ -1059,15 +1059,18 @@ saving time.
     (cl-flet ((to-hh:mm (hours &optional fmt)
                 (let ((calendar-time-display-form (or fmt '(24-hours ":" minutes))))
                   (apply #'solar-time-string hours))))
-      (let* ((sun-data  (solar-sunrise-sunset date))
-             (mid-data  (list (+ (nth 1 (solar-exact-local-noon date))
-                                 (/ (nth 0 (current-time-zone)) 3600.))
-                              (nth 1 (current-time-zone))))
-             (dt-str    (apply #'format "%3$04d-%1$02d-%2$02d" date))
-             (sunrise   (concat dt-str "T" (to-hh:mm (nth 0 sun-data))))
-             (sunset    (concat dt-str "T" (to-hh:mm (nth 1 sun-data))))
-             (midday    (concat dt-str "T" (to-hh:mm mid-data)))
-             (mid-label (to-hh:mm mid-data '(12-hours ":" minutes am-pm))))
+      (let* ((sun-data   (solar-sunrise-sunset date))
+             (mid-data   (list (+ (nth 1 (solar-exact-local-noon date))
+                                  (/ (nth 0 (current-time-zone)) 3600.))
+                               (nth 1 (current-time-zone))))
+             (dt-str     (apply #'format "%3$04d-%1$02d-%2$02d" date))
+             (sunrise    (concat dt-str "T" (to-hh:mm (nth 0 sun-data))))
+             (rise-label (to-hh:mm (nth 0 sun-data) '(12-hours ":" minutes am-pm)))
+             (sunset     (concat dt-str "T" (to-hh:mm (nth 1 sun-data))))
+             (set-label  (to-hh:mm (nth 1 sun-data) '(12-hours ":" minutes am-pm)))
+             (midday     (concat dt-str "T" (to-hh:mm mid-data)))
+
+             (mid-label  (to-hh:mm mid-data '(12-hours ":" minutes am-pm))))
         (setq =sunrise sunrise
               =sunset  sunset
               =midday  midday)
@@ -1076,11 +1079,15 @@ saving time.
                 "  nohead linecolor rgb 'gray'\n"
                 "set label '\N{White Sun with Rays}' center at '" sunrise "', graph 1"
                 "  textcolor rgb 'yellow' font '" ffam ",16'\n"
+                "set label '" rise-label "' center at '" sunrise "', graph 0"
+                "  textcolor rgb 'gray' font '" ffam ",8'\n"
                 ;;
                 "set arrow from '" sunset "', graph 0 to '" sunset "', graph 1"
                 "  nohead linecolor rgb 'gray'\n"
                 "set label '\N{Last Quarter Moon}' center at '" sunset "', graph 1"
                 "  textcolor rgb 'white' font '" ffam ",16'\n"
+                "set label '" set-label "' center at '" sunset "', graph 0"
+                "  textcolor rgb 'gray' font '" ffam ",8'\n"
                 ;;
                 "set arrow from '" midday "', graph 0 to '" midday "', graph 1"
                 "  nohead dashtype '.' linecolor rgb 'gray'\n"
