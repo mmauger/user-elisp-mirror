@@ -51,17 +51,17 @@
   (interactive "P\np")
   (let ((yow (cookie yow-file yow-load-message yow-after-load-message)))
     (cond (insert
-	   (insert yow))
-	  ((not display)
-	   yow)
-	  (t
-	   (message "%s" yow)))))
+           (insert yow))
+          ((not display)
+           yow)
+          (t
+           (message "%s" yow)))))
 
 (defsubst read-zippyism (prompt &optional require-match)
   "Read a Zippyism from the minibuffer with completion, prompting with PROMPT.
 If optional second arg is non-nil, require input to match a completion."
   (cookie-read prompt yow-file yow-load-message yow-after-load-message
-	       require-match))
+               require-match))
 
 ;;;###autoload
 (defun insert-zippyism (&optional zippyism)
