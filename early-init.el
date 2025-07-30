@@ -29,9 +29,13 @@
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enable debugging during boot if requested
-(unless (string= (or (getenv "MY_EMACS_DEBUG_INIT") "") "")
-  (setq debug-on-error t
-        debug-on-quit  t)
+(when (member-ignore-case (or (getenv "MY_EMACS_DEBUG_INIT") "")
+                          '("t" "true" "y" "yes" "1"))
+  (setq-default debug-on-error t
+                debug-on-quit t
+                use-package-verbose t
+                use-package-expand-minimally nil
+                use-package-compute-statistics t)
   (message "\N{Eyes} Debug-Init Enabled"))
 
 ;; Make sure we don't loose any messages
