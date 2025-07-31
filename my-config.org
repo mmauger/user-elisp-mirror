@@ -96,11 +96,10 @@ an unnecessary repeated download.
 ** Initialize packages for startup
 See ~early-init.el~ for the base setup.
 #+BEGIN_SRC emacs-lisp
-  (package-initialize t)  ;; load up package indexes
-  (package-activate-all)  ;; Set `load-path' for elpa/melpa packages
+  (package-initialize)  ;; load up package indexes
 
   (when package-selected-packages
-    (error "`package-selected-packages' is not nil (%s)" package-selected-packages))
+    (error "\\`package-selected-packages\\' is not nil (%s)" package-selected-packages))
 
 #+END_SRC
 
@@ -169,6 +168,21 @@ personal package archives.
 #+END_SRC
 
 ** Enable =use-package=
+*** Load ~use-package~ and ensure packages are installed
+See =early-init.el= for how we force packages to be explicitly invoked
+within the configuration rather than just refreshing what was loaded
+during previous sessions.
+#+BEGIN_SRC emacs-lisp
+  ;; Make sure use-package is available
+  (unless (package-installed-p 'use-package)
+    (package-install 'use-package))
+
+  (require 'use-package)
+  ;; (setopt use-package-always-ensure t) ;; since most packages come from ELPA et al.
+  (setopt use-package-always-defer t) ;; since most packages come from ELPA et al.
+
+#+END_SRC
+
 *** Diminish or Delight
 Diminish has some gaps in it's implementation, for which I have
 submitted a bug report and a patch to fix it.
@@ -183,22 +197,9 @@ submitted a bug report and a patch to fix it.
 
 Delight is a newer version that seems to work better.
 #+BEGIN_SRC emacs-lisp
-  (package-install 'delight)
-
-#+END_SRC
-
-*** Load ~use-package~ and ensure packages are installed
-See =early-init.el= for how we force packages to be explicitly invoked
-within the configuration rather than just refreshing what was loaded
-during previous sessions.
-#+BEGIN_SRC emacs-lisp
-  ;; Make sure use-package is available
-  (unless (package-installed-p 'use-package)
-    (package-install 'use-package))
-
-  (require 'use-package)
-  (require 'use-package-ensure)
-  (setopt use-package-always-ensure t) ;; since most packages come from ELPA et al.
+  (use-package delight
+    :ensure t
+    :demand t)
 
 #+END_SRC
 
@@ -244,7 +245,8 @@ If we have a ~:my-devel~ argument, treat as we would ~:load-path~. And set
 ~:ensure~ to ~nil~.
 #+BEGIN_SRC emacs-lisp
   (defun use-package-handler/:my-devel (name _keyword arg rest state)
-    "Handle `:my-devel' keyword by setting :load-path to ARG and enabling :vc."
+    "Handle `:my-devel' keyword by setting :load-path to ARG and demand it
+  gets loaded."
     (use-package-process-keywords name
       (if arg
           (use-package-sort-keywords
@@ -252,7 +254,8 @@ If we have a ~:my-devel~ argument, treat as we would ~:load-path~. And set
             (plist-put
               rest
               :load-path arg)
-             :vc t))
+            :demand t)
+           )
         rest)
       state))
 
@@ -310,8 +313,8 @@ the temporary file.
 Add ~##~ syntax to emulate ~(lambda (%1 ...) )~ expressions.
 #+BEGIN_SRC emacs-lisp
   (use-package llama
-    :config
-    (global-llama-fontify-mode +1))
+    :init
+    (llama-fontify-mode +1))
 
 #+END_SRC
 
@@ -525,10 +528,9 @@ sound.
 *** Ruler
 #+BEGIN_SRC emacs-lisp
   (use-package ruler-mode
-    :init
-    (setq ruler-mode-set-goal-column-ding-flag nil
-  	ruler-mode-show-tab-stops t)
-
+    :custom
+    (ruler-mode-set-goal-column-ding-flag nil)
+    (ruler-mode-show-tab-stops t)
     :hook (prog-mode))
 
 #+END_SRC
@@ -546,7 +548,7 @@ And disable the mouse entirely in a text/programming buffer
 #+BEGIN_SRC emacs-lisp
   ;; Disable the mouse in file based buffers
   (use-package emacs
-    :init
+    :preface
     (defun my-disable-mouse ()
       "Disable the mouse in file buffers; leave them active in special buffers."
       (when (buffer-file-name)
@@ -589,7 +591,7 @@ And disable the mouse entirely in a text/programming buffer
   (use-package hl-line
     :custom
     (global-hl-line-sticky-flag t)
-    :config
+    :init
     (global-hl-line-mode +1))
 
 #+END_SRC
@@ -606,8 +608,9 @@ line.
 #+BEGIN_SRC emacs-lisp
   (use-package region-size-mode
     :my-devel
-    :config
-    (global-region-size-mode +1))
+    :commands (region-size-mode)
+    :init
+    (region-size-mode +1))
 
 #+END_SRC
 
@@ -815,7 +818,7 @@ tramp auto saves there as well.
   (use-package saveplace
     :custom
     (save-place-file (locate-user-emacs-file "save-place"))
-    :config
+    :init
     (save-place-mode +1))
 
 #+END_SRC
@@ -889,7 +892,7 @@ type of file/mode.
     :custom
     (auto-insert-directory (locate-user-emacs-file "auto-insert/")
                            "Auto Insert templates")
-    :config
+    :init
     (auto-insert-mode +1))
 
 #+END_SRC
@@ -905,7 +908,7 @@ Delete selected text when we type text.
 **** Indent
 #+BEGIN_SRC emacs-lisp
   (use-package electric
-    :config
+    :init
     (electric-indent-mode +1)
     <<electric-layout>>
     )
@@ -915,7 +918,7 @@ Delete selected text when we type text.
 **** Nested Pairs
 #+BEGIN_SRC emacs-lisp
   (use-package elec-pair
-    :config
+    :init
     (electric-pair-mode +1))
 
 #+END_SRC
@@ -1000,7 +1003,7 @@ In ~*​scratch*~ buffer:
     :bind ( :map help-map
             ([(control ?f)] . find-function-other-window)
             ([(control ?v)] . find-variable-other-window) )
-    :config
+    :init
     (find-function-mode +1))
 
 #+END_SRC
@@ -1044,7 +1047,7 @@ Locate files that you have touched recently.
                   (when rf-cache-home (rx bos (literal rf-cache-home)))
                   (rx bos "/usr/share/")
                   )))
-
+    :init
     (recentf-mode +1))
 
 #+END_SRC
@@ -1283,7 +1286,7 @@ recalculated to reflect the current state.
 #+BEGIN_SRC emacs-lisp
   (use-package show-debug-mode
     :my-devel
-    :config
+    :init
     (show-debug-mode +1)
     :bind
     ( [(shift pause)] . show-debug-mode ))
@@ -1313,6 +1316,8 @@ Select a theme based on our prefernce for =dark= or =light=.
 *** Prot's Modus Themes
 #+BEGIN_SRC emacs-lisp
   (use-package modus-themes
+    :demand t
+ 
     :custom
     (modus-themes-mixed-fonts        t)
     (modus-themes-italic-constructs  t)
@@ -1397,7 +1402,7 @@ Tab bar theme
     ;; =tab-bar-tab-name-format-function=:
     ;;     Set modern-tab-bar-tab-name-format-function instead
 
-    :config
+    :init
     (modern-tab-bar-mode +1))
 
 #+END_SRC
@@ -1749,6 +1754,7 @@ makes LSP packages available on demand.
 ** Posframe (pop-up GUI frames)
 #+BEGIN_SRC emacs-lisp
   (use-package posframe
+    :demand t
     :init
     (defvar my-posframe-poshandler #'posframe-poshandler-frame-center)
     (defvar my-posframe-parameters '((left-fringe . 8)
@@ -1796,7 +1802,7 @@ Display help information about functions while you program.
 #+BEGIN_SRC emacs-lisp
   (use-package which-func
     :delight (which-function-mode . nil)
-    :config
+    :init
     (which-function-mode +1))
 
 #+END_SRC
@@ -1808,7 +1814,7 @@ Display help information about functions while you program.
     :custom
     ; (which-key-lighter "")
     (which-key-sort-order 'which-key-description-order)
-    :config
+    :init
     (which-key-mode +1))
 
 #+END_SRC
@@ -1967,7 +1973,7 @@ Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
   (use-package paredit
     :disabled
-    :config
+    :init
     (paredit-mode +1))
 
 #+END_SRC
@@ -1990,7 +1996,7 @@ Leave ethereal notes in files.
       (setq-local flycheck-disabled-checkers
                   (append '(emacs-lisp-checkdoc) flycheck-disabled-checkers)))
     (add-hook 'org-src-mode-hook #'my-org-flycheck-setup)
-    :config
+    :init
     (global-flycheck-mode +1))
 
 #+END_SRC
@@ -2012,7 +2018,7 @@ Highlight the cursor when you move it or refresh the screen.
     :custom
     (beacon-color "yellow")
     (beacon-size  20)
-    :config
+    :init
     (beacon-mode +1)
     :bind
     ( ( "C-<f12>" . #'beacon-blink) ))
@@ -2046,9 +2052,6 @@ Organize the window reasonably for the current frame.
 ** Difference Highlight
 #+BEGIN_SRC emacs-lisp
   (use-package diff-hl
-    :init
-    (global-diff-hl-mode)
-
     :config
     (set-face-attribute 'diff-hl-insert nil
                         :foreground "green3")
@@ -2056,7 +2059,9 @@ Organize the window reasonably for the current frame.
                         :foreground "red2")
     (set-face-attribute 'diff-hl-change nil
                         :foreground "blue2"
-                        :background "blue4"))
+                        :background "blue4")
+    :init
+    (global-diff-hl-mode +1) )
 
 #+END_SRC
 
@@ -2255,8 +2260,9 @@ simulate the embedded commas.
 ** Dired
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
-    :config
+    :preface
     (require 'dired)
+    (require 'dired-async)
     (dired-async-mode +1)
     (put 'dired-find-alternate-file 'disabled nil)
 
@@ -2319,7 +2325,7 @@ simulate the embedded commas.
                       :background nil
                       :height 140
                       :italic t)))
-    :config
+    :init
     (global-blamer-mode +1))
 
 #+END_SRC
@@ -2331,7 +2337,7 @@ simulate the embedded commas.
     :config
     (setq transient-posframe-poshandler my-posframe-poshandler
           transient-posframe-parameters my-posframe-parameters)
-
+    :init
     (transient-posframe-mode +1))
 
 #+END_SRC
@@ -2358,7 +2364,7 @@ Narrow dired to match filter
 #+BEGIN_SRC emacs-lisp
   (use-package dash
     :delight (dash-fontify-mode . nil)
-    :config
+    :init
     (global-dash-fontify-mode +1))
 
 #+END_SRC
@@ -2524,7 +2530,7 @@ Keeping track of parenthesis is vital in programming.
     (show-paren-style 'mixed)
     (show-paren-when-point-inside-paren t)
     (show-paren-when-point-in-periphery t)
-    :config
+    :init
     (show-paren-mode +1))
 
 #+END_SRC

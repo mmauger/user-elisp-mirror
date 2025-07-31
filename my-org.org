@@ -227,7 +227,6 @@ not live in Org Mode all the time and does not use the task tracking
 features, I just want these bindings to go away.
 #+BEGIN_SRC emacs-lisp
   (use-package org-keys
-    :ensure nil
     :preface
     (defun my-org-at-beginning-of-header-line ()
       "Should Org \"speed\" keys be used here?"

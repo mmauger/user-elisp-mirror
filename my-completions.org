@@ -150,7 +150,7 @@ Completion of programming names
 #+BEGIN_SRC emacs-lisp
   (use-package company
     :delight
-    :init
+    :preface
     (require 'company-dabbrev)
     (require 'company-etags)
     (require 'company-capf)
@@ -256,7 +256,7 @@ Completion of programming names
      ([remap completion-at-point]  . my-company-capf)
      ([remap complete-symbol]      . my-company-capf))
 
-    :config
+    :init
     (add-to-list 'company-dabbrev-code-modes 'sql-mode)
     (add-to-list 'company-dabbrev-code-modes 'sql-interactive-mode)
 
@@ -287,13 +287,14 @@ Use posframe if available.
     (corfu-auto-delay 0.75)
     :custom-face
     (corfu-default ((t (:inherit default))))
-    :init
-    (global-corfu-mode +1)
     :config
-    ;; corfu-history
-    (require 'corfu-history)
-    (corfu-history-mode +1)
-    (add-to-list 'savehist-additional-variables 'corfu-history))
+    (use-package corfu-history
+      :init
+      (corfu-history-mode +1)
+      :config
+      (add-to-list 'savehist-additional-variables 'corfu-history) )
+    :init
+    (global-corfu-mode +1) )
 
   (use-package cape
     :config

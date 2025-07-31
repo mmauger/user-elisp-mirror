@@ -43,8 +43,8 @@ Get my library functions loaded
   (require 'solar)
   (require 'rx)
 
-  (use-package gnuplot)                   ; `gnuplot.el' is replacement for `gnuplot-mode.el'
-  (use-package graphviz-dot-mode)
+  (use-package gnuplot            :demand t)                   ; `gnuplot.el' is replacement for `gnuplot-mode.el'
+  (use-package graphviz-dot-mode  :demand t)
   (defvar font-lock-reference-face 'font-lock-reference-face)
 
   ;; Create folder for our generated graphic files
