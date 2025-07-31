@@ -361,9 +361,7 @@ The ~eyespy~ module implements this with the macro named 👀
   (use-package eyespy
     :my-devel
     :custom
-    (eyespy-caller-matchers '("^my-" "^[xyz]\\{2\\}-" "^xyzxx-"))
-    :bind ( :map lisp-mode-shared-map
-            ([?\C-c ?E] . #'eyespy-insert) ))
+    (eyespy-caller-matchers '("^my-" "^[xyz]\\{2,\\}-" "^xyzxx-")))
 
 #+END_SRC
 
@@ -970,7 +968,7 @@ In ~*​scratch*~ buffer:
 
 #+BEGIN_SRC emacs-lisp
   (use-package elisp-mode
-    :ensure nil :demand
+    :after (eyespy)
     :preface
     (defun my-eval-print-last-expr ()
       (interactive)
@@ -982,7 +980,9 @@ In ~*​scratch*~ buffer:
     (setopt eval-expression-print-length 12
             eval-expression-print-limit 6)
     :bind ( :map lisp-interaction-mode-map
-            ([remap eval-print-last-sexp] . #'my-eval-print-last-expr)))
+            ([remap eval-print-last-sexp] . #'my-eval-print-last-expr)
+            :map lisp-mode-shared-map
+            ([?\C-c ?E] . #'eyespy-insert) ))
 
 #+END_SRC
 
