@@ -3263,10 +3263,10 @@ Liquibase uses SQL scripts to apply changes to a database.
         (if (icalendar-import-buffer new-diary-file t)
             (with-current-buffer (find-file new-diary-file)
               (my-calendar-adjust-anniversary-dates)
-              (my-calendar-add-anniversary-years "\N{Birthday Cake}" "%dyo")
-              (my-calendar-add-anniversary-years "\N{Party Popper}" "%d%s")
-              (my-calendar-add-anniversary-years "\N{Party Popper}\N{No Entry Sign}" "%d%s")
-              (my-calendar-add-anniversary-years "\N{Headstone}" "%dyr")
+              (my-calendar-add-anniversary-years "\N{Birthday Cake}" "b." "%dyo")
+              (my-calendar-add-anniversary-years "\N{Party Popper}" "m." "%d%s")
+              (my-calendar-add-anniversary-years "\N{Party Popper}\N{No Entry Sign}" "" "%d%s")
+              (my-calendar-add-anniversary-years "\N{Headstone}" "d." "%dyr")
               (save-buffer)
               (bury-buffer))
           (pop-to-buffer "*icalendar-errors*" t))))
@@ -3320,8 +3320,8 @@ start of the anniversary (along with the correct ordinal in the second
 case).
 
 #+BEGIN_SRC emacs-lisp
-  (defun my-calendar-add-anniversary-years (flag yr-text)
-    "Add YR-TEXT to anniversary entries containing FLAG."
+  (defun my-calendar-add-anniversary-years (flag prefix yr-text)
+    "Add PREFIX and YR-TEXT to anniversary entries containing FLAG."
     (goto-char (point-min))
     (let ((anniv-re (rx bol
                         "%%"
@@ -3331,7 +3331,7 @@ case).
                         "(" (group-n 1 (= 4 digit)) ")"
                         eol)))
       (while (re-search-forward anniv-re nil t)
-        (replace-match (concat (match-string 1) ":\s" yr-text) t t nil 1))))
+        (replace-match (concat prefix (match-string 1) ":\s" yr-text) t t nil 1))))
 
 #+END_SRC
 
