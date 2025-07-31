@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Jul 22 21:17:36 EDT 2025>
+#+DATE: <Thu Jul 24 13:41:25 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -1204,10 +1204,9 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     :config
     (mapc
      (##cl-pushnew %1 grep-files-aliases :test #'equal)
-     '((
-        "org" . "*.org")
-       ("sql" . "*.sql")
-       ("scm" . "*.scm")))
+     '( ("org" . "*.org")
+        ("sql" . "*.sql")
+        ("scm" . "*.scm") ))
     :custom
     (grep-use-headings t))
 
