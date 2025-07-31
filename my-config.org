@@ -807,7 +807,7 @@ tramp auto saves there as well.
 *** Backup (tilde) files
 #+BEGIN_SRC emacs-lisp
   (setopt backup-directory-alist
-  	`(("." . ,(locate-user-emacs-file "backup/"))))
+          `(("." . ,(locate-user-emacs-file "backup/"))))
 
 #+END_SRC
 
@@ -1525,7 +1525,7 @@ created.
         (my--do-frame-configuration config-func)
       (add-hook 'after-init-hook
                 `(lambda ()
-  		 (my--do-frame-configuration (function ,config-func))))))
+                   (my--do-frame-configuration (function ,config-func))))))
 
 #+END_SRC
 
@@ -2271,12 +2271,12 @@ simulate the embedded commas.
       (interactive)
       (let ((file (dired-get-file-for-visit)))
         (if (file-directory-p file)
-  	  (dired-find-alternate-file)
+            (dired-find-alternate-file)
           (dired-find-file))))
 
     ;; From https://www.emacswiki.org/emacs/OperatingOnFilesInDired 6/25/2020
     (defvar my-external-open (or (executable-find "xdg-open")
-  			       (executable-find "open")))
+                                 (executable-find "open")))
     (defun my-dired-external-open-file ()
       "In dired, externally open the file named on this line."
       (interactive)
@@ -2284,9 +2284,8 @@ simulate the embedded commas.
         (call-process my-external-open nil 0 nil file)))
 
     :bind ( :map dired-mode-map
-  	  ("\C-m" . my-dired-find-file)
-  	  ("\C-RET" . my-dired-external-open-file))
-    )
+            ("\C-m" . my-dired-find-file)
+            ("\C-RET" . my-dired-external-open-file) ))
 
 #+END_SRC
 
@@ -3087,8 +3086,8 @@ Language Server Protocol support.
   (use-package eglot
     :ensure nil :demand
     :bind ( :map eglot-mode-map
-  	  ("C-c C-d" . eglot-help-at-point)
-  	  ("C-c C-r" . eglot-code-actions)))
+            ("C-c C-d" . eglot-help-at-point)
+            ("C-c C-r" . eglot-code-actions)))
 
 #+END_SRC
 

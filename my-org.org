@@ -282,8 +282,8 @@ In prose text, treat the emphasis characters as electric pairs.
            (org-level-9 :family ,varfnt)
            (org-block   :family ,fixfnt)
            ;; (org-indent  :inherit ,(delete-dups
-           ;;        		 (append fixfnt 'org-hide
-           ;;        			 (face-attribute 'org-indent :inherit nil))))
+           ;;                    (append fixfnt 'org-hide
+           ;;                            (face-attribute 'org-indent :inherit nil))))
            )))))
   (add-hook 'org-mode-hook #'my-org-set-buffer-faces)
 
