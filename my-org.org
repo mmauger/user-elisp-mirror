@@ -242,9 +242,11 @@ features, I just want these bindings to go away.
 In prose text, treat the emphasis characters as electric pairs.
 
 #+BEGIN_SRC emacs-lisp
+  (require 'elec-pair)
+
   (defun my-org-emphasis-pairs ()
     "Set up emphasis characters as electric pairs."
-    (setq-local electric-pair-text-pairs electric-pair-text-pairs)
+    (make-local-variable 'electric-pair-text-pairs)
     (mapc
      (lambda (emph)
        (let* ((e (aref (car emph) 0))
@@ -461,14 +463,15 @@ Use the =time-stamp= package (which is already loaded) )to maintain the
 DATE: header in an Org file. We do this by updating the start and end
 patterns.
 #+BEGIN_SRC emacs-lisp
-  (add-hook 'org-mode-hook
-            (defun my-org-time-stamp ()
-              "Enable time-stamp in Org."
-              (setq-local time-stamp-line-limit 12
-                          time-stamp-start (rx bol (* space)
-                                               "#+" (any "Dd") (any "Aa") (any "Tt") (any "Ee") ":"
-                                               (* space) (any ?\[ ?< ?\" ?\'))
-                          time-stamp-end   (rx (any ?\] ?> ?\" ?\')))))
+  (defun my-org-time-stamp ()
+    "Enable time-stamp in Org."
+    (setq-local time-stamp-line-limit 12
+                time-stamp-start (rx bol (* space)
+                                     "#+" (any "Dd") (any "Aa") (any "Tt") (any "Ee") ":"
+                                     (* space) (any ?\[ ?< ?\" ?\'))
+                time-stamp-end   (rx (any ?\] ?> ?\" ?\'))))
+
+  (add-hook 'org-mode-hook #'my-org-time-stamp)
 
 #+END_SRC
 
