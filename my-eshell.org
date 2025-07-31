@@ -74,31 +74,33 @@ some humorous content to make the day go better.
        (my-eshell-today)
        (my-eshell-fortune)))
 
-    (setq eshell-banner-message
-          '(propertize
-            (concat
-             (propertize
-              "Welcome to the Emacs shell\n"
-              'face (append (if (facep 'modus-themes-fg-green-warmer)
-                                '(:inherit (modus-themes-fg-green-warmer
-                                            variable-pitch))
-                              '((:inherit variable-pitch
-                                 :foreground "medium sea green")))
-                            '(:weight bold
-                              :height 1.5)))
-             (my-eshell-banner)
-             "\n\n")
-            'insert-in-front-hooks  '(eshell--mark-as-output eshell--mark-yanked-as-output)
-            'rear-nonsticky         '(field)
-            'front-sticky           '(field)
-            'field                  'command-output))
+    :custom
+    (eshell-banner-message
+     '(propertize
+       (concat
+        (propertize
+         "Welcome to the Emacs shell\n"
+         'face (append (if (facep 'modus-themes-fg-green-warmer)
+                           '( :inherit (modus-themes-fg-green-warmer
+                                        variable-pitch) )
+                         '( :inherit variable-pitch
+                                     :foreground "medium sea green" ))
+                       '( :weight bold
+                          :height 1.5 )))
+        (my-eshell-banner)
+        "\n\n")
+       'insert-in-front-hooks  '( eshell--mark-as-output
+                                  eshell--mark-yanked-as-output )
+       'rear-nonsticky         '(field)
+       'front-sticky           '(field)
+       'field                  'command-output))
 
     :bind
     ( :map eshell-hist-mode-map
       ([up]   . previous-line)
       ([down] . next-line)
       :map global-map
-      ([f10]  . my-eshell)) )
+      ([f10]  . my-eshell) ))
 
 #+END_SRC
 
