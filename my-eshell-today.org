@@ -455,40 +455,40 @@ then fetching the most recent forecast and observations.
                (observ     (my-fetch-json observ-url)))
           (let-alist observ
             (let-alist .properties
-              (let* ((url  .@id)
-                     (time (date-to-time (car (nreverse (string-split url "/")))))
-                     (dt   (decode-time time))
-                     (w-date (list
-                              (decoded-time-month dt)
-                              (decoded-time-day dt)
-                              (decoded-time-year dt))))
-                (if (equal w-date date)
-                    (append
-                     (let-alist statns
-                       (list
-                        :name .features.0.properties.name))
+              (if-let* ((url  .@id)
+                        (time (date-to-time (car (nreverse (string-split url "/")))))
+                        (dt   (decode-time time))
+                        (w-date (list
+                                 (decoded-time-month dt)
+                                 (decoded-time-day dt)
+                                 (decoded-time-year dt)))
+                        ( (equal w-date date) ))
+                  (append
+                   (let-alist statns
                      (list
-                      ;; these URLs are for debugging purposes
-                      :points-url points-url
-                      :stations-url statns-url
-                      :observations-url observ-url
-                      :weather-url url    ; URL containing the actual forcast data
-                      :time time
-                      :weather .textDescription
-                      :icon (when .icon
-                              (replace-regexp-in-string
-                               (rx (or "?" "&") "size" "=" (or "small" "medium" "large") eow) ""
-                               .icon))
-                      :temperature-c (as-celsius .temperature)
-                      :temperature-f (as-fahrenheit .temperature)
-                      :temperature-color (=temperature-color
-                                          (as-fahrenheit .temperature))
-                      :wind-chill-c (as-celsius .windChill)
-                      :wind-chill-f (as-fahrenheit .windChill)
-                      :heat-index-c (as-celsius .heatIndex)
-                      :heat-index-f (as-fahrenheit .heatIndex)))
-                  (message "my-weather: data for %S is not available; got %s" date w-date)
-                  nil))))))))
+                      :name .features.0.properties.name))
+                   (list
+                    ;; these URLs are for debugging purposes
+                    :points-url points-url
+                    :stations-url statns-url
+                    :observations-url observ-url
+                    :weather-url url    ; URL containing the actual forcast data
+                    :time time
+                    :weather .textDescription
+                    :icon (when .icon
+                            (replace-regexp-in-string
+                             (rx (or "?" "&") "size" "=" (or "small" "medium" "large") eow) ""
+                             .icon))
+                    :temperature-c (as-celsius .temperature)
+                    :temperature-f (as-fahrenheit .temperature)
+                    :temperature-color (=temperature-color
+                                        (as-fahrenheit .temperature))
+                    :wind-chill-c (as-celsius .windChill)
+                    :wind-chill-f (as-fahrenheit .windChill)
+                    :heat-index-c (as-celsius .heatIndex)
+                    :heat-index-f (as-fahrenheit .heatIndex)))
+                (message "my-weather: data for %S is not available" date)
+                nil)))))))
 
 #+END_SRC
 
