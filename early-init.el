@@ -29,17 +29,21 @@
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enable debugging during boot if requested
-(when (member-ignore-case (or (getenv "MY_EMACS_DEBUG_INIT") "")
-                          '("t" "true" "y" "yes" "1"))
-  (setq-default debug-on-error t
-                debug-on-quit t
-                use-package-verbose t
-                use-package-expand-minimally nil
-                use-package-compute-statistics t)
-  (message "\N{Eyes} Debug-Init Enabled"))
+(when-let* ((my-emacs-debug-init (getenv "MY_EMACS_DEBUG_INIT")))
+  (if (not (member-ignore-case my-emacs-debug-init
+                               '("t" "true" "y" "yes" "1")))
+      (message "\N{Eyes} Debug-Init Disabled")
+    (setq-default debug-on-error t
+                  debug-on-quit t
+                  use-package-verbose t
+                  use-package-expand-minimally nil
+                  use-package-compute-statistics t)
+    (message "\N{Eyes} Debug-Init Enabled")))
 
 ;; Make sure we don't loose any messages
-(setq messages-buffer-max-lines t)
+(setopt messages-buffer-max-lines t
+        native-comp-async-report-warnings-errors 'silent)
+
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Hide frames until they are setup
