@@ -44,6 +44,16 @@
 (setopt messages-buffer-max-lines t
         native-comp-async-report-warnings-errors 'silent)
 
+;; ;; Example of watching configuration change
+;; (require 'flyspell)
+;; (require 'backtrace)
+;; (add-variable-watcher 'flyspell-mode-hook
+;; 		      (lambda (symbol newval operation where)
+;; 			(message "\N{Eyeglasses} %S %S %S %S" symbol newval operation where)
+;;                         (mapc
+;;                          (lambda (bt)
+;;                            (message "\N{Eyeglasses} > %s" bt))
+;;                          (string-lines (backtrace-to-string)))))
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Hide frames until they are setup
