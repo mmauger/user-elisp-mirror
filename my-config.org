@@ -361,7 +361,8 @@ The ~eyespy~ module implements this with the macro named 👀
 
 #+BEGIN_SRC emacs-lisp
   (use-package eyespy
-    :my-devel
+    :vc ( :url "https://gitlab.com/mmauger/eyespy"
+  	:rev :newest )
     :custom
     (eyespy-caller-matchers '("^my-" "^[xyz]\\{2,\\}-" "^xyzxx-")))
 
@@ -607,7 +608,8 @@ I created this mode to show the size of a selected region in the mode
 line.
 #+BEGIN_SRC emacs-lisp
   (use-package region-size-mode
-    :my-devel
+    :vc ( :url "https://gitlab.com/mmauger/region-size-mode"
+  	:rev :newest )
     :commands (region-size-mode)
     :init
     (region-size-mode +1))
@@ -1286,7 +1288,8 @@ recalculated to reflect the current state.
 
 #+BEGIN_SRC emacs-lisp
   (use-package show-debug-mode
-    :my-devel
+    :vc ( :url "https://gitlab.com/mmauger/show-debug-mode"
+  	:rev :newest )
     :init
     (show-debug-mode +1)
     :bind
@@ -3171,7 +3174,8 @@ Hello, Zippy the PinHead!!
 Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
   (use-package liquibase
-    :my-devel
+    :vc ( :url "https://gitlab.com/mmauger/liquibase"
+  	:rev :newest )
     :preface
     (defvar my-sql-object-types '( Table View Procedure Function Package
                                    Cluster Index Trigger Sequence Rule User
