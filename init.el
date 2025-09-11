@@ -35,7 +35,7 @@
   "My Emacs configuration environment.
 
 There should be a `XYZ-config.el' or `XYZ-config.org' script that
-configures Emacs for the \"XYZ\" enviironment.")
+configures Emacs for the \"XYZ\" environment.")
 
 ;; my config folder to the load path
 (defvar my-init-dir-name
@@ -59,7 +59,7 @@ configures Emacs for the \"XYZ\" enviironment.")
 
 (when (and (file-exists-p my-private-init-dir-name)
            (file-directory-p my-private-init-dir-name))
-  (add-to-list 'load-path my-private-init-dir-name))
+  (add-to-list 'load-path (expand-file-name my-private-init-dir-name)))
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; make sure our Library Of Babel has been loaded into
