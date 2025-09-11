@@ -43,8 +43,8 @@ Get my library functions loaded
   (require 'solar)
   (require 'rx)
 
-  (use-package gnuplot            :demand t)                   ; `gnuplot.el' is replacement for `gnuplot-mode.el'
-  (use-package graphviz-dot-mode  :demand t)
+  (use-package gnuplot            :ensure :demand)                   ; `gnuplot.el' is replacement for `gnuplot-mode.el'
+  (use-package graphviz-dot-mode  :ensure :demand)
   (defvar font-lock-reference-face 'font-lock-reference-face)
 
   ;; Create folder for our generated graphic files
@@ -61,14 +61,18 @@ Display a summary of what's going on
 
   (defun my-eshell-today ()
     "Display the month and diary entries."
-    (let* ((today  (calendar-current-date))
+    (let* ((have-location (and my-location
+                               calendar-longitude
+                               calendar-latitude))
+           (today  (calendar-current-date))
            top-of-cal)
       (with-temp-buffer
-        (insert
-         (string-replace "Sunrise" "\N{Sun with Face}"
-                         (string-replace "sunset" "\N{Crescent Moon}"
-                                         (solar-sunrise-sunset-string today)))
-         ?\n ?\n)
+        (when have-location
+          (insert
+           (string-replace "Sunrise" "\N{Sun with Face}"
+                           (string-replace "sunset" "\N{Crescent Moon}"
+                                           (solar-sunrise-sunset-string today)))
+           ?\n ?\n))
         (setq top-of-cal (point))
         ;; Add the current calendar
         ;; (working around buffer confusion (Bug? in `with-temp-buffer'?))
@@ -89,13 +93,14 @@ Display a summary of what's going on
         (delete-trailing-whitespace)
         ;; Add current weather
         (goto-char (point-max))
-        (insert ?\n (=weather today))
-        ;; Add the tides (if available)
-        (when my-location-noaa-station
-          (let ((sta-id   (car my-location-noaa-station))
-                (sta-name (cdr my-location-noaa-station)))
-            (goto-char (point-max))
-            (insert (=tides today sta-name sta-id))))
+        (when have-location
+          (insert ?\n (=weather today))
+          ;; Add the tides (if available)
+          (when my-location-noaa-station
+            (let ((sta-id   (car my-location-noaa-station))
+                  (sta-name (cdr my-location-noaa-station)))
+              (goto-char (point-max))
+              (insert (=tides today sta-name sta-id)))))
         ;; Wrap it up
         (goto-char (point-max))
         (insert ?\n (my-eshell--divider))
@@ -1074,26 +1079,38 @@ saving time.
         (setq =sunrise sunrise
               =sunset  sunset
               =midday  midday)
-        ;; gnuplot doesn't handle emoji properly so we use ☼, not 🌞 and ☾, not 🌜…
-        (concat "set arrow from '" sunrise "', graph 0 to '" sunrise "', graph 1"
-                "  nohead linecolor rgb 'gray'\n"
-                "set label '\N{White Sun with Rays}' center at '" sunrise "', graph 1"
-                "  textcolor rgb 'yellow' font '" ffam ",16'\n"
-                "set label '" rise-label "' center at '" sunrise "', graph 0"
-                "  textcolor rgb 'gray' font '" ffam ",8'\n"
-                ;;
-                "set arrow from '" sunset "', graph 0 to '" sunset "', graph 1"
-                "  nohead linecolor rgb 'gray'\n"
-                "set label '\N{Last Quarter Moon}' center at '" sunset "', graph 1"
-                "  textcolor rgb 'white' font '" ffam ",16'\n"
-                "set label '" set-label "' center at '" sunset "', graph 0"
-                "  textcolor rgb 'gray' font '" ffam ",8'\n"
-                ;;
-                "set arrow from '" midday "', graph 0 to '" midday "', graph 1"
-                "  nohead dashtype '.' linecolor rgb 'gray'\n"
-                "set label '" mid-label "' center at '" midday "', graph 0"
-                "  textcolor rgb 'gray' font '" ffam ",8'\n"
-                ))))
+      (apply
+       #'concat
+       (append
+        (list "set arrow from '" sunrise "', graph 0 to '" sunrise "', graph .9"
+              "  nohead linecolor rgb 'orange' dashtype '-'\n"
+              ;; gnuplot doesn't handle emoji properly so we use ☼, not 🌞 and ☾, not 🌜…
+              "set label '\N{White Sun with Rays}' center at '" sunrise "', graph 1"
+              "  textcolor rgb 'orange' font '" ffam ",16'\n"
+              "set label '" rise-label "' center at '" sunrise "', graph 0"
+              "  textcolor rgb 'orange' font '" ffam ",8'\n")
+        (list "set arrow from '" sunset "', graph 0 to '" sunset "', graph .9"
+              "  nohead linecolor rgb 'orange'dashtype '-'\n"
+              "set label '\N{Last Quarter Moon}' center at '" sunset "', graph 1"
+              "  textcolor rgb 'orange' font '" ffam ",16'\n"
+              "set label '" set-label "' center at '" sunset "', graph 0"
+              "  textcolor rgb 'orange' font '" ffam ",8'\n")
+        (list "set arrow from '" midday "', graph 0 to '" midday "', graph 1"
+              "  nohead linecolor rgb 'gold' dashtype '-'\n"
+              "set label '" mid-label "' center at '" midday "', graph 0"
+              "  textcolor rgb 'gold' font '" ffam ",8'\n")
+        (mapcar (lambda (hour)
+                  (let ((hr-time (format "%sT%02d:00" dt-str hour))
+                        (hr-label (cond
+                                   ((= hour 12) "noon")
+                                   ((< hour 12) (format "%da" hour))
+                                   ((> hour 12) (format "%dp" (- hour 12))))))
+                    (concat
+                     "set arrow from '" hr-time "', graph 0 to '" hr-time "', graph 1"
+                     "  nohead linecolor rgb 'gray70' dashtype '. '\n"
+                     "set label '" hr-label "' center at '" hr-time "', graph .80"
+                     "  textcolor rgb 'gray50' font '" ffam ",8'\n")))
+                '(3 6 9 12 15 18 21)))))))
 
 #+END_SRC
 
