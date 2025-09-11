@@ -212,7 +212,9 @@ physically and conceptually located.
 *** Today's XKCD cartoon
 #+BEGIN_SRC emacs-lisp
   (use-package xkcd
-    :config
+    :ensure
+    :demand
+    :preface
     (defun my-eshell-xkcd ()
       "Get today's XKCD cartoon and display it in the login banner."
       (with-temp-buffer
@@ -263,7 +265,8 @@ Use the =fortune= program to get life altering advice, or just
 something offensive.
 #+BEGIN_SRC emacs-lisp
   (use-package fortune
-    :demand t
+    :ensure
+    :demand
     :preface
     (defun my-eshell-fortune ()
       "Get a fortune told."

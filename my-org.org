@@ -66,7 +66,6 @@ literate code for processing.
 
     :config
     (use-package org-indent
-      :ensure nil
       :delight
       :hook org-mode)
 
@@ -126,27 +125,28 @@ literate code for processing.
 
 #+BEGIN_SRC emacs-lisp
   (use-package org-modern
+    :ensure
+    :custom
+    (org-modern-tag       nil)
+    (org-modern-priority  nil)
+    (org-modern-todo      nil)
+    (org-modern-table     nil)  ;; doesn't align properly when `t' :(
+
+    (org-modern-star      'replace)
+    (org-modern-replace-stars
+                          (concat (number-sequence ?\N{CIRCLED DIGIT ONE}
+                                                   ?\N{CIRCLED NUMBER TWELVE})))
+    (org-modern-keyword   '(("title" . "📔")
+                            ("author" . "🧔")
+                            ("email" . "📬")
+                            ("date" . "📅")
+                            ("spdx-license-identifier" . "🪪")
+                            ("spdx-filecopyrighttext" . "©")
+                            ("startup" . "🧰")
+                            ("options" . "🔧")
+                            ("property" . "📂")
+                            (t . t)))
     :config
-    (setopt org-modern-tag nil
-            org-modern-priority nil
-            org-modern-todo nil
-            org-modern-table nil)  ;; doesn't align properly when `t' :(
-
-    (setopt org-modern-star 'replace
-            org-modern-replace-stars (concat (number-sequence ?\N{CIRCLED DIGIT ONE}
-                                                              ?\N{CIRCLED NUMBER TWELVE})))
-    (setopt org-modern-keyword
-            '(("title" . "📔")
-              ("author" . "🧔")
-              ("email" . "📬")
-              ("date" . "📅")
-              ("spdx-license-identifier" . "🪪")
-              ("spdx-filecopyrighttext" . "©")
-              ("startup" . "🧰")
-              ("options" . "🔧")
-              ("property" . "📂")
-              (t . t)))
-
     (set-face-attribute 'org-modern-symbol nil
                         :foreground "goldenrod"
                         :weight 'bold)
@@ -156,7 +156,7 @@ literate code for processing.
     (set-face-attribute 'org-block-end-line nil
                         :overline nil
                         :underline t)
-
+    :init
     (global-org-modern-mode))
 
 #+END_SRC
@@ -167,7 +167,7 @@ package is needed.
 
 #+BEGIN_SRC emacs-lisp
   (use-package htmlize
-    :init
+    :preface
     (defvar org-html-head)
     (defun my-org-html-style (exporter)
       "Set the export HTML colors."
@@ -199,7 +199,7 @@ package is needed.
                             (when pre-fg
                               (format ccs-fg-color (to-ccs-color pre-fg)))
                             ccs-pre.src-end)))))))
-    :config
+    :init
     (add-hook 'org-export-before-processing-hook #'my-org-html-style))
 
 #+END_SRC
@@ -213,6 +213,7 @@ it is tangled whenever the file is saved.
 
 #+BEGIN_SRC emacs-lisp
   (use-package org-auto-tangle
+    :ensure
     :delight
     :custom
     (org-auto-tangle-default nil)
@@ -294,6 +295,8 @@ In prose text, treat the emphasis characters as electric pairs.
 ** Org Sticky Headers
 #+BEGIN_SRC emacs-lisp
   (use-package org-sticky-header
+    :ensure
+    :after (org)
     :hook (org-mode))
 
 #+END_SRC
@@ -301,6 +304,7 @@ In prose text, treat the emphasis characters as electric pairs.
 ** Org Bullets
 #+BEGIN_SRC emacs-lisp
   (use-package org-bullets
+    :ensure
     :after (org)
     :custom
     (org-bullets-bullet-list (mapcar #'string
@@ -328,8 +332,9 @@ Display Org popup buffers as posframes.
 
 #+BEGIN_SRC emacs-lisp
   (use-package org-popup-posframe
+    :ensure
     :after (org posframe)
-    :vc (:url "https://github.com/A7R7/org-popup-posframe")
+    :vc ( :url "https://github.com/A7R7/org-popup-posframe" )
     :hook org-mode
     :config
     (mapc
@@ -418,6 +423,7 @@ On exit, restore the distractions.
 
 #+BEGIN_SRC emacs-lisp
   (use-package org-present
+    :ensure
     :config
     (defvar-local my-org-present-paren-mode nil)
     (defvar-local my-org-present-scroll-bar-mode nil)

@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Jul 13 14:57:54 EDT 2025>
+#+DATE: <Fri Aug  1 16:07:16 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -47,9 +47,13 @@ specialty coding.
 Display useful icons next to file names to help parse the listing. We
 us ~treemacs~ icons as well, but can't yet settle on one set.
 #+BEGIN_SRC emacs-lisp
-  (use-package all-the-icons)
+  (use-package all-the-icons
+    :ensure
+    :demand)
 
   (use-package all-the-icons-completion
+    :ensure
+    :demand
     :after (marginalia all-the-icons)
     :hook (marginalia-mode . all-the-icons-completion-marginalia-setup)
     :init
@@ -71,9 +75,21 @@ Persist history over Emacs restarts. Vertico sorts by history position.
 Vertical selection
 #+BEGIN_SRC emacs-lisp
   (use-package vertico
+    :ensure
+    :demand
+    :preface
+    (defun my-set-vertico-sort-in-buffer ()
+      "Set `vertico-sort-function' depending upon buffer's mode."
+      (setq-local vertico-sort-override-function
+                  (pcase major-mode
+                    ((or 'eshell-mode 'shell-mode 'sql-mode)
+                     #'vertico-sort-alpha)
+                    (_ #'vertico-sort-length-alpha))))
     :custom
     (vertico-resize t)
     (vertico-cycle t)
+    :hook
+    ((eshell-mode shell-mode sql-mode comint-mode) . my-set-vertico-sort-in-buffer)
     :init
     (vertico-mode +1))
 
@@ -82,6 +98,8 @@ Vertical selection
 Use posframe if available
 #+BEGIN_SRC emacs-lisp
   (use-package vertico-posframe
+    :ensure
+    :demand
     :after (vertico posframe)
     :custom
     (vertico-posframe-poshandler my-posframe-poshandler)
@@ -95,6 +113,8 @@ Use posframe if available
 Match selection regardless of te order of matched words.
 #+BEGIN_SRC emacs-lisp
   (use-package orderless
+    :ensure
+    :demand
     :custom
     (completion-styles '(orderless basic partial-completion))
     (completion-category-defaults nil)
@@ -106,6 +126,8 @@ Match selection regardless of te order of matched words.
 Enable rich annotations using the Marginalia package
 #+BEGIN_SRC emacs-lisp
   (use-package marginalia
+    :ensure
+    :demand
     :bind
     ( :map minibuffer-local-map
       ("\M-A" . marginalia-cycle) )
@@ -281,6 +303,8 @@ Use posframe if available.
 ** Corfu
 #+BEGIN_SRC emacs-lisp
   (use-package corfu
+    :ensure
+    :demand
     :custom
     (corfu-auto t)
     (corfu-cycle t)
@@ -297,6 +321,8 @@ Use posframe if available.
     (global-corfu-mode +1) )
 
   (use-package cape
+    :ensure
+    :demand
     :config
     ;; Note: order matters here. First one returning a result wins. Use
     ;; ~add-hook~ to add these, since it sets the global (default) value
@@ -311,6 +337,8 @@ Use posframe if available.
     (add-hook 'completion-at-point-functions #'cape-dabbrev))
 
   (use-package kind-icon
+    :ensure
+    :demand
     :after (corfu)
     :config
     (add-to-list 'corfu-margin-formatters #'kind-icon-margin-formatter))

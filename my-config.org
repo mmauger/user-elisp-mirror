@@ -313,6 +313,8 @@ the temporary file.
 Add ~##~ syntax to emulate ~(lambda (%1 ...) )~ expressions.
 #+BEGIN_SRC emacs-lisp
   (use-package llama
+    :ensure
+    :demand
     :init
     (llama-fontify-mode +1))
 
@@ -1823,6 +1825,8 @@ Use a posframe if available
   (use-package which-key-posframe
     :delight
     :after (which-key posframe)
+    :ensure
+    :demand
     :custom
     (which-key-posframe-poshandler my-posframe-poshandler)
     (which-key-posframe-parameters my-posframe-parameters)
@@ -1894,6 +1898,7 @@ Yep, I had my hand in this one.
 Yep, another one
 #+BEGIN_SRC emacs-lisp
   (use-package greenbar
+    :ensure
     :hook (comint-mode))
 
 #+END_SRC
@@ -1988,6 +1993,7 @@ Leave ethereal notes in files.
 ** FlyCheck
 #+BEGIN_SRC emacs-lisp
   (use-package flycheck
+    :ensure
     :custom
     (flycheck-mode-line-prefix " ☑")
     :preface
@@ -2005,6 +2011,7 @@ Detect errors in LISP code as you type.
 #+BEGIN_SRC emacs-lisp
   (use-package flylisp
     :delight
+    :ensure
     :hook (emacs-lisp-mode))
 
 #+END_SRC
@@ -2014,6 +2021,7 @@ Highlight the cursor when you move it or refresh the screen.
 #+BEGIN_SRC emacs-lisp
   (use-package beacon
     :delight
+    :ensure
     :custom
     (beacon-color "yellow")
     (beacon-size  20)
@@ -2091,6 +2099,7 @@ KLUDGE)
 
 #+BEGIN_SRC emacs-lisp
   (use-package fic-mode
+    :ensure
     :delight
     :custom
     (fic-highlighted-words '("FIXME" "TODO" "BUG" "KLUDGE"))
@@ -2111,8 +2120,9 @@ simulate the embedded commas.
 
 #+BEGIN_SRC emacs-lisp
   (use-package num3-mode
+    :ensure
     :delight
-    :init
+    :preface
     (defun my-num3-set-face (frame)
       "Set up num3 face color."
       (set-face-attribute (my-clear-face-attributes 'num3-face-even)
@@ -2130,6 +2140,7 @@ simulate the embedded commas.
 ** Highlight Quoted Symbols
 #+BEGIN_SRC emacs-lisp
   (use-package highlight-quoted
+    :ensure
     :delight
     :hook (emacs-lisp-mode))
 
@@ -2215,12 +2226,13 @@ simulate the embedded commas.
 ** Magit
 #+BEGIN_SRC emacs-lisp
   (use-package magit
+    :ensure :demand
     :bind (([?\C-x ?g] . magit-status))
-    :config
-    (setopt magit-format-file-function #'magit-format-file-all-the-icons)
-    )
+    :custom
+    (magit-format-file-function #'magit-format-file-all-the-icons))
 
   (use-package forge
+    :ensure :demand
     :after magit
     ;; see https://practical.li/spacemacs/source-control/magit/forge/
     )
@@ -2230,7 +2242,7 @@ simulate the embedded commas.
 ** S Merge
 #+BEGIN_SRC emacs-lisp
   (use-package smerge-mode
-    :init
+    :preface
     (defun my-smerge-keep-upper-next ()
       (interactive)
       (smerge-keep-upper)
@@ -2332,10 +2344,11 @@ simulate the embedded commas.
 #+BEGIN_SRC emacs-lisp
   (use-package transient-posframe
     :after (transient posframe)
+    :ensure
+    :custom
+    (transient-posframe-poshandler my-posframe-poshandler)
+    (transient-posframe-parameters my-posframe-parameters)
     :config
-    (setq transient-posframe-poshandler my-posframe-poshandler
-          transient-posframe-parameters my-posframe-parameters)
-    :init
     (transient-posframe-mode +1))
 
 #+END_SRC
@@ -2361,6 +2374,7 @@ Narrow dired to match filter
 ** Dash library
 #+BEGIN_SRC emacs-lisp
   (use-package dash
+    :ensure
     :delight (dash-fontify-mode . nil)
     :init
     (global-dash-fontify-mode +1))
@@ -2398,6 +2412,7 @@ Narrow dired to match filter
 ** Expand existing region
 #+BEGIN_SRC emacs-lisp
   (use-package expand-region
+    :ensure
     :delight
     :bind ("C-=" . er/expand-region))
 
@@ -2414,12 +2429,8 @@ Narrow dired to match filter
 ** Treemacs
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs
-    ;; :after winum
-    :init
-    (setq treemacs-window-background-color
-          (my-dark-or-light '("black" . "grey")
-                            '("white" . "grey")))
-
+    :ensure
+    :preface
     (defun my-treemacs-set-bg-color (frame)
       "Set `treemacs-window-background-color' for the FRAME."
       (when (display-graphic-p frame)
@@ -2680,6 +2691,7 @@ without having to commit to a full VC infrastructure.
 
 #+BEGIN_SRC emacs-lisp
   (use-package project
+    :demand
     :preface
     (defun my-project-mode-line-format ()
       "Tweak the standard `project-mode-line-format' output."
