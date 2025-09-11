@@ -75,6 +75,7 @@ some humorous content to make the day go better.
        (my-eshell-fortune)))
 
     :custom
+    (eshell-alias-file nil)
     (eshell-banner-message
      '(propertize
        (concat
@@ -377,43 +378,112 @@ Try out "smart" mode in eshell to act like the At&T Plan9 shell.
 
 ** Custom commands
 
+*** Find My Libraries
+Find a library file and prefer a ~.org~ version of the file before
+looking at the corresponding ~.el~ file.  Also look in the Emacs
+repository checkout before it looks in the distribution tree.
+
+**** Path and suffixes
+#+BEGIN_SRC emacs-lisp
+  (defvar my-library-suffixes '(".org" ".el" ".el.gz")
+    "Suffixes recognized for library source code.")
+
+  (defun my-load-source-path ()
+    "Return `load-path' with Emacs distribution folders replaced by local source ones."
+
+    (let ((installed-elisp (file-name-directory (locate-library "simple.el")))
+          (projects-elisp  (file-name-concat source-directory "lisp/")))
+      (mapcar
+       (lambda (p)
+         (if (string-prefix-p installed-elisp p)
+             (file-name-concat projects-elisp (substring p (length installed-elisp)))
+           p))
+       load-path)))
+#+END_SRC
+
+**** Find the library source
+#+BEGIN_SRC emacs-lisp
+    (defun my-find-library (library-name)
+      "Open LIBRARY-NAME on `load-path' or org-babel source."
+      (let ((lib (locate-file library-name (my-load-source-path) (cons "" my-library-suffixes))))
+        (if lib
+            (find-library lib)
+          (user-error "find-library: no library \\`%s\\' found" library-name))))
+
+#+END_SRC
+
+**** Completion of the library name
+#+BEGIN_SRC emacs-lisp
+  (defun pcomplete/my-find-library ()
+    "Search `load-path' for the source of a library that starts with the argument.
+  Treat argument as a glob pattern."
+
+    (require 'em-glob)
+    (require 'pcomplete)
+    (let* ((lib-re (eshell-glob-regexp
+                    (eshell-parse-glob-string
+                     (concat (pcomplete-arg)
+                             "*" "(" (string-join my-library-suffixes "|") ")")))))
+      (pcomplete-here*
+       (pcomplete-uniquify-list
+        (mapcar
+         (lambda (file)  ;; Strip the desired extensions off
+           (or
+            (car-safe
+             (delq nil
+                   (mapcar
+                    (lambda (suff)
+                      (when (string-suffix-p suff file)
+                        (substring file 0 (- (length file) (length suff)))))
+                    my-library-suffixes)))
+            file))
+         (flatten-list
+          (mapcar
+           (lambda (path)
+             (directory-files path nil lib-re))
+           (my-load-source-path))))))))
+
+#+END_SRC
+
+
 *** Aliases and environment variables
 #+BEGIN_SRC emacs-lisp
   (require 'esh-var)
-  (require 'em-alias)
 
-  (eshell/export "PAGER=cat")
-  (eshell/export "TERM=eterm-color")
+  (use-package em-alias
+    :demand
+    :custom
+    (eshell-aliases-file nil)
+    :preface
+    (defun my-eshell-alias (alias cmd &rest cmd-args)
+      (eshell/alias alias cmd cmd-args)
+      (let* ((pcmp-cmd   (intern (concat "pcomplete/" cmd)))
+             (pcmp-alias (intern (concat "pcomplete/" alias))))
+        (when (fboundp pcmp-cmd)
+          (defalias pcmp-alias pcmp-cmd))))
+      )
 
-  ;; Clear out stored alias file
-  (when (file-exists-p eshell-aliases-file)
-    (rename-file eshell-aliases-file
-                 (concat eshell-aliases-file ".old")
-                 t))
+#+END_SRC
 
-  ;; a quiet eshell/alias function
-  (defun my-eshell-alias (alias &rest cmd-args)
-    (unless (equal (cadr (eshell-lookup-alias alias))
-                   (string-join cmd-args " "))
-      (let ((inhibit-message t)
-            (eshell-aliases-file null-device))
-        (eshell/alias alias cmd-args))))
+#+BEGIN_SRC emacs-lisp
+    (eshell/export "PAGER=cat")
+    (eshell/export "TERM=eterm-color")
 
-  (my-eshell-alias "exit"     "save-buffers-kill-emacs")
-  (my-eshell-alias "ll"       "ls" "-la" "$*")
-  (my-eshell-alias "v"        "view-file" "$1")
-  (my-eshell-alias "e"        "find-file" "$1")
-  (my-eshell-alias "el"       "find-library" "$1")
-  (my-eshell-alias "elib"     "find-library" "$1")
-  (if-let* ((open-cmd (or (executable-find "xdg-open"))))
-      (my-eshell-alias "open" open-cmd "$*"))
-  (my-eshell-alias "less"     "view-file" "$1")
-  (my-eshell-alias "cal"      "calendar")
-  (my-eshell-alias "mkproj"   "my-make-project" "$1")
-  (my-eshell-alias ".."       "cd" "..")
-  (my-eshell-alias "..."      "cd" "../..")
+    (my-eshell-alias "exit"     "save-buffers-kill-emacs")
+    (my-eshell-alias "ll"       "ls" "-la" "$*")
+    (my-eshell-alias "v"        "view-file" "$1")
+    (my-eshell-alias "e"        "find-file" "$1")
+    (my-eshell-alias "el"       "my-find-library" "$1")
+    (my-eshell-alias "elib"     "my-find-library" "$1")
+    (if-let* ((open-cmd (or (executable-find "xdg-open"))))
+        (my-eshell-alias "open" open-cmd "$*"))
+    (my-eshell-alias "less"     "view-file" "$1")
+    (my-eshell-alias "cal"      "calendar")
+    (my-eshell-alias "mkproj"   "my-make-project" "$1")
+    (my-eshell-alias ".."       "cd" "..")
+    (my-eshell-alias "..."      "cd" "../..")
 
-  (my-eshell-alias "today"    "(my-today)")
+    (my-eshell-alias "today"    "(my-today)")
 
 #+END_SRC
 
