@@ -33,11 +33,13 @@ Include a file and try rendering it with Org markdown.
 
 #+END_SRC
 
-* Compare a list of strings
-This is useful for sorting lists of string-lists.
+* Compare a List of Strings
+This function sorts lists of strings and treats ~nil~ as empty strings.
 #+BEGIN_SRC emacs-lisp
-  (defun string-list-lessp (a b)
-    "Compare lists of strings A and B and return 'Is A < B?'"
+  (defun string-list-lessp (a b &optional string-lessp)
+    "Compare lists of strings A and B and return `Is A < B?'
+  If STRING-LESSP is non-nil, use it to compare the strings, otherwise use
+  `string-lessp'."
     (if (not a)
         (not (not b))
       (and (consp a)
@@ -48,7 +50,8 @@ This is useful for sorting lists of string-lists.
                  (b1 (or (car b) "")))
              (if (string= a1 b1)
                  (string-list-lessp (cdr a) (cdr b))
-               (string-lessp a1 b1))))))
+               (funcall (or string-lessp #'string-lessp)
+                        a1 b1))))))
 
 #+END_SRC
 
@@ -76,8 +79,9 @@ This is useful for sorting lists of string-lists.
 #+END_SRC
 
 * Insert Character Name
-If the next character is not a simple ASCII (i.e., 7-bit character)
-then replace it with an elisp ~\N{char-name}~ expression.
+If the next character is not an ASCII code point (i.e., a 7-bit character)
+then replace it with an Emacs Lisp ~\N{char-name}~ expression for an
+Unicode code.
 #+BEGIN_SRC emacs-lisp
   (defun my-unicode-char-to-\\N-escape (&optional str)
     "Replace a Unicode char with \\N{} escape."
