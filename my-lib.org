@@ -100,17 +100,21 @@ then replace it with an elisp ~\N{char-name}~ expression.
 
 * Fetch a JSON file
 Fetch a file specified by an URL and interpret the response as a JSON
-file. The result of this function is designed for use by =let-alist=.
+file. This function returns a list representing the JSON structure for
+use by =let-alist=.
 #+BEGIN_SRC emacs-lisp
   (require 'json)
 
   (defun my-fetch-json (url)
     "Fetch URL and return the JSON data retrieved."
     (with-temp-buffer
-      (let ((url-show-status nil))
+      (let ((url-show-status nil)
+            (urlobj (url-generic-parse-url url)))
         (condition-case e
             (insert-file-contents (url-file-local-copy url))
-          (t (insert (json-encode (list e))))))
+          (t (insert (json-encode (list e)))))
+        (when-let* ((proc (get-process (url-host urlobj))))
+          (delete-process proc)))
       (goto-char (point-min))
       (condition-case e
           ;; The JSON Parse C (non-libjasson) library

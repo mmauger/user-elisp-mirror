@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Mar 16 01:33:49 EDT 2025>
+#+DATE: <Fri Aug  1 16:07:38 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -180,17 +180,17 @@ physically and conceptually located.
                          user-full-name
                          (or my-location-descr
                              "The Planet Earth"))
-                 'face '((:inherit variable-pitch
-                          :height 1.1
-                          :inverse-video t)))
-     (when-let* (((display-graphic-p))
-                 (my-location-image)
+                 'face '(( :inherit variable-pitch
+                           :height 1.1
+                           :inverse-video t )))
+     (when-let* (( (display-graphic-p) )
+                 ( my-location-image )
                  (image-file (locate-library (file-name-concat "images" my-location-image)))
                  (image-type (intern (file-name-extension image-file))))
        (propertize " "
-                   'display        `(image
-                                     :type ,image-type
-                                     :file ,image-file)
+                   'display        `( image
+                                      :type ,image-type
+                                      :file ,image-file )
                    'fontified      t
                    'rear-nonsticky '(display)))
      "\n\n"
@@ -223,6 +223,8 @@ physically and conceptually located.
             (let* ((url "http://xkcd.com/info.0.json")
                    (out (xkcd-get-json url 0))
                    (winw (min (- (window-width) 2) 72)))
+              (when-let* ((proc (get-process "xkcd.com")))
+                (delete-process proc))
               (let-alist (json-read-from-string (or out ""))
                 (insert (propertize "XKCD"
                                     'face '( :weight bold
@@ -232,7 +234,10 @@ physically and conceptually located.
                         (propertize .title 'face '(bold variable-pitch))
                         "\n")
                 (if (display-graphic-p)
-                    (xkcd-insert-image (xkcd-download .img .num) .num)
+                    (prog1
+                        (xkcd-insert-image (xkcd-download .img .num) .num)
+                      (when-let* ((proc (get-process "imgs.xkcd.com")))
+                        (delete-process proc)))
                   (insert (propertize "\nXKCD cartoon cannot be displayed\n"
                                       'face '( :inherit warning ))))
                 (insert "\n")
