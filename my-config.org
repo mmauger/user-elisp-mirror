@@ -1742,17 +1742,35 @@ makes LSP packages available on demand.
   (use-package treesit-auto
     :custom
     (treesit-auto-install 'prompt)
+** Taking Breaks and Zoning Out
+*** Zone
+#+BEGIN_SRC emacs-lisp
+  (use-package zone
+    :demand
     :config
-    (setq treesit-auto-langs
-          '( awk bash clojure commonlisp dockerfile elixir javascript
-             json make markdown org perl python r ruby rust scala sql yaml))
+    (zone-when-idle (* 10 60)))
 
-    (treesit-auto-install-all)
-    (treesit-auto-add-to-auto-mode-alist)
-    (global-treesit-auto-mode +1))
+  (use-package zone-rainbow
+    :after zone
+    :vc ( :url "https://github.com/kawabata/zone-rainbow" )
+    :config
+    (setq zone-programs (vconcat zone-programs (vector 'zone-pgm-rainbow))))
 
 #+END_SRC
 
+*** Pomodoro
+#+BEGIN_SRC emacs-lisp
+  (use-package pomo-cat
+    :ensure
+    :custom
+    (pomo-cat-display-method (if (display-graphic-p) 'posframe 'popup))
+    ;; :config
+    ;; (with-temp-file (expand-file-name "cat.png" (file-name-directory (locate-library "pomo-cat")))
+    ;;   (insert-file-contents (url-file-local-copy "https://github.com/kn66/pomo-cat.el/cat.png")))
+    :config
+    (pomo-cat-start))
+
+#+END_SRC
 
 * Mode specific behavior
 ** Posframe (pop-up GUI frames)
