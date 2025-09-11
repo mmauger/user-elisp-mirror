@@ -21,8 +21,8 @@ This file is inspired by:
  + [[https://github.com/daviwil/dotfiles/tree/master/.archive/README.org][System Crafters]], and
  + [[https://bitbucket.org/holgerschurig/emacsconf.git][Holger Schurig's Emacs configuration]].
 
-I set up my configuration file using =org-babel=. The goal
-was to organize my standard Emacs configuration and simplify the use
+I set up my configuration file by using =org-babel=. The goal
+is to organize my standard Emacs configuration and simplify the use
 of engagement specific configuration.
 
 By linking the =init.el= script in this folder to
@@ -322,9 +322,9 @@ Add ~##~ syntax to emulate ~(lambda (%1 ...) )~ expressions.
 
 ** Native compilation
 #+BEGIN_SRC emacs-lisp
-  (setopt native-comp-async-report-warnings-errors nil  ;; Silence compiler warnings as they can be disruptive
-          native-comp-jit-compilation              t    ;; Enable async native compilation
-          package-native-compile                   t    ;; Compile installed packages
+  (setopt native-comp-async-report-warnings-errors 'silent  ;; Silence compiler warnings as they can be disruptive
+          native-comp-jit-compilation              t        ;; Enable async native compilation
+          package-native-compile                   t        ;; Compile installed packages
 
           native-comp-compiler-options             ;; native compiler uses same config as actual build
           (let ((cflags-re (rx ?' "CFLAGS=" (group (* (not ?'))) ?')))
@@ -436,19 +436,20 @@ Lookup a location and set appropriate globals to reflect the setting.
                                         my-location)))
     (my--set-location (or (getenv "MY_EMACS_LOCATION")
                           location
-                          my-location
-                          (caar my-location-alist))))
+                          my-location)))
+
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
   (defun my--set-location (location)
     "Set location variables for use throughout this configuration."
 
-    (let* ((location1  (assoc location my-location-alist
-                              (if (symbolp location)
-                                  #'eq
-                                (##string-equal-ignore-case
-                                 (symbol-name %1) %2))))
+    (let* ((location1  (or (assoc location my-location-alist
+                                  (if (symbolp location)
+                                      #'eq
+                                    (##string-equal-ignore-case
+                                     (symbol-name %1) %2)))
+                           (car my-location-alist)))
            (locinfo    (cdr location1))
            (addr       (plist-get locinfo :addr)))
       (setq my-location               (car location1)
@@ -494,7 +495,7 @@ Some basic set-up for our display.
 
 *** Menu Bar
 #+BEGIN_SRC emacs-lisp
-  ;; Enable Menu bar (good for explorartion)
+  ;; Enable Menu bar (good for exploration)
   (require 'menu-bar)
   (menu-bar-mode +1)
 
@@ -1320,8 +1321,8 @@ Select a theme based on our prefernce for =dark= or =light=.
 *** Prot's Modus Themes
 #+BEGIN_SRC emacs-lisp
   (use-package modus-themes
-    :demand t
- 
+    :demand
+
     :custom
     (modus-themes-mixed-fonts        t)
     (modus-themes-italic-constructs  t)
@@ -1334,9 +1335,10 @@ Select a theme based on our prefernce for =dark= or =light=.
        (bg-paren-match        bg-cyan-intense)
        (bg-paren-expression   bg-yellow-subtle)))
 
-    :config
+    :init
     (load-theme (my-dark-or-light 'modus-vivendi 'modus-operandi) t)
 
+    :config
     (set-face-background 'trailing-whitespace "gray50")
     (set-face-attribute 'mode-line nil :box (my-dark-or-light "white" "black"))
     (setq mode-line-end-spaces
@@ -1356,7 +1358,7 @@ Base theme
 #+BEGIN_SRC emacs-lisp
   (use-package nano-theme
     :disabled
-    :vc (:url "https://github.com/rougier/nano-theme")
+    :vc ( :url "https://github.com/rougier/nano-theme" )
     :config
     (load-theme (my-dark-or-light 'nano-dark 'nano-light) t)
     )
@@ -1369,7 +1371,7 @@ Modeline theme
 
   (use-package nano-modeline
     :disabled
-    :vc (:url "https://github.com/rougier/nano-modeline")
+    :vc ( :url "https://github.com/rougier/nano-modeline" )
     :config
     (setq nano-modeline-position 'nano-modeline-footer)
     (add-hook 'prog-mode-hook            #'nano-modeline-prog-mode)
@@ -1396,7 +1398,7 @@ Tab bar theme
 #+BEGIN_SRC emacs-lisp
   (use-package modern-tab-bar
     :disabled
-    :vc (:url "https://github.com/aaronjensen/emacs-modern-tab-bar")
+    :vc ( :url "https://github.com/aaronjensen/emacs-modern-tab-bar" )
     :init
     (setq ;tab-bar-new-button nill
      tab-bar-close-button-show 'selected
@@ -1653,7 +1655,7 @@ Transient based UI to existing Emacs features.
 
   (use-package casual-calc
     :ensure nil
-    ;; :vc (:url "https://github.com/kickingvegas/casual-calc")
+    ;; :vc ( :url "https://github.com/kickingvegas/casual-calc" )
     :bind ( :map
             calc-mode-map
             ("<f2>" . casual-calc-tmenu)
@@ -1668,7 +1670,7 @@ Transient based UI to existing Emacs features.
 #+BEGIN_SRC emacs-lisp
   (use-package casual-dired
     :ensure nil
-    ;; :vc (:url "https://github.com/kickingvegas/casual-dired")
+    ;; :vc ( :url "https://github.com/kickingvegas/casual-dired" )
     :bind ( :map dired-mode-map
             ("<f2>" . casual-dired-tmenu)
             ("s" . casual-dired-sort-by-tmenu)))
@@ -1679,7 +1681,7 @@ Transient based UI to existing Emacs features.
 #+BEGIN_SRC emacs-lisp
   (use-package casual-isearch
     :ensure nil
-    ;; :vc (:url "https://github.com/kickingvegas/casual-isearch")
+    ;; :vc ( :url "https://github.com/kickingvegas/casual-isearch" )
     :bind ( :map isearch-mode-map
             ("C-o" . casual-isearch-tmenu)))
 
@@ -1689,7 +1691,7 @@ Transient based UI to existing Emacs features.
 #+BEGIN_SRC emacs-lisp
   (use-package casual-info
     :ensure nil
-    ;; :vc (:url "https://github.com/kickingvegas/casual-info")
+    ;; :vc ( :url "https://github.com/kickingvegas/casual-info" )
     :bind ( :map Info-mode-map
             ("<f2>" . casual-info-tmenu)))
 
@@ -1698,12 +1700,12 @@ Transient based UI to existing Emacs features.
 *** Casual IBuffer
 #+BEGIN_SRC emacs-lisp
   (use-package ibuffer
-    :hook (ibuffer-mode . ibuffer-auto-mode)
-    :defer t)
+    :init
+    (add-hook 'ibuffer-mode-hook #'ibuffer-auto-mode))
 
   (use-package casual-ibuffer
     :ensure nil
-    ;; :vc (:url "https://github.com/kickingvegas/casual-ibuffer")
+    ;; :vc ( :url "https://github.com/kickingvegas/casual-ibuffer" )
     :bind ( :map ibuffer-mode-map
             ("<f2>" . casual-ibuffer-tmenu)
             ("F" . casual-ibuffer-filter-tmenu)
@@ -1719,7 +1721,7 @@ Transient based UI to existing Emacs features.
 
   (use-package casual-bookmarks
     :ensure nil
-    ;; :vc (:url "https://github.com/kickingvegas/casual-bookmarks")
+    ;; :vc ( :url "https://github.com/kickingvegas/casual-bookmarks" )
     :bind ( :map bookmark-bmenu-mode-map
             ("<f2>" . casual-bookmarks-tmenu)
             ("S" . casual-bookmarks-sortby-tmenu)
@@ -1739,9 +1741,21 @@ makes LSP packages available on demand.
 #+BEGIN_SRC emacs-lisp
   (require 'treesit)
 
-  (use-package treesit-auto
-    :custom
-    (treesit-auto-install 'prompt)
+  ;; (use-package treesit-auto
+  ;;   :custom
+  ;;   (treesit-auto-install 'prompt)
+  ;;   :custom
+  ;;   (treesit-auto-langs '( awk bash clojure commonlisp dockerfile elixir
+  ;;                          javascript json make markdown org perl python
+  ;;                          r ruby rust scala sql yaml ))
+  ;;   :config
+  ;;   (treesit-auto-install-all)
+  ;;   (treesit-auto-add-to-auto-mode-alist)
+  ;;   :init
+  ;;   (global-treesit-auto-mode +1))
+
+#+END_SRC
+
 ** Taking Breaks and Zoning Out
 *** Zone
 #+BEGIN_SRC emacs-lisp
@@ -1777,7 +1791,7 @@ makes LSP packages available on demand.
 #+BEGIN_SRC emacs-lisp
   (use-package posframe
     :demand t
-    :init
+    :preface
     (defvar my-posframe-poshandler #'posframe-poshandler-frame-center)
     (defvar my-posframe-parameters '((left-fringe . 8)
                                      (right-fringe . 8)
@@ -1800,7 +1814,7 @@ Display documentation where it is available.
     :delight
     :custom
     (eldoc-documentation-strategy #'eldoc-documentation-enthusiast)
-    :init
+    :config
     (global-eldoc-mode +1))
 
 #+END_SRC
@@ -1861,10 +1875,9 @@ Do not allow the cursor in the minibuffer prompt
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :custom
-    (minibuffer-prompt-properties
-     '( read-only t
-        cursor-intangible t
-        face minibuffer-prompt ))
+    (minibuffer-prompt-properties '( read-only t
+                                     cursor-intangible t
+                                     face minibuffer-prompt ))
     :config
     (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode))
 
@@ -1928,9 +1941,9 @@ Yep, another one
 #+BEGIN_SRC emacs-lisp
   (use-package flyspell
     :delight
-    :hook
-    (text-mode . flyspell-mode)
-    (prog-mode . flyspell-prog-mode))
+    :init
+    (add-hook 'text-mode-hook #'flyspell-mode)
+    (add-hook 'prog-mode-hook #'flyspell-prog-mode))
 
 #+END_SRC
 
@@ -2080,14 +2093,11 @@ Organize the window reasonably for the current frame.
 ** Difference Highlight
 #+BEGIN_SRC emacs-lisp
   (use-package diff-hl
+    :ensure
     :config
-    (set-face-attribute 'diff-hl-insert nil
-                        :foreground "green3")
-    (set-face-attribute 'diff-hl-delete nil
-                        :foreground "red2")
-    (set-face-attribute 'diff-hl-change nil
-                        :foreground "blue2"
-                        :background "blue4")
+    (set-face-attribute 'diff-hl-insert nil :inherit 'diff-added)
+    (set-face-attribute 'diff-hl-delete nil :inherit 'diff-removed)
+    (set-face-attribute 'diff-hl-change nil :inherit 'diff-changed-unspecified)
     :init
     (global-diff-hl-mode +1) )
 
@@ -2109,7 +2119,7 @@ Organize the window reasonably for the current frame.
       (setq mode-name (concat "CSV" csv-separator-regexp)))
     :custom
     (csv-align-padding 0)
-    :hook (csv-mode . my-csv-buffer-config)
+    :hook (csv-mode . #'my-csv-buffer-config)
     :mode "\\.[ctp]sv\\'")
 
 #+END_SRC
@@ -2152,7 +2162,6 @@ simulate the embedded commas.
 
     :config
     (my-frame-configuration #'my-num3-set-face)
-
     :hook (comint-mode prog-mode)
     )
 
@@ -2294,8 +2303,8 @@ simulate the embedded commas.
   (use-package emacs
     :preface
     (require 'dired)
-    (require 'dired-async)
-    (dired-async-mode +1)
+    ;; (require 'dired-async)
+    ;; (dired-async-mode +1)
     (put 'dired-find-alternate-file 'disabled nil)
 
     (defun my-dired-find-file ()
@@ -2459,11 +2468,14 @@ Narrow dired to match filter
               (cons (face-attribute 'default :background frame)
                     (face-attribute 'hl-line :background frame)))))
     (my-frame-configuration #'my-treemacs-set-bg-color)
-    (setq treemacs-no-load-time-warnings t)
+    :custom
+    (treemacs-window-background-color (my-dark-or-light '("black" . "grey")
+                                                        '("white" . "grey")))
+    (treemacs-no-load-time-warnings   t)
+    (treemacs-is-never-other-window   t)
 
-    :config
+    :init
     (require 'treemacs-tags)
-    (setq treemacs-is-never-other-window t)
 
     :bind
     ( :map treemacs-mode-map
@@ -2724,9 +2736,8 @@ without having to commit to a full VC infrastructure.
     (project-vc-extra-root-markers '(".project.el" ".projectile" ".dir-locals.el"))
     (project-vc-merge-submodules t)
     (project-mode-line t)
-    :config
-    (setopt project-mode-line-format '(:eval (my-project-mode-line-format))
-            project-mode-line-face 'modus-themes-fg-green))
+    (project-mode-line-format '(:eval (my-project-mode-line-format)))
+    (project-mode-line-face 'modus-themes-fg-green))
 
 #+END_SRC
 
@@ -2966,43 +2977,51 @@ Or, ~eshell~ within a project
 
 **** Shell Set-up
 #+BEGIN_SRC emacs-lisp
-  (defun my-comint-filter-common-commands (str)
-    (not (or (string-match-p (rx bos (1+ space)) str)
-             (member str '("exit" "pwd" "ll" "ls")))))
+  (use-package shell
+    :preface
+    (defun my-comint-filter-common-commands (str)
+      (not (or (string-match-p (rx bos (1+ space)) str)
+               (member str '("exit" "pwd" "ll" "ls")))))
 
-  (defun my-shell-setup ()
-    ;; Set up .<me>_bash_history as the shell input ring
-    (let* ((proc     (get-buffer-process (current-buffer)))
-           (remwd    (file-remote-p default-directory))
-           (histfile (format ".%s_bash_history"
-                             (if remwd
-                                 user-login-name
-                               (file-name-nondirectory
-                                (directory-file-name
-                                 (file-name-directory
-                                  (expand-file-name "x" default-directory))))))))
-      (setq comint-input-ring-file-name  (file-truename (concat (or remwd user-emacs-directory) histfile))
-            comint-input-filter          #'my-comint-filter-common-commands)
+    (defun my-shell-setup ()
+      ;; Set up .<me>_bash_history as the shell input ring
+      (let* ((proc     (get-buffer-process (current-buffer)))
+             (remwd    (file-remote-p default-directory))
+             (histfile (format ".%s_bash_history"
+                               (if remwd
+  				 user-login-name
+                                 (file-name-nondirectory
+  				(directory-file-name
+  				 (expand-file-name default-directory)))))))
+        (setq comint-input-ring-file-name  (file-truename (concat (or remwd user-emacs-directory) histfile))
+              comint-input-filter          #'my-comint-filter-common-commands)
 
       ;; Load the input-ring and schedule it to be unloaded
-      (call-process "touch" nil nil nil comint-input-ring-file-name)
-      (comint-read-input-ring)
+        (call-process "touch" nil nil nil comint-input-ring-file-name)
+        (comint-read-input-ring)
 
-      ;; ;; Insert our cleanup of the input ring
-      ;; (set-process-sentinel proc #'my-shell-merge-input-ring)
+        ;; ;; Insert our cleanup of the input ring
+        ;; (set-process-sentinel proc #'my-shell-merge-input-ring)
 
-      ;; Show some status, set up prompt
-      (comint-send-string
-       proc
-       (format "%s\n" (mapconcat #'identity my-shell-setup-commands "; ")))
+        (setq-local nobreak-char-display nil)
 
-      (let ((setup-script (car (directory-files "." nil "^[.]my-shell-setup\\([.]sh\\)?$"))))
-        ;; (message "my-shell-setup: %s exists? %s" setup-script (file-exists-p setup-script))
-        (when (and setup-script (file-exists-p setup-script))
-          (comint-send-string proc (format "source ./%s\n" setup-script))))))
+        ;; Show some status, set up prompt
+        (comint-send-string
+         proc
+         (format "%s\n" (mapconcat #'identity my-shell-setup-commands "; ")))
 
-  (setopt comint-terminfo-terminal "eterm-color")
-  (add-hook 'shell-mode-hook #'my-shell-setup)
+        (let ((setup-script (car (directory-files "." nil "^[.]my-shell-setup\\([.]sh\\)?$"))))
+  	;; (message "my-shell-setup: %s exists? %s" setup-script (file-exists-p setup-script))
+  	(when (and setup-script (file-exists-p setup-script))
+            (comint-send-string proc (format "source ./%s\n" setup-script))))))
+
+    :custom
+    (comint-terminfo-terminal "eterm-color")
+    :config
+    (add-hook 'shell-mode-hook #'my-shell-setup)
+    ;; need to do after loaded thus can't do it in :custom
+    (setopt shell-prompt-pattern (concat "^\\(.*[\e]*.[\n]\\)*"  ;; lines including escape chars are prompt lines
+  					 (string-remove-prefix "^" shell-prompt-pattern))))
 
 #+END_SRC
 
@@ -3105,8 +3124,8 @@ Search a topic on the web (in Duck Duck Go) all within Emacs.
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-websearch)
   (setopt my-websearch-browser
-          (if (executable-find "w3m")
-              'w3m
+  	(if (memq 'w3m (mapcar #'car my-websearch-browser-alist))
+  	    'w3m
             'eww))
   (define-key global-map [f7] #'my-websearch-run-query)
 
@@ -3297,9 +3316,9 @@ Liquibase uses SQL scripts to apply changes to a database.
             (with-current-buffer (find-file new-diary-file)
               (my-calendar-adjust-anniversary-dates)
               (my-calendar-add-anniversary-years "\N{Birthday Cake}" "b." "%dyo")
-              (my-calendar-add-anniversary-years "\N{Party Popper}" "m." "%d%s")
+              (my-calendar-add-anniversary-years "\N{Party Popper}" "m." "%d%s anniv")
               (my-calendar-add-anniversary-years "\N{Party Popper}\N{No Entry Sign}" "" "%d%s")
-              (my-calendar-add-anniversary-years "\N{Headstone}" "d." "%dyr")
+              (my-calendar-add-anniversary-years "\N{Headstone}" "d." "%dyrs ago")
               (save-buffer)
               (bury-buffer))
           (pop-to-buffer "*icalendar-errors*" t))))
