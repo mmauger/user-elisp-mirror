@@ -45,8 +45,8 @@ level hierarchies:
 
 |-----------+-----------------------------------------------------------------------------------------------------------------|
 | =Remote=    | Files located on a remote system. The second column is the remote host, the third column is the local filename. |
-| Project   | Files within each =project=.                                                                                     |
-| =GNU Emacs= | Files in the emacs distribution.                                                                                |
+| Project   | Files within each =project=.                                                                                      |
+| =GNU Emacs= | Files in the Emacs installation.                                                                                |
 | =Home=      | Files in the user's home folder.                                                                                |
 | =Other=     | Files located anyway else.                                                                                      |
 |-----------+-----------------------------------------------------------------------------------------------------------------|
@@ -62,12 +62,13 @@ print it.
   <<recentf-list>>
   <<recentf-build-hierarchy>>
   <<recentf-format>>
+  <<recentf-file-name-sort>>
 
   (defun my-eshell-recentf (&optional file-list)
     "Produce formatted file hierarchy from FILE-LIST."
     (let ((hierarchy (my-eshell-recentf--build-hierarchy
                       (my-eshell-recentf--list (or file-list recentf-list)))))
-      (hierarchy-sort hierarchy #'string-list-lessp)
+      (hierarchy-sort hierarchy #'my-eshell-recentf--lessp)
       (concat
        (my-eshell-recentf--format hierarchy)
        (my-eshell--divider))))
@@ -104,7 +105,8 @@ format:
                                 (project-current nil dir)))))
                     (rot  (when prj
                             (project-root prj)))
-                    (ins  (file-name-directory (locate-library "subr")))
+                    (ins  (file-name-parent-directory
+                           (file-name-directory (locate-library "subr"))))
                     (lsp  (file-relative-name f ins))
                     (hom  (file-relative-name f "~")))
 
@@ -124,15 +126,15 @@ format:
                 ((not (string-prefix-p "../" lsp))
                  (list "4"
                        (format "GNU Emacs %s" emacs-version)
-                       (file-name-concat "lisp/" (file-name-directory lsp))
-                       (file-name-nondirectory lsp)
+                       (file-name-directory lsp)
+                       nam
                        f))
 
                 ((not (string-prefix-p "../" hom))
                  (list "2"
                        "Home"
                        (file-name-directory hom)
-                       (file-name-nondirectory hom)
+                       nam
                        f))
 
                 (t
@@ -183,6 +185,41 @@ Each item in the hierarchy is a detail list.
          (hierarchy-add-tree h detail #'my-eshell-recentf--parent))
        file-detail-list)
       h))
+
+#+END_SRC
+
+** Sort the hierarchy
+We are taking a list containing the detailed file information and
+sorts it appropriately. This means that we do a ~string-list-lessp~
+except that in strings we sort the extension separator (=.=) before every
+other character.
+
+#+NAME: recentf-file-name-sort
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-eshell-recentf--lessp (a b)
+    "Does hierarchy detail A less than B?"
+    (let ((n-a  (nth 0 a))
+          (n-b  (nth 0 b))
+          (root-a (nth 1 a))
+          (root-b (nth 1 b))
+          (full-a (nth 4 a))
+          (full-b (nth 4 b)))
+      (if (string-equal n-a n-b)
+        (if (string-equal root-a root-b)
+            (my-eshell-recentf--file-name-lessp full-a full-b)
+          (string-lessp root-a root-b))
+        (string-lessp n-a n-b))))
+
+  (defun my-eshell-recentf--file-name-lessp (a b)
+    "Is file name A less than file name B?
+  Sort file name and file extension separately."
+    (let* ((dir-a  (or (file-name-directory a) ""))
+           (dir-b  (or (file-name-directory b) ""))
+           (fil-a  (string-replace "." "\001" (or (file-name-nondirectory a) "")))
+           (fil-b  (string-replace "." "\001" (or (file-name-nondirectory b) ""))))
+      (if (string-equal dir-a dir-b)
+          (string-lessp fil-a fil-b)
+        (string-lessp dir-a dir-b))))
 
 #+END_SRC
 
