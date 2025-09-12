@@ -304,7 +304,6 @@ Use posframe if available.
 #+BEGIN_SRC emacs-lisp
   (use-package corfu
     :ensure
-    :demand
     :custom
     (corfu-auto t)
     (corfu-cycle t)
@@ -313,16 +312,13 @@ Use posframe if available.
     (corfu-default ((t (:inherit default))))
     :config
     (use-package corfu-history
-      :init
-      (corfu-history-mode +1)
       :config
+      (corfu-history-mode +1)
       (add-to-list 'savehist-additional-variables 'corfu-history) )
-    :init
     (global-corfu-mode +1) )
 
   (use-package cape
     :ensure
-    :demand
     :config
     ;; Note: order matters here. First one returning a result wins. Use
     ;; ~add-hook~ to add these, since it sets the global (default) value
@@ -338,7 +334,6 @@ Use posframe if available.
 
   (use-package kind-icon
     :ensure
-    :demand
     :after (corfu)
     :config
     (add-to-list 'corfu-margin-formatters #'kind-icon-margin-formatter))

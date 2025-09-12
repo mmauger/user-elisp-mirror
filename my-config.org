@@ -955,13 +955,12 @@ whitespace and make sure that files end in newlines.
 **** Full Whitespace visualization
 #+BEGIN_SRC emacs-lisp
   (use-package whitespace
-    :config
-    (setopt whitespace-style
-            '(face tabs spaces trailing space-before-tab newline
-                   indentation empty space-after-tab space-mark tab-mark
-                   newline-mark))
+    :custom
+    (whitespace-style '( face tabs spaces trailing space-before-tab newline
+                         indentation empty space-after-tab space-mark tab-mark
+                         newline-mark ))
     :bind
-    (([(shift f12)] . whitespace-mode)))
+    ( ([(shift f12)] . whitespace-mode) ))
 
 #+END_SRC
 
@@ -980,10 +979,11 @@ In ~*​scratch*~ buffer:
       (newline)
       (let (print-level print-length)
         (pp-eval-last-sexp t)))
-    :config
+    :custom
+    (eval-expression-print-length 12)
+    (eval-expression-print-limit  6)
+    :init
     (eyespy-make-eval #'my-eval-print-last-expr)
-    (setopt eval-expression-print-length 12
-            eval-expression-print-limit 6)
     :bind ( :map lisp-interaction-mode-map
             ([remap eval-print-last-sexp] . #'my-eval-print-last-expr)
             :map lisp-mode-shared-map
@@ -1320,9 +1320,9 @@ Keep track of our preference for dark/light.
 Select a theme based on our prefernce for =dark= or =light=.
 *** Prot's Modus Themes
 #+BEGIN_SRC emacs-lisp
-  (use-package modus-themes
-    :demand
+  (load-theme (my-dark-or-light 'modus-vivendi 'modus-operandi) t)
 
+  (use-package emacs
     :custom
     (modus-themes-mixed-fonts        t)
     (modus-themes-italic-constructs  t)
@@ -1334,10 +1334,6 @@ Select a theme based on our prefernce for =dark= or =light=.
        (bg-tab-other          bg-inactive)
        (bg-paren-match        bg-cyan-intense)
        (bg-paren-expression   bg-yellow-subtle)))
-
-    :init
-    (load-theme (my-dark-or-light 'modus-vivendi 'modus-operandi) t)
-
     :config
     (set-face-background 'trailing-whitespace "gray50")
     (set-face-attribute 'mode-line nil :box (my-dark-or-light "white" "black"))
@@ -1346,10 +1342,8 @@ Select a theme based on our prefernce for =dark= or =light=.
                       (propertize " " 'face '( :height 1.5 ))
                     "-%-")))
     (set-face-background 'region "chocolate2")
-
     (set-face-attribute 'tab-bar-tab nil :height 1.2)
-    (set-face-attribute 'tab-bar-tab-inactive nil :height 1.1)
-    )
+    (set-face-attribute 'tab-bar-tab-inactive nil :height 1.1))
 
 #+END_SRC
 
@@ -1760,14 +1754,14 @@ makes LSP packages available on demand.
 *** Zone
 #+BEGIN_SRC emacs-lisp
   (use-package zone
-    :demand
-    :config
+    :commands zone-when-idle
+    :init
     (zone-when-idle (* 10 60)))
 
   (use-package zone-rainbow
     :after zone
     :vc ( :url "https://github.com/kawabata/zone-rainbow" )
-    :config
+    :init
     (setq zone-programs (vconcat zone-programs (vector 'zone-pgm-rainbow))))
 
 #+END_SRC
@@ -1778,10 +1772,7 @@ makes LSP packages available on demand.
     :ensure
     :custom
     (pomo-cat-display-method (if (display-graphic-p) 'posframe 'popup))
-    ;; :config
-    ;; (with-temp-file (expand-file-name "cat.png" (file-name-directory (locate-library "pomo-cat")))
-    ;;   (insert-file-contents (url-file-local-copy "https://github.com/kn66/pomo-cat.el/cat.png")))
-    :config
+    :init
     (pomo-cat-start))
 
 #+END_SRC
@@ -1814,7 +1805,7 @@ Display documentation where it is available.
     :delight
     :custom
     (eldoc-documentation-strategy #'eldoc-documentation-enthusiast)
-    :config
+    :init
     (global-eldoc-mode +1))
 
 #+END_SRC
@@ -1950,8 +1941,8 @@ Yep, another one
 ** Flyspell Correct
 #+BEGIN_SRC emacs-lisp
   (use-package flyspell-correct
+    :ensure
     :after flyspell
-    :pin melpa-dev ; newest version with full -completing-read functionality
     :preface
     (defun my-flyspell-correct-interface (candidates word)
       "Function to choose among options in flyspell-correct.
@@ -1959,8 +1950,8 @@ Yep, another one
       (if (= (length candidates) 1)
           (car candidates)
         (flyspell-correct-completing-read candidates word)))
-    :config
-    (setopt flyspell-correct-interface #'my-flyspell-correct-interface)
+    :custom
+    (flyspell-correct-interface #'my-flyspell-correct-interface)
     :bind ( :map flyspell-mode-map
             ("C-;" . #'flyspell-correct-wrapper)
             ("C-," . #'flyspell-correct-previous)
@@ -2094,11 +2085,12 @@ Organize the window reasonably for the current frame.
 #+BEGIN_SRC emacs-lisp
   (use-package diff-hl
     :ensure
+    :init
+    (require 'diff)
     :config
     (set-face-attribute 'diff-hl-insert nil :inherit 'diff-added)
     (set-face-attribute 'diff-hl-delete nil :inherit 'diff-removed)
     (set-face-attribute 'diff-hl-change nil :inherit 'diff-changed-unspecified)
-    :init
     (global-diff-hl-mode +1) )
 
 #+END_SRC
@@ -2411,31 +2403,19 @@ Narrow dired to match filter
 
 #+END_SRC
 
-** Highlight Indent Guides
+** Indent Bars
 #+BEGIN_SRC emacs-lisp
-  (use-package highlight-indent-guides
-    :disabled
+  (use-package indent-bars
+    :ensure
+    :delight
     :hook (prog-mode org-mode org-src-mode)
-
-    :init
-    (setq highlight-indent-guides-method 'bitmap
-          highlight-indent-guides-responsive 'stack
-          highlight-indent-guides-auto-enabled nil)
-
-    (defun my-indent-guides-set-font (frame)
-      "Set the indent-guides fonts to make them visible."
-      (set-face-attribute 'highlight-indent-guides-stack-even-face
-                          frame
-                          :foreground "grey65"
-                          :inherit 'fixed-pitch)
-      (set-face-attribute 'highlight-indent-guides-stack-odd-face
-                          frame
-                          :foreground "yellow"
-                          :inherit 'fixed-pitch))
-
-    :config
-    (my-frame-configuration #'my-indent-guides-set-font)
-    )
+    :custom
+    (indent-bars-prefer-character t)
+    (indent-bars-no-descend-lists t)
+    (indent-bars-color '(highlight :face-bg t))
+    (indent-bars-color-by-depth nil)
+    (indent-bars-highlight-current-depth nil)
+    (indent-bars-display-on-blank-lines t))
 
 #+END_SRC
 
@@ -2447,11 +2427,12 @@ Narrow dired to match filter
     :bind ("C-=" . er/expand-region))
 
 #+END_SRC
+
 ** BASH Completion
 #+BEGIN_SRC emacs-lisp
   (use-package bash-completion
     :disabled
-    :init
+    :config
     (bash-completion-setup))
 
 #+END_SRC
@@ -2598,8 +2579,9 @@ Enable updating of time stamps in file before saving if the time stamp
 format has been established for the file.
 #+BEGIN_SRC emacs-lisp
   (use-package time-stamp
-    :config
-    (setopt time-stamp-format "%a %b %_d %H:%M:%S %Z %Y") ;; "date" format
+    :custom
+    (time-stamp-format "%a %b %_d %H:%M:%S %Z %Y") ;; "date" format
+    :init
     (add-hook 'before-save-hook #'time-stamp))
 
 #+END_SRC
@@ -3201,7 +3183,8 @@ Language Server Protocol support.
 Hello, Zippy the PinHead!!
 #+BEGIN_SRC emacs-lisp
   (use-package yow
-    :my-devel
+    :vc ( :url "https://gitlab.com/mmauger/yow"
+  	:rev :newest )
     :custom
     (yow-file (locate-library "yow.lines")))
 
@@ -3418,23 +3401,6 @@ version 2.0.9 which is lacking support in Geiser.
         "(define (main args)" ?\n
         "  )" ?\n
         )))
-
-#+END_SRC
-
-
-* COMMENT Powersets
-Generate all combinations of members of a list
-#+NAME: power-set
-#+BEGIN_SRC emacs-lisp :tangle no
-  (defun my-powerset (list)
-    (if (null list)
-        '(nil)
-      (let ((ps (my-powerset (cdr list))))
-        (append ps
-                (mapcar
-                 (lambda (e)
-                   (cons (car list) e))
-                 ps)))))
 
 #+END_SRC
 

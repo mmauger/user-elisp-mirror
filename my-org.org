@@ -156,7 +156,6 @@ literate code for processing.
     (set-face-attribute 'org-block-end-line nil
                         :overline nil
                         :underline t)
-    :init
     (global-org-modern-mode))
 
 #+END_SRC
@@ -425,7 +424,7 @@ On exit, restore the distractions.
 #+BEGIN_SRC emacs-lisp
   (use-package org-present
     :ensure
-    :config
+    :init
     (defvar-local my-org-present-paren-mode nil)
     (defvar-local my-org-present-scroll-bar-mode nil)
     (defvar-local my-org-present-hl-line-mode nil)
