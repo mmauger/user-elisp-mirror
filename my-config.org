@@ -2764,6 +2764,27 @@ Enable use of =emacsclient= with this Emacs instance.
 
 #+END_SRC
 
+** Language Server Protocol support
+*** Eglot
+#+BEGIN_SRC emacs-lisp
+  (use-package eglot
+    :demand
+    :bind ( :map eglot-mode-map
+            ("C-c C-d" . eglot-help-at-point)
+            ("C-c C-r" . eglot-code-actions)))
+
+#+END_SRC
+
+*** Tree Sitter
+#+BEGIN_SRC emacs-lisp
+  (use-package treesit
+    :demand
+    :custom
+    (treesit-font-lock-level 4)
+    )
+
+#+END_SRC
+
 ** SQL
 Custom configuration for =sql=.  This will eventually feed changes to be
 made to the distributed module.
@@ -2822,43 +2843,99 @@ development changes.
 
 #+END_SRC
 
+*** Language Server (LSP) ~eglot~ support
+#+BEGIN_SRC emacs-lisp
+  ;; From https://www.reddit.com/r/emacs/comments/ijbvwv/eglot_sqls_sql_client/
+  (defclass eglot-sqls (eglot-lsp-server) ()
+    :documentation "SQL's Language Server using sqls")
+
+  (cl-defmethod eglot-execute-command ((server eglot-sqls) (command (eql executeQuery)) arguments)
+    "For executeQuery."
+    ;; (ignore-errors
+    (let* ((beg (eglot--pos-to-lsp-position (if (use-region-p) (region-beginning) (point-min))))
+           (end (eglot--pos-to-lsp-position (if (use-region-p) (region-end) (point-max))))
+           (res (jsonrpc-request server :workspace/executeCommand
+                                 `( :command ,(format "%s" command)
+                                    :arguments ,arguments
+                                    :timeout 0.5
+                                    :range (:start ,beg :end ,end))))
+           (buffer (generate-new-buffer "*sqls*")))
+      (with-current-buffer buffer
+        (eglot--apply-text-edits `[( :range ( :start (:line 0 :character 0)
+                                              :end (:line 0 :character 0))
+                                     :newText ,res)])
+        (org-mode))
+      (pop-to-buffer buffer)))
+
+  (cl-defmethod eglot-execute-command ((server eglot-sqls) (_cmd (eql switchDatabase)) arguments)
+    "For switchDatabase."
+    (let* ((res (jsonrpc-request server :workspace/executeCommand
+                                 `( :command "showDatabases"
+                                    :arguments ,arguments
+                                    :timeout 0.5)))
+           (menu-items (split-string res "\n"))
+           (menu `("Eglot code actions:" ("dummy" ,@menu-items)))
+           (db (if (listp last-nonmenu-event)
+                   (x-popup-menu last-nonmenu-event menu)
+                 (completing-read "[eglot] Pick an database: "
+                                  menu-items nil t
+                                  nil nil (car menu-items))
+                 )))
+      (jsonrpc-request server :workspace/executeCommand
+                       `( :command "switchDatabase"
+                          :arguments [,db]
+                          :timeout 0.5))))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (add-to-list 'display-buffer-alist
+               '("\\*sqls\\*"
+                 (display-buffer-reuse-window display-buffer-at-bottom)
+                 (reusable-frames . visible)
+                 (window-height . 0.3)))
+
+  (push `((sql-ts-mode sql-mode) . (eglot-sqls "~/go/bin/sqls")) eglot-server-programs)
+
+#+END_SRC
+
 *** Tree Sitter sub-mode
 This will eventually migrate to ~sql.el~.
 #+BEGIN_SRC emacs-lisp
-  (defvar sql--treesit-font-lock-feature-list
-    "Treesit font-lock levels."
-    ;;  Level 1: comments and function names in function definitions.
-    '(( comment function)
-      ;; Level 2: keywords, strings, and data types.
-      ( command declaration-command keyword string)
-      ;; Level 3: assignments, numbers, etc. (default)
-      ( builtin-variable constant number string-interpolation variable)
-      ;; Level 4: operators, delimiters, brackets, other punctuation, function
-      ;;          names in function calls, property look ups, variables, etc."
-      ( delimiter misc-punctuation operator)))
+  ;; (defvar sql--treesit-font-lock-feature-list
+  ;;   "Treesit font-lock levels."
+  ;;   ;;  Level 1: comments and function names in function definitions.
+  ;;   '(( comment function)
+  ;;     ;; Level 2: keywords, strings, and data types.
+  ;;     ( command declaration-command keyword string)
+  ;;     ;; Level 3: assignments, numbers, etc. (default)
+  ;;     ( builtin-variable constant number string-interpolation variable)
+  ;;     ;; Level 4: operators, delimiters, brackets, other punctuation, function
+  ;;     ;;          names in function calls, property look ups, variables, etc."
+  ;;     ( delimiter misc-punctuation operator)))
 
-  (defvar sql--treesit-font-lock-settings
-    (treesit-font-lock-rules
-     :feature 'comment
-     :language 'sql
-     '((comment) @font-lock-comment-face)
-     ))
+  ;; (defvar sql--treesit-font-lock-settings
+  ;;   (treesit-font-lock-rules
+  ;;    :feature 'comment
+  ;;    :language 'sql
+  ;;    '((comment) @font-lock-comment-face)
+  ;;    ))
 
-  (defvar sql--treesit-thing-settings
-    `((sql
-       (sentence ,(regexp-opt '("comment"))))))
+  ;; (defvar sql--treesit-thing-settings
+  ;;   `((sql
+  ;;      (sentence ,(regexp-opt '("comment"))))))
 
-  (defvar sql--treesit-defun-type-regexp nil)
+  ;; (defvar sql--treesit-defun-type-regexp nil)
 
   (define-derived-mode sql-ts-mode sql-mode "SQL"
     "Major mode for editing SQL scripts."
     :syntax-table sql-mode-syntax-table
     (when (treesit-ready-p 'sql)
       (setq treesit-primary-parser (treesit-parser-create 'sql))
-      (setq-local treesit-font-lock-feature-list  sql--treesit-font-lock-feature-list
-                  treesit-font-lock-settings      sql--treesit-font-lock-settings
-                  treesit-thing-settings          sql--treesit-thing-settings
-                  treesit-defun-type-regexp       sql--treesit-defun-type-regexp)
+      ;; (setq-local treesit-font-lock-feature-list  sql--treesit-font-lock-feature-list
+      ;;             treesit-font-lock-settings      sql--treesit-font-lock-settings
+      ;;             treesit-thing-settings          sql--treesit-thing-settings
+      ;;             treesit-defun-type-regexp       sql--treesit-defun-type-regexp)
       (treesit-major-mode-setup)))
 
 #+END_SRC
@@ -3277,72 +3354,6 @@ Search a topic on the web (in Duck Duck Go) all within Emacs.
   	    'w3m
             'eww))
   (define-key global-map [f7] #'my-websearch-run-query)
-
-#+END_SRC
-
-** Eglot
-Language Server Protocol support.
-#+BEGIN_SRC emacs-lisp
-  (use-package eglot
-    :ensure nil :demand
-    :bind ( :map eglot-mode-map
-            ("C-c C-d" . eglot-help-at-point)
-            ("C-c C-r" . eglot-code-actions)))
-
-#+END_SRC
-
-#+BEGIN_SRC emacs-lisp
-  ;; From https://www.reddit.com/r/emacs/comments/ijbvwv/eglot_sqls_sql_client/
-  (defclass eglot-sqls (eglot-lsp-server) ()
-    :documentation "SQL's Language Server using sqls")
-
-  (cl-defmethod eglot-execute-command ((server eglot-sqls) (command (eql executeQuery)) arguments)
-    "For executeQuery."
-    ;; (ignore-errors
-    (let* ((beg (eglot--pos-to-lsp-position (if (use-region-p) (region-beginning) (point-min))))
-           (end (eglot--pos-to-lsp-position (if (use-region-p) (region-end) (point-max))))
-           (res (jsonrpc-request server :workspace/executeCommand
-                                 `( :command ,(format "%s" command)
-                                    :arguments ,arguments
-                                    :timeout 0.5
-                                    :range (:start ,beg :end ,end))))
-           (buffer (generate-new-buffer "*sqls*")))
-      (with-current-buffer buffer
-        (eglot--apply-text-edits `[( :range ( :start (:line 0 :character 0)
-                                              :end (:line 0 :character 0))
-                                     :newText ,res)])
-        (org-mode))
-      (pop-to-buffer buffer)))
-
-  (cl-defmethod eglot-execute-command ((server eglot-sqls) (_cmd (eql switchDatabase)) arguments)
-    "For switchDatabase."
-    (let* ((res (jsonrpc-request server :workspace/executeCommand
-                                 `( :command "showDatabases"
-                                    :arguments ,arguments
-                                    :timeout 0.5)))
-           (menu-items (split-string res "\n"))
-           (menu `("Eglot code actions:" ("dummy" ,@menu-items)))
-           (db (if (listp last-nonmenu-event)
-                   (x-popup-menu last-nonmenu-event menu)
-                 (completing-read "[eglot] Pick an database: "
-                                  menu-items nil t
-                                  nil nil (car menu-items))
-                 )))
-      (jsonrpc-request server :workspace/executeCommand
-                       `( :command "switchDatabase"
-                          :arguments [,db]
-                          :timeout 0.5))))
-
-#+END_SRC
-
-#+BEGIN_SRC emacs-lisp
-  (add-to-list 'display-buffer-alist
-               '("\\*sqls\\*"
-                 (display-buffer-reuse-window display-buffer-at-bottom)
-                 (reusable-frames . visible)
-                 (window-height . 0.3)))
-
-  (push `((sql-ts-mode sql-mode) . (eglot-sqls "~/go/bin/sqls")) eglot-server-programs)
 
 #+END_SRC
 
