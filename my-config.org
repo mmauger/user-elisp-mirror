@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Jul 24 13:41:25 EDT 2025>
+#+DATE: <Fri Oct  3 21:00:59 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -49,17 +49,17 @@ provide the engagement configuration.
 
 #+END_SRC
 
-Load up libraries we know we need.
+Load up libraries we know we need,
 #+BEGIN_SRC emacs-lisp
   (require 'cl-lib)
-  (require 'org)                                ; we know its loaded, but still…
+  (require 'org)                                ; we know its loaded, but still
 
   (my-require 'my-lib)
 
 #+END_SRC
 
 
-And we should make sure that we know who we are
+and we should make sure that we know who we are.
 #+BEGIN_SRC emacs-lisp
   (setq user-full-name    "<<config("author")>>"
         user-mail-address "<<config("email")>>")
@@ -67,10 +67,9 @@ And we should make sure that we know who we are
 #+END_SRC
 
 
-** Use of ~early-init.el~...
+** Use of ~early-init.el~
 Emacs supports the use of ~early-init.el~ to perform initialization
-that is needed before a frame is displayed or external packages are
-loaded.
+that before displaying a frame or loading external packages.
 
 Setting themes and frame configuration in ~early-init.el~ should be
 invisible to the display user, however, initiating an session with
@@ -170,16 +169,16 @@ personal package archives.
 ** Enable =use-package=
 *** Load ~use-package~ and ensure packages are installed
 See =early-init.el= for how we force packages to be explicitly invoked
-within the configuration rather than just refreshing what was loaded
-during previous sessions.
+within the configuration rather than just refreshing what was
+previously loaded.
 #+BEGIN_SRC emacs-lisp
   ;; Make sure use-package is available
   (unless (package-installed-p 'use-package)
     (package-install 'use-package))
 
   (require 'use-package)
-  ;; (setopt use-package-always-ensure t) ;; since most packages come from ELPA et al.
-  (setopt use-package-always-defer t) ;; since most packages come from ELPA et al.
+  (setopt use-package-always-defer t
+          use-package-vc-prefer-newest t)
 
 #+END_SRC
 
@@ -339,7 +338,7 @@ Add ~##~ syntax to emulate ~(lambda (%1 ...) )~ expressions.
           (with-temp-buffer
             (call-process "bash"
                           nil (list (current-buffer) nil) nil
-                          "-i" "-l" "-c" "echo $PATH")
+                          "-i" "-l" "-c" "echo \"$PATH\"")
             ;; Remove trailing newline
             (goto-char (point-max))
             (when (looking-back "\n" 1)
@@ -361,6 +360,7 @@ The ~eyespy~ module implements this with the macro named 👀
 
 #+BEGIN_SRC emacs-lisp
   (use-package eyespy
+    :demand
     :vc ( :url "https://gitlab.com/mmauger/eyespy"
   	:rev :newest )
     :custom
@@ -980,6 +980,16 @@ don't get in my way.
   (put 'narrow-to-region  'disabled nil)
   (put 'scroll-left       'disabled nil)
 
+  (let (disabled-symbols)
+    (mapatoms
+     (lambda (s)
+       (when (plist-member (symbol-plist s) 'disabled)
+         (push (cons s (plist-get (symbol-plist s) 'disabled))
+               disabled-symbols))))
+    (mapc
+     (##message "Disabled: %s" %1)
+     disabled-symbols))
+
 #+END_SRC
 
 *** Tabs vs Spaces
@@ -990,7 +1000,6 @@ No tabs!
     (setq tab-stop-list '(4 8)))
 
   (add-hook 'prog-mode-hook #'my-tab-settings)
-  (require 'org-src)
   (add-hook 'org-mode-hook #'my-tab-settings)
   (add-hook 'org-src-mode-hook #'my-tab-settings)
 
@@ -1446,8 +1455,6 @@ Keep track of our preference for dark/light.
 Select a theme based on our prefernce for =dark= or =light=.
 *** Prot's Modus Themes
 #+BEGIN_SRC emacs-lisp
-  (load-theme (my-dark-or-light 'modus-vivendi 'modus-operandi) t)
-
   (use-package emacs
     :custom
     (modus-themes-mixed-fonts        t)
@@ -1459,15 +1466,17 @@ Select a theme based on our prefernce for =dark= or =light=.
        (bg-tab-current        bg-cyan-intense)
        (bg-tab-other          bg-inactive)
        (bg-paren-match        bg-cyan-intense)
-       (bg-paren-expression   bg-yellow-subtle)))
+       (bg-paren-expression   bg-yellow-subtle)
+       (bg-region             "chocolate2")
+       (border-mode-line-active fg-main)
+       (bg-space-err          "gray50")))
     :config
-    (set-face-background 'trailing-whitespace "gray50")
-    (set-face-attribute 'mode-line nil :box (my-dark-or-light "white" "black"))
+    (load-theme (my-dark-or-light 'modus-vivendi 'modus-operandi) t)
+    ; (set-face-attribute 'modus-themes-fixed-pitch nil :inherit 'fixed-pitch)
     (setq mode-line-end-spaces
           '(:eval (if (display-graphic-p)
                       (propertize " " 'face '( :height 1.5 ))
                     "-%-")))
-    (set-face-background 'region "chocolate2")
     (set-face-attribute 'tab-bar-tab nil :height 1.2)
     (set-face-attribute 'tab-bar-tab-inactive nil :height 1.1))
 
@@ -1601,6 +1610,7 @@ Add tilde in the fringe for all lines after the last line of a buffer.
   (fringe-mode 15)
 
 #+END_SRC
+
 
 ** Font selection
 
@@ -1888,7 +1898,7 @@ Transient based UI to existing Emacs features.
 #+END_SRC
 
 ** Tree Sitter
-Tree Sitter has become an important feature for Emacs starting with
+Tree Sitter is an important feature for Emacs starting with
 version 29. Previously, it was necessary to manually assemble the
 configuration of ~treesit~ and it's wiring into the Emacs machinery.
 
@@ -2368,35 +2378,40 @@ simulate the embedded commas.
   (use-package highlight-quoted
     :ensure
     :delight
-    :hook (emacs-lisp-mode))
+    :hook (emacs-lisp-mode . highlight-quoted-mode))
 
 #+END_SRC
 
 ** Pretty Symbols
 #+BEGIN_SRC emacs-lisp
-  (defvar my-prettify-symbols nil
-    "List of modes and corresponding `prettify-symbols-alist' entries.")
+  (use-package prog-mode
+    :preface
+    (defvar my-prettify-symbols nil
+      "List of modes and corresponding `prettify-symbols-alist' entries.")
 
-  (defmacro my-mode-prettify-symbols (mode alist)
-    "Add ALIST items the `my-prettify-symbols' for a MODE."
-    (declare (indent 2))
-    `(push (cons ',mode ',alist) my-prettify-symbols))
+    (defmacro my-mode-prettify-symbols (mode alist)
+      "Add ALIST items the `my-prettify-symbols' for a MODE."
+      (declare (indent 2))
+      `(push (cons ',mode ',alist) my-prettify-symbols))
 
-  <<emacs-lisp-prettify-symbols>>
-  <<python-prettify-symbols>>
+    <<emacs-lisp-prettify-symbols>>
+    <<python-prettify-symbols>>
 
-  (defun my-add-prettify-symbols ()
-    "Add `prettify-symbols-alist' for the current `major-mode'."
-    (mapc
-     (##push %1 prettify-symbols-alist)
-     (cdr (assq major-mode my-prettify-symbols))))
+    (defun my-add-prettify-symbols ()
+      "Add `prettify-symbols-alist' for the current `major-mode'."
+      (setq prettify-symbols-alist
+            (seq-uniq
+             (append prettify-symbols-alist
+                     (alist-get 'emacs-lisp-mode my-prettify-symbols)))))
 
-  (when (fboundp 'prettify-symbols-mode)
+    :init
     (global-prettify-symbols-mode +1)
-    (setq prettify-symbols-unprettify-at-point 'right-edge)
 
-    (add-hook 'prog-mode-hook #'my-add-prettify-symbols)
-    (add-hook 'org-src-mode-hook #'my-add-prettify-symbols))
+    :custom
+    (prettify-symbols-unprettify-at-point 'right-edge)
+
+    :hook
+    ((prog-mode org-src-mode) . my-add-prettify-symbols))
 
 #+END_SRC
 
@@ -2407,9 +2422,7 @@ simulate the embedded commas.
       (;; Syntax
        ("lambda" . ?\N{GREEK SMALL LETTER LAMBDA}) ; λ  #x03bb
        ("t"      . ?\N{GREEK SMALL LETTER TAU}) ; τ  #x03c4
-       ("nil"    . ?\N{GREEK PHI SYMBOL}) ; φ  #x03c6
-       ;; ("nil"    . ?\N{LATIN SMALL LETTER O WITH STROKE}) ; ø  #x00f8
-       ;; ("nil"    . ?\N{GREEK SMALL LETTER PHI}) ; φ  #x03c6
+       ("nil"    . ?\N{GREEK SMALL LETTER PHI}) ; φ  #x03c6
        (">="     . ?\N{GREATER THAN OR EQUAL TO}) ; ≥  #x2265
        ("<="     . ?\N{LESS THAN OR EQUAL TO}) ; ≤  #x2264
        ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
@@ -2628,8 +2641,8 @@ Narrow dired to match filter
     (indent-bars-no-descend-lists t)
     (indent-bars-color '(highlight :face-bg t))
     (indent-bars-color-by-depth nil)
-    (indent-bars-highlight-current-depth nil)
-    (indent-bars-display-on-blank-lines t))
+    (indent-bars-highlight-current-depth '(:face bold))
+    (indent-bars-display-on-blank-lines nil))
 
 #+END_SRC
 
@@ -2773,7 +2786,7 @@ Keeping track of parenthesis is vital in programming.
 #+END_SRC
 
 ** Shell Scripting
-Make sure all scripts witha shebang line are made executable
+Make sure all scripts with a shebang line are made executable
 #+BEGIN_SRC emacs-lisp
   (add-hook 'after-save-hook
             #'executable-make-buffer-file-executable-if-script-p)
@@ -2793,12 +2806,12 @@ Enable updating of time stamps in file before saving if the time stamp
 format has been established for the file.
 #+BEGIN_SRC emacs-lisp
   (use-package time-stamp
-    :custom
-    (time-stamp-format "%a %b %_d %H:%M:%S %Z %Y") ;; "date" format
     :init
-    (add-hook 'before-save-hook #'time-stamp))
+    (add-hook 'before-save-hook #'time-stamp)
+    )
 
 #+END_SRC
+
 ** Client/Server mode
 Enable use of =emacsclient= with this Emacs instance.
 #+BEGIN_SRC emacs-lisp
@@ -3010,7 +3023,8 @@ without having to commit to a full VC infrastructure.
     (project-vc-merge-submodules t)
     (project-mode-line t)
     (project-mode-line-format '(:eval (my-project-mode-line-format)))
-    (project-mode-line-face 'modus-themes-fg-green))
+    (project-mode-line-face '( :slant italic
+                               :inherit modus-themes-fg-green )))
 
 #+END_SRC
 
@@ -3037,7 +3051,7 @@ we do that for the established projects. Clone the git repository if requested.
                 (repo-url  (when (url-type name-or-repo) name-or-repo-url))
                 (proj-name (downcase (file-name-base (url-filename name-or-repo))))
                 (proj-root (expand-file-name proj-name my-project-tree))
-                (git-clone (flatten-list (list "clone" 
+                (git-clone (flatten-list (list "clone"
                                                (when single-branch "--single-branch")
                                                "--" repo-url proj-root))))
       (when (file-directory-p proj-root)

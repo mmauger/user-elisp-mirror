@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Fri Aug  1 16:07:38 EDT 2025>
+#+DATE: <Mon Sep 29 21:25:47 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -373,7 +373,7 @@ But appears that Emacs 30 is essentially equivalent, so this is disabled.
 
 
 ** Smart (Plan 9) Mode
-Try out "smart" mode in eshell to act like the At&T Plan9 shell.
+Try out "smart" mode in ~eshell~ to act like the AT&T Plan9 shell.
 #+BEGIN_SRC emacs-lisp
   (require 'em-smart)
   (add-to-list 'eshell-modules-list #'eshell-smart)
@@ -385,7 +385,7 @@ Try out "smart" mode in eshell to act like the At&T Plan9 shell.
 
 *** Find My Libraries
 Find a library file and prefer a ~.org~ version of the file before
-looking at the corresponding ~.el~ file.  Also look in the Emacs
+looking at the corresponding ~.el~ file. Also look in the Emacs
 repository checkout before it looks in the distribution tree.
 
 **** Path and suffixes
