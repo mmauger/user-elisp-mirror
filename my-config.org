@@ -1880,8 +1880,23 @@ makes LSP packages available on demand.
 *** Zone
 #+BEGIN_SRC emacs-lisp
   (use-package zone
+    ;; :preface
+    ;; (defun my-around-advice-zone-call (orig-func &rest args)
+    ;;   "Treat zoning (call to ORIG-FUNC with ARGS) as a pomodoro break."
+    ;;   (if (not (featurep 'pomo-cat))
+    ;;       (apply orig-func args)
+    ;;     (unless pomo-cat--in-break
+    ;;       (cancel-timer pomo-cat--timer))
+    ;;     (let ((zone-response (apply orig-func args)))
+    ;;       ;; Is the break over?
+    ;;       (if (and pomo-cat--in-break
+    ;;                (time-less-p (timer--time pomo-cat--timer) (current-time)))
+    ;;           (pomo-cat--start-work)
+    ;;         (pomo-cat--start-break))
+    ;;       zone-response)))
     :commands zone-when-idle
     :init
+    ;; (advice-add #'zone-call :around #'my-around-advice-zone-call)
     (zone-when-idle (* 10 60)))
 
   (use-package zone-rainbow
@@ -1892,14 +1907,40 @@ makes LSP packages available on demand.
 
 #+END_SRC
 
+#+BEGIN_SRC emacs-lisp
+  (define-advice zone (:around (orig &rest args))
+    (let ((winconf (current-window-configuration)))
+      (delete-other-windows)
+      (recenter 0)
+      (apply orig args)
+      (set-window-configuration winconf)))
+
+#+END_SRC
+
 *** Pomodoro
 #+BEGIN_SRC emacs-lisp
   (use-package pomo-cat
     :ensure
     :custom
-    (pomo-cat-display-method (if (display-graphic-p) 'posframe 'popup))
+    (pomo-cat-display-method 'posframe)
+    (pomo-cat-work-duration-seconds       (* 60 55))
+    (pomo-cat-break-duration-seconds      (* 60 5))
+    (pomo-cat-long-break-duration-seconds (* 60 15))
+    :bind
+    (("s-<f12>" . pomo-cat-delay-break)
+     ("s-C-<f12>" . pomo-cat-stop-break))
     :init
-    (pomo-cat-start))
+    (pomo-cat-start)
+    :config
+    ;; Fetch the "cat.png" file if not present
+    (when-let* ((cat.png "cat.png")
+  	      (pomo-cat-dir (file-name-directory (locate-library "pomo-cat")))
+  	      (pomo-cat-file (expand-file-name cat.png pomo-cat-dir)))
+      (unless (file-exists-p pomo-cat-file)
+        (with-temp-file pomo-cat-file
+          (erase-buffer)
+  	(insert-file-contents
+  	 (url-file-local-copy "https://raw.githubusercontent.com/kn66/pomo-cat.el/main/cat.png"))))))
 
 #+END_SRC
 
