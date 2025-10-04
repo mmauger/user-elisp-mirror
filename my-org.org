@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Tue Jul 22 21:03:51 EDT 2025]
+#+DATE: [Fri Oct  3 20:45:28 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -48,34 +48,31 @@ literate code for processing.
     (org-hide-emphasis-markers t)
     (org-confirm-babel-evaluate nil)
     (org-use-sub-superscripts nil)
-    (org-pretty-entities-include-sub-superscripts t)
     (org-fontify-quote-and-verse-blocks t)
-    (org-ellipsis " …")
+    (org-ellipsis " \N{Horizontal Ellipsis}")
 
     ;; editting config
-    (org-auto-align-tags t)
     (org-tags-column 0)
     (org-fold-catch-invisible-edits 'show-and-error)
     (org-special-ctrl-a/e t)
     (org-insert-heading-respect-content t)
 
     ;; SRC editting
-    (org-src-fontify-natively t)
-    (org-src-tab-acts-natively t)
-    (org-edit-src-content-indentation 2)
+    (org-babel-default-header-args:emacs-lisp '((:lexical . "yes")))
 
     :config
-    (use-package org-indent
-      :delight
-      :hook org-mode)
-
     (add-hook 'org-mode-hook #'auto-fill-mode)
-    (add-hook 'org-mode-hook #'flyspell-mode))
+    (add-hook 'org-mode-hook #'flyspell-mode)
+
+    <<org-babel-load-libraries>>
+    <<org-structure-template-alist>>
+    )
 
 #+END_SRC
 
-** Enable Org Babel support
-#+BEGIN_SRC emacs-lisp
+*** Enable Org Babel support
+#+NAME: org-babel-load-libraries
+#+BEGIN_SRC emacs-lisp :tangle none
   ;; Enable Babel languages
   (setopt org-babel-load-languages
           (mapcar (lambda (lang) (cons lang t))
@@ -92,7 +89,11 @@ literate code for processing.
                                       'custom-type))
                                 :key-type)))))
 
-  ;; Add block structure templates
+#+END_SRC
+
+*** Add useful options to the block addition menu
+#+NAME: org-structure-template-alist
+#+BEGIN_SRC emacs-lisp :tangle none
   (mapc
    (lambda (entry)
      (let ((e (assoc (car entry) org-structure-template-alist)))
@@ -102,6 +103,114 @@ literate code for processing.
    '(("S" . "SRC")
      ("E" . "SRC emacs-lisp")
      ("x" . "export")))
+
+#+END_SRC
+
+** Format with =org-indent=
+Indent sections in the Org file based on the outline depth.
+#+BEGIN_SRC emacs-lisp
+  (use-package org-indent
+    :ensure nil ;; Part of org
+    :delight
+
+    :hook (org-mode . org-indent-mode))
+
+#+END_SRC
+
+** Format with =org-modern=
+#+BEGIN_SRC emacs-lisp
+  (use-package org-modern
+    :ensure
+
+    :custom
+    (org-modern-tag       nil)
+    (org-modern-priority  nil)
+    (org-modern-todo      nil)
+    (org-modern-table     t) ; nil)  ;; doesn't align properly when `t' ☹️
+    (org-modern-block-fringe
+                          nil)  ;; overridden by `org-indent-mode'
+
+    (org-modern-star      'replace)
+    (org-modern-replace-stars
+                          (concat (number-sequence ?\N{Circled Digit One}
+                                                   ?\N{Circled Number Twelve})))
+    (org-modern-keyword   '(("title"     . "\N{Notebook With Decorative Cover}")
+                            ("author"    . "\N{Bearded Person}")
+                            ("email"     . "\N{Open Mailbox With Raised Flag}")
+                            ("date"      . "\N{Calendar}")
+                            ("spdx-license-identifier"
+                                         . "\N{Identification Card}")
+                            ("spdx-filecopyrighttext"
+                                         . "\N{Copyright Sign}")
+                            ("startup"   . "\N{Toolbox}")
+                            ("options"   . "\N{Wrench}")
+                            ("property"  . "\N{Open File Folder}")
+                            (t . t)))
+
+    :config
+    (set-face-attribute 'org-modern-symbol nil
+                        :foreground (modus-themes-get-color-value 'bg-ochre)
+                        :background (modus-themes-get-color-value 'fg-ochre)
+                        :height 1.2
+                        :weight 'bold)
+
+    :hook
+    (org-mode            . org-modern-mode)
+    (org-agenda-finalize . org-modern-agenda))
+
+#+END_SRC
+
+** Format ~SRC~ block options
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-src-options-prettify ()
+    "Font lock BEGIN_SRC options."
+    (when-let* ((options-char     ?\N{Trigram For Heaven})
+                (options-str      (match-string-no-properties 1))
+  	      (alist            `((,options-str . ,options-char))))
+      (add-text-properties (match-beginning 0) (match-end 0)
+                           (list 'help-echo
+                                 (format "\N{Eyes} my-org-src-options: \`%s\' %c" options-str options-char)))
+      (let ((prettify-symbols--current-symbol-bounds nil)
+            (prettify-symbols-compose-predicate
+  	   (lambda (start end match)
+               (and (string= match options-str)
+                    (string= (buffer-substring-no-properties start end) match)))))
+        (prettify-symbols--compose-symbol alist))))
+
+  (defun my-org-match-begin-src (limit)
+    "Font lock matcher for case insensitive #+BEGIN_SRC."
+    (let ((case-fold-search t)
+          (begin-src (rx line-start (* space) "#+begin_src" (+ space) (+ (not space)) (* space)
+                         (group ":" (* nonl)) line-end)))
+      (re-search-forward begin-src limit t)))
+
+  (defun my-org-add-src-options ()
+    "Add hamburger menu to BEGIN_SRC blocks if there are options."
+    (when (bound-and-true-p org-modern-mode)
+      (font-lock-add-keywords
+       nil
+       ;; '((my-org-match-begin-src 1 (my-org-src-options-prettify))) )
+       '((my-org-match-begin-src 1 modus-themes-search-rx-group-1 prepend)) )
+      (font-lock-update)))
+
+  (add-hook 'org-mode-hook #'my-org-add-src-options)
+
+#+END_SRC
+
+** Format with =org-modern-indent=
+Encase blocks with properly indented line graphics.
+#+BEGIN_SRC emacs-lisp
+  (use-package org-modern-indent
+    :ensure
+    :after (org-indent org-modern)
+
+    :init
+    ;; org-modern only takes the first character so this doesn't help
+    (setq org-modern-indent-begin (propertize "╭─" 'face 'org-modern-indent-bracket-line)
+          org-modern-indent-guide (propertize "│ " 'face 'org-modern-indent-bracket-line)
+          org-modern-indent-end   (propertize "╰─" 'face 'org-modern-indent-bracket-line))
+
+    (add-hook 'org-mode-hook #'org-modern-indent-mode 90))
 
 #+END_SRC
 
@@ -118,45 +227,6 @@ literate code for processing.
           (set-window-configuration wincfg t t))))
   (advice-add 'org-babel-eval-error-notify
               :around #'my-org-babel-eval-error-notify)
-
-#+END_SRC
-
-** Format with =org-modern=
-
-#+BEGIN_SRC emacs-lisp
-  (use-package org-modern
-    :ensure
-    :custom
-    (org-modern-tag       nil)
-    (org-modern-priority  nil)
-    (org-modern-todo      nil)
-    (org-modern-table     nil)  ;; doesn't align properly when `t' :(
-
-    (org-modern-star      'replace)
-    (org-modern-replace-stars
-                          (concat (number-sequence ?\N{CIRCLED DIGIT ONE}
-                                                   ?\N{CIRCLED NUMBER TWELVE})))
-    (org-modern-keyword   '(("title" . "📔")
-                            ("author" . "🧔")
-                            ("email" . "📬")
-                            ("date" . "📅")
-                            ("spdx-license-identifier" . "🪪")
-                            ("spdx-filecopyrighttext" . "©")
-                            ("startup" . "🧰")
-                            ("options" . "🔧")
-                            ("property" . "📂")
-                            (t . t)))
-    :config
-    (set-face-attribute 'org-modern-symbol nil
-                        :foreground "goldenrod"
-                        :weight 'bold)
-    (set-face-attribute 'org-block-begin-line nil
-                        :overline t
-                        :height 0.8)
-    (set-face-attribute 'org-block-end-line nil
-                        :overline nil
-                        :underline t)
-    (global-org-modern-mode))
 
 #+END_SRC
 
@@ -198,6 +268,7 @@ package is needed.
                             (when pre-fg
                               (format ccs-fg-color (to-ccs-color pre-fg)))
                             ccs-pre.src-end)))))))
+
     :init
     (add-hook 'org-export-before-processing-hook #'my-org-html-style))
 
@@ -214,9 +285,11 @@ it is tangled whenever the file is saved.
   (use-package org-auto-tangle
     :ensure
     :delight
+
     :custom
     (org-auto-tangle-default nil)
-    :hook (org-mode))
+
+    :hook (org-mode . org-auto-tangle-mode))
 
 #+END_SRC
 
@@ -233,6 +306,7 @@ features, I just want these bindings to go away.
       (and
        (looking-at org-outline-regexp)
        (looking-back "^\\**")))
+
     :custom
     (org-support-shift-select 'always)
     (org-use-speed-commands   #'my-org-at-beginning-of-header-line))
@@ -267,13 +341,13 @@ In prose text, treat the emphasis characters as electric pairs.
   This is a mode hook to avoid strange cross buffer mix-ups."
     (let* ((frame (selected-frame))
            (varfnt (my-variable-font-family frame))
-          (fixfnt (my-fixed-font-family frame)))
+           (fixfnt (my-fixed-font-family frame))
+           (deffnt (face-attribute 'default :family)))
       (when (and varfnt fixfnt)
         (mapc
          (lambda (f)
            (apply #'face-remap-add-relative f))
-         `((default     :family ,varfnt)
-           (org-level-1 :family ,varfnt)
+         `((org-level-1 :family ,varfnt)
            (org-level-2 :family ,varfnt)
            (org-level-3 :family ,varfnt)
            (org-level-4 :family ,varfnt)
@@ -282,10 +356,8 @@ In prose text, treat the emphasis characters as electric pairs.
            (org-level-7 :family ,varfnt)
            (org-level-8 :family ,varfnt)
            (org-level-9 :family ,varfnt)
-           (org-block   :family ,fixfnt)
-           ;; (org-indent  :inherit ,(delete-dups
-           ;;                    (append fixfnt 'org-hide
-           ;;                            (face-attribute 'org-indent :inherit nil))))
+           (org-block   :family ,fixfnt :height .9)
+           (default     :family ,varfnt)
            )))))
   (add-hook 'org-mode-hook #'my-org-set-buffer-faces)
 
@@ -296,24 +368,27 @@ In prose text, treat the emphasis characters as electric pairs.
   (use-package org-sticky-header
     :ensure
     :after (org)
+
     :hook (org-mode))
 
 #+END_SRC
 
-** Org Bullets
+** COMMENT Org Bullets
 #+BEGIN_SRC emacs-lisp
   (use-package org-bullets
     :ensure
     :after (org)
+
     :custom
     (org-bullets-bullet-list (mapcar #'string
                                      (number-sequence ?\N{CIRCLED DIGIT ONE}
                                                       ?\N{CIRCLED NUMBER TWELVE})))
-    :hook (org-mode))
+
+    :hook (org-mode . org-bulets-mode))
 
 #+END_SRC
 
-** Prettify BEGIN/END blocks
+** COMMENT Prettify BEGIN/END blocks
 Make BEGIN/END blocks in Org look prettier.
 
 Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#source-code-blocks][Diego Zamboni init.el Org Prettify]]
@@ -321,8 +396,10 @@ which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Ro
 
 #+BEGIN_SRC emacs-lisp
   (use-package org-babel-prettify-blocks
+    :disable
     :my-devel
-    :hook (org-mode-hook))
+
+    :hook (org-mode . org-babel-prettify-blocks-mode))
 
 #+END_SRC
 
@@ -333,8 +410,11 @@ Display Org popup buffers as posframes.
   (use-package org-popup-posframe
     :ensure
     :after (org posframe)
-    :vc ( :url "https://github.com/A7R7/org-popup-posframe" )
+    :vc ( :url "https://github.com/A7R7/org-popup-posframe"
+  	:rev :newest )
+
     :hook org-mode
+
     :config
     (mapc
      (lambda (poshandler)
@@ -471,11 +551,12 @@ patterns.
 #+BEGIN_SRC emacs-lisp
   (defun my-org-time-stamp ()
     "Enable time-stamp in Org."
-    (setq-local time-stamp-line-limit 12
-                time-stamp-start (rx bol (* space)
-                                     "#+" (any "Dd") (any "Aa") (any "Tt") (any "Ee") ":"
-                                     (* space) (any ?\[ ?< ?\" ?\'))
-                time-stamp-end   (rx (any ?\] ?> ?\" ?\'))))
+    (setq-local time-stamp-line-limit  12
+                time-stamp-format      "%a %b %_d %H:%M:%S %Z %Y" ;; "date" format
+                time-stamp-start       (rx bol (* space)
+                                           "#+" (any "Dd") (any "Aa") (any "Tt") (any "Ee") ":"
+                                           (* space) (any ?\[ ?< ?\" ?\'))
+                time-stamp-end         (rx (any ?\] ?> ?\" ?\'))))
 
   (add-hook 'org-mode-hook #'my-org-time-stamp)
 
@@ -484,13 +565,16 @@ patterns.
 ** Support grammar linting with ~vale~
 #+BEGIN_SRC emacs-lisp
   (use-package flymake-vale
-    :vc ( :url "https://github.com/tpeacock19/flymake-vale" )
+    :vc ( :url "https://github.com/tpeacock19/flymake-vale"
+  	:rev :newest )
+
     :preface
     (defun my-flymake-vale-on ()
       "Start `flymake-mode' if `flymake-vale' is loaded."
       (when (memq 'flymake-vale--setup flymake-mode-hook)
         (unless flymake-mode
           (flymake-mode +1))))
+
     :init
     (add-hook 'find-file-hook #'flymake-vale-maybe-load)
     (add-hook 'find-file-hook #'my-flymake-vale-on 99))
