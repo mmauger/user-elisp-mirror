@@ -1533,7 +1533,44 @@ Tab bar theme
 
 #+END_SRC
 
-** Fringe (tilde)
+*** Display colors
+#+BEGIN_SRC emacs-lisp
+  (use-package colorful-mode
+    :ensure
+    :preface
+    (defun my-remove-colorful-in-region ()
+      "Delete colorful overlay on active mark."
+      (when-let* (colorful-mode
+                  (beg (use-region-beginning))
+                  (end (use-region-end)))
+        ;; Remove full colorful overlay instead only the part where
+        ;; the region is.
+        (dolist (ov (overlays-in beg end))
+          (when (overlay-get ov 'colorful--overlay)
+            (delete-overlay ov)))))
+
+    (defun my-restore-colorful-in-region ()
+      "Re-fontify deleted mark."
+      (when-let* (colorful-mode
+                  (beg (region-beginning))
+                  (end (region-end)))
+        (font-lock-flush beg end)))
+
+    :custom
+    (colorful-use-prefix t)
+    (colorful-only-strings 'only-prog)
+    (css-fontify-colors nil)
+
+    :init
+    (global-colorful-mode +1)
+
+    :config
+    (add-hook 'post-command-hook    #'my-remove-colorful-in-region)
+    (add-hook 'deactivate-mark-hook #'my-restore-colorful-in-region))
+
+#+END_SRC
+
+*** Fringe (tilde)
 Add tilde in the fringe for all lines after the last line of a buffer.
 #+BEGIN_SRC emacs-lisp
   (require 'fringe)
