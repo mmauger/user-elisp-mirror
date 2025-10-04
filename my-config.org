@@ -827,20 +827,146 @@ tramp auto saves there as well.
 #+END_SRC
 
 *** Delete Trailing Whitespace
-When a file is written and it is not under VC control, remove trailing
+When a file is written and it's not under VC control, remove trailing
 whitespace on lines before writing it out. If it is under VC control,
 removing the extraneous whitespace can generate lots of extraneous
 changes. Of course, if the change is what introduced the trailing
 whitespace it could be adding unnecessary cruft in VC. See the package
 =ws-butler= as a possible solution, but my own testing had problems
 with it.
-#+BEGIN_SRC emacs-lisp
-  (defun my-cleanup-file-on-write ()
-    (let ((f (buffer-file-name)))
-      (when (and f (not (vc-registered f)))
-        (delete-trailing-whitespace))))
 
-  (add-hook 'write-file-functions #'my-cleanup-file-on-write)
+After reading the discussion about ~stripspace~ ([[https://www.reddit.com/r/emacs/comments/1ngf0ke/stripspaceel_ensure_emacs_automatically_removes/][Reddit thread]]), I
+created my own version that does the following:
+
+1. Some modes have legit trailing whitespace, so we modify that
+   whitespace when we open the file so that it's visible and protected
+   from removal.
+
+2. Buffers associated with files, are eligible for cleanup. However,
+   if the file is under VC control, we only cleanup whitespace if it
+   is clean already. That is, we don't cleanup files if they already
+   have trailing whitespace because it will just generate superfluous
+   changes unrelated to the main edits. As a result, the logic is as follows:
+
+ |-------------+----------+------------------+------------|
+ | File Buffer | Under VC | WS Clean at Open | Do Cleanup |
+ |-------------+----------+------------------+------------|
+ | No          | --       | --               | No         |
+ | Yes         | No       | --               | Yes        |
+ | Yes         | Yes      | No               | No         |
+ | Yes         | Yes      | Yes              | Yes        |
+ |-------------+----------+------------------+------------|
+
+**** Special Whitespace Modes
+#+BEGIN_SRC emacs-lisp
+  (defcustom my-cleanup-special-modes
+    '((markdown-mode 2))
+    "An alist of modes and end of line whitespace that must be protected."
+    :type '(alist
+            :key-type (function :tag "Major mode")
+            :value-type (group
+                         (choice
+                          (integer :tag "# of spaces")
+                          (group :tag "From/To strings" :inline t
+                           (string :tag "Whitespace")
+                           (string :tag "Placeholder"))))))
+
+  (defun my-cleanup-special-mode-p ()
+    "Is current buffer derived from one of the special cleanup modes?"
+    (cl-find-if
+     (lambda (spec) (derived-mode-p (car spec)))
+     my-cleanup-special-modes))
+
+  (require 'bookmark)  ;; defmacro `with-buffer-modified-unmodified'
+
+  (defun my-protect-special-trailing-whitespace (protect)
+    "Replace the buffer's trailing whitespace iff PROTECT is set, otherwise undo it.
+
+  If buffer's major mode is in `my-cleanup-special-modes', replace the
+  first string with the second. If PROTECT is not set, reverse that
+  update."
+    (when-let* ((special  (my-cleanup-special-mode-p))
+                (one-str  (let ((n1 (nth 1 special)))
+                            (if (integerp n1)
+                                (make-string n1 ?\s)
+                              (or n1 "\s"))))
+                (two-str  (or (nth 2 special)
+                              (make-string (length one-str)
+                                           ?\N{Symbol For Space})))
+                (from-re  (rx (literal (if protect one-str two-str)) line-end))
+                (to-str   (if protect two-str one-str)))
+      (with-buffer-modified-unmodified
+       (save-mark-and-excursion
+         (save-restriction
+           (widen)
+           (goto-char (point-min))
+           (while (re-search-forward from-re nil t)
+             (replace-match to-str t nil)))))))
+
+#+END_SRC
+
+**** Is the file "Whitespace Clean"
+This is just a search for a line that ends in a space.
+#+BEGIN_SRC emacs-lisp
+  (defun my-cleanup-whitespace-clean-p ()
+    "Is the file currently clean of trailing whitespace?"
+    (save-mark-and-excursion
+      (save-restriction
+        (widen)
+        (goto-char (point-min))
+        (not (re-search-forward (rx ?\s line-end) nil t)))))
+
+#+END_SRC
+
+**** Detect and Clean Trailing Whitespace
+At file open, protect any valid trailing whitespace depending upon the
+file's major mode, and then decide whether we should clean up
+trailing whitespace when we save it.
+
+At save time, remove trailing whitespace if we decided to do so, and
+then restore any protected trailing whitespace.
+#+BEGIN_SRC emacs-lisp
+  (defvar-local my-cleanup-needed nil
+    "List of cleanups needed for a file."
+    :type 'boolean)
+
+  (defun my-needs-cleanup ()
+    "Set `my-cleanup-type' iff the buffer is a file in need of cleaning."
+    (let* ((buf-name (buffer-name))
+           (fil-name (buffer-file-name))
+           (is-vc    (vc-registered fil-name)))
+
+      ;; Protect any special trailing spaces
+      (my-protect-special-trailing-whitespace t)
+
+      (setq-local my-cleanup-needed
+                  (and fil-name
+                       (not (or
+                             buffer-read-only
+                             (string-prefix-p " " buf-name)
+                             (string-prefix-p "*" buf-name)
+                             (derived-mode-p 'special-mode)))
+                       (or (not is-vc)
+                           (my-cleanup-whitespace-clean-p))
+                       t)))
+    nil)
+
+  (defun my-cleanup-file-on-write ()
+    "Perform whitespace cleanup iff `my-cleanup-needed' is non-nil."
+    (my-protect-special-trailing-whitespace t)
+    (when my-cleanup-needed
+      (delete-trailing-whitespace))
+    (my-protect-special-trailing-whitespace nil)
+    nil)
+
+  (when (eq (car mode-line-minor-modes) :eval)
+    (setq mode-line-minor-modes (list ""
+                                      '(my-cleanup-needed " \N{Broom}")
+                                      mode-line-minor-modes)))
+
+  (add-hook 'find-file-hook        #'my-needs-cleanup)
+  (add-hook 'after-save-hook       #'my-needs-cleanup)
+  (add-hook 'write-file-functions  #'my-cleanup-file-on-write)
 
 #+END_SRC
 
