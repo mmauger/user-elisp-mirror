@@ -2449,6 +2449,16 @@ simulate the embedded commas.
 
 #+END_SRC
 
+** Prettify Unicode Escapes
+#+BEGIN_SRC emacs-lisp
+  (use-package unicode-esc
+    :vc ( :url "https://gitlab.com/mmauger/unicode-esc"
+          :rev :newest )
+    :hook
+    (emacs-lisp-mode))
+
+#+END_SRC
+
 ** Magit
 #+BEGIN_SRC emacs-lisp
   (use-package magit
