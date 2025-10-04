@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Fri Aug  1 16:07:16 EDT 2025>
+#+DATE: <Mon Sep 29 15:39:26 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -49,11 +49,13 @@ us ~treemacs~ icons as well, but can't yet settle on one set.
 #+BEGIN_SRC emacs-lisp
   (use-package all-the-icons
     :ensure
-    :demand)
+    :init
+    (when (and (executable-find "fc-list")
+               (not (zerop (call-process "fc-list" nil nil nil "--quiet" "all\\-the\\-icons"))))
+      (all-the-icons-install-fonts t)))
 
   (use-package all-the-icons-completion
     :ensure
-    :demand
     :after (marginalia all-the-icons)
     :hook (marginalia-mode . all-the-icons-completion-marginalia-setup)
     :init
@@ -76,15 +78,16 @@ Vertical selection
 #+BEGIN_SRC emacs-lisp
   (use-package vertico
     :ensure
-    :demand
     :preface
     (defun my-set-vertico-sort-in-buffer ()
       "Set `vertico-sort-function' depending upon buffer's mode."
       (setq-local vertico-sort-override-function
-                  (pcase major-mode
-                    ((or 'eshell-mode 'shell-mode 'sql-mode)
-                     #'vertico-sort-alpha)
-                    (_ #'vertico-sort-length-alpha))))
+                  (if (memq major-mode
+                            '( eshell-mode
+                               shell-mode
+                               sql-mode ))
+                      #'vertico-sort-alpha
+                    #'vertico-sort-length-alpha)))
     :custom
     (vertico-resize t)
     (vertico-cycle t)
@@ -99,7 +102,6 @@ Use posframe if available
 #+BEGIN_SRC emacs-lisp
   (use-package vertico-posframe
     :ensure
-    :demand
     :after (vertico posframe)
     :custom
     (vertico-posframe-poshandler my-posframe-poshandler)
@@ -114,10 +116,10 @@ Match selection regardless of te order of matched words.
 #+BEGIN_SRC emacs-lisp
   (use-package orderless
     :ensure
-    :demand
     :custom
     (completion-styles '(orderless basic partial-completion))
     (completion-category-defaults nil)
+    (completion-pcm-leading-wildcard t)
     (completion-category-overrides '((file (styles basic partial-completion)))))
 
 #+END_SRC
@@ -127,7 +129,6 @@ Enable rich annotations using the Marginalia package
 #+BEGIN_SRC emacs-lisp
   (use-package marginalia
     :ensure
-    :demand
     :bind
     ( :map minibuffer-local-map
       ("\M-A" . marginalia-cycle) )
@@ -156,7 +157,7 @@ Mini-Buffer Actions Rooted in Keymaps
     ;; Optionally replace the key help with a completing-read interface
     (prefix-help-command #'embark-prefix-help-command)
 
-    :config
+    :init
     ;; Show the Embark target at point via Eldoc.
     (add-hook 'eldoc-documentation-functions #'embark-eldoc-first-target)
     ;; Hide the mode line of the Embark live/completions buffers
@@ -269,7 +270,6 @@ Completion of programming names
                   company-dabbrev-ignore-case         t ;; 'keep-prefix
                   company-dabbrev-other-buffers       'all
                   company-dabbrev-code-other-buffers  'all)
-    (global-company-mode +1)
 
     :bind
     (([(control ?c) ?c]            . company-complete)
@@ -283,6 +283,7 @@ Completion of programming names
     (add-to-list 'company-dabbrev-code-modes 'sql-interactive-mode)
 
     (my-frame-configuration #'my-company-set-face)
+    (global-company-mode +1)
     )
 
 #+END_SRC
@@ -312,14 +313,15 @@ Use posframe if available.
     (corfu-default ((t (:inherit default))))
     :config
     (use-package corfu-history
-      :config
+      :init
       (corfu-history-mode +1)
       (add-to-list 'savehist-additional-variables 'corfu-history) )
+    :init
     (global-corfu-mode +1) )
 
   (use-package cape
     :ensure
-    :config
+    :init
     ;; Note: order matters here. First one returning a result wins. Use
     ;; ~add-hook~ to add these, since it sets the global (default) value
     ;; of capf, instead of ~setq~ which would make it buffer-local
@@ -335,7 +337,7 @@ Use posframe if available.
   (use-package kind-icon
     :ensure
     :after (corfu)
-    :config
+    :init
     (add-to-list 'corfu-margin-formatters #'kind-icon-margin-formatter))
 
 #+END_SRC
