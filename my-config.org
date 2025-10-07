@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Fri Oct  3 21:00:59 EDT 2025>
+#+DATE: <Tue Oct  7 16:33:22 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -487,34 +487,39 @@ Some basic set-up for our display.
 ** Display behavior
 *** Tool Bar
 #+BEGIN_SRC emacs-lisp
-  ;; Disable Tool bar
-  (require 'tool-bar)
-  (tool-bar-mode -1)
+  (use-package tool-bar
+    :init
+    (tool-bar-mode -1)
+    )
 
 #+END_SRC
 
 *** Menu Bar
+Enable Menu bar (good for exploration)
 #+BEGIN_SRC emacs-lisp
-  ;; Enable Menu bar (good for exploration)
-  (require 'menu-bar)
-  (menu-bar-mode +1)
+  (use-package menu-bar
+    :init
+    (menu-bar-mode +1)
+    )
 
 #+END_SRC
 
 *** Scroll Bar
 #+BEGIN_SRC emacs-lisp
-  ;; Enable Scroll bar
-  (require 'scroll-bar)
-  (scroll-bar-mode +1)
-  (set-scroll-bar-mode 'left)
+  (use-package scroll-bar
+    :init
+    (scroll-bar-mode +1)
+    (set-scroll-bar-mode 'left)
+    )
 
 #+END_SRC
 
 *** Tool Tip
 #+BEGIN_SRC emacs-lisp
-  ;; Disable Tool tips
-  (require 'tooltip)
-  (tooltip-mode -1)
+  (use-package tooltip
+    :init
+    (tooltip-mode -1)
+    )
 
 #+END_SRC
 
@@ -523,7 +528,10 @@ Make the bell flash the screen rather than emitting and obnoxious
 sound.
 
 #+BEGIN_SRC emacs-lisp
-  (setq visible-bell t)
+  (use-package emacs
+    :preface
+    (setq visible-bell t)
+    )
 
 #+END_SRC
 
@@ -540,8 +548,10 @@ sound.
 *** Mouse Avoidance
 Make sure the mouse cursor stays out of our way
 #+BEGIN_SRC emacs-lisp
-  (require 'avoid)
-  (mouse-avoidance-mode 'banish)
+  (use-package avoid
+    :init
+    (mouse-avoidance-mode 'banish)
+    )
 
 #+END_SRC
 
@@ -560,6 +570,7 @@ And disable the mouse entirely in a text/programming buffer
                      [mouse-4] [down-mouse-4] [drag-mouse-4] [double-mouse-4] [triple-mouse-4]
                      [mouse-5] [down-mouse-5] [drag-mouse-5] [double-mouse-5] [triple-mouse-5]))
           (local-set-key k #'ignore))))
+
     :hook
     ((text-mode prog-mode) . #'my-disable-mouse))
 
@@ -568,21 +579,22 @@ And disable the mouse entirely in a text/programming buffer
 *** Scrolling and Refresh
 #+BEGIN_SRC emacs-lisp
   ;; Default setting
-  (use-package emacs
+  (use-package window
     :preface
-    (require 'window)
     (defun my-shell-scrolling ()
       "Set scroll and refresh settings in process buffers."
       (setq-local recenter-positions '(bottom middle top))
       (setq-local scroll-margin 0))
+
     :custom
-    (recenter-positions              '(middle bottom top))  ;; Swap top and bottom
-    (scroll-margin                   (max 2
-                                          (min 6
-                                               (truncate (or (frame-text-lines) 24)
-                                                         6))))
+    (recenter-positions     '(middle bottom top))  ;; Swap top and bottom
+    (scroll-margin          (max 2
+                                 (min 6
+                                      (truncate (or (frame-text-lines) 24)
+                                                6))))
     (scroll-error-top-bottom         t)
     (scroll-preserve-screen-position t)
+
     :hook
     ((comint-mode eshell-mode) . #'my-shell-scrolling))
 
@@ -600,7 +612,10 @@ And disable the mouse entirely in a text/programming buffer
 
 *** Column Numbers
 #+BEGIN_SRC emacs-lisp
-  (column-number-mode +1)
+  (use-package emacs
+    :preface
+    (column-number-mode +1)
+    )
 
 #+END_SRC
 
@@ -619,8 +634,11 @@ line.
 
 *** Auto Fill
 #+BEGIN_SRC emacs-lisp
-  (when (fboundp 'auto-fill-mode)
-    (delight 'auto-fill-function))
+  (use-package emacs
+    :preface
+    (when (fboundp 'auto-fill-mode)
+      (delight 'auto-fill-function))
+    )
 
 #+END_SRC
 
@@ -645,52 +663,55 @@ delimiter.
 Based on the buffer state, display the text cursor in a way that
 identifies the state for the user.
 #+BEGIN_SRC emacs-lisp
-  (require 'color)
+  (use-package color
+    :preface
+    ;; Transform colors based on FUNC
+    (defun my-color-adjust (func color pct)
+      "Call FUNC with COLOR and PCT arguments."
+      (when-let*
+          ((rgb  (color-name-to-rgb color))
+           (hsl  (apply #'color-rgb-to-hsl rgb))
+           (h    (nth 0 hsl))
+           (s    (nth 1 hsl))
+           (l    (nth 2 hsl)))
+        (apply #'color-rgb-to-hex
+               (apply #'color-hsl-to-rgb
+                      (funcall func h s l pct)))))
 
-  ;; Transform colors based on FUNC
-  (defun my-color-adjust (func color pct)
-    "Call FUNC with COLOR and PCT arguments."
-    (when-let*
-        ((rgb  (color-name-to-rgb color))
-         (hsl  (apply #'color-rgb-to-hsl rgb))
-         (h    (nth 0 hsl))
-         (s    (nth 1 hsl))
-         (l    (nth 2 hsl)))
-      (apply #'color-rgb-to-hex
-             (apply #'color-hsl-to-rgb
-                    (funcall func h s l pct)))))
+    (defun my-color-choose (bg-mode fg-color bg-color adjust)
+      "Select a color based on FG-COLOR, BG-COLOR, and the PCT adjustment."
+      (let ((adjust-func (pcase bg-mode
+                           ('light #'color-darken-hsl)
+                           ('dark  #'color-lighten-hsl))))
+        (pcase adjust
+          ((pred integerp) (my-color-adjust adjust-func bg-color adjust))
+          ((pred stringp)  adjust)
+          (_               fg-color))))
 
-  (defun my-color-choose (bg-mode fg-color bg-color adjust)
-    "Select a color based on FG-COLOR, BG-COLOR, and the PCT adjustment."
-    (let ((adjust-func (pcase bg-mode
-                         ('light #'color-darken-hsl)
-                         ('dark  #'color-lighten-hsl))))
-      (pcase adjust
-        ((pred integerp) (my-color-adjust adjust-func bg-color adjust))
-        ((pred stringp)  adjust)
-        (_               fg-color))))
+    ;; Define the styles of different cursors
+    (defun my-calc-cursor (shape pct)
+      "Calculate the cursor SHAPE and color using PCT for an editing buffer."
+      (let* ((bg-mode      (frame-parameter nil 'background-mode))
+             (bg-color     (or (face-attribute 'default :background)
+                               (frame-parameter nil 'background-color)))
+             (fg-color     (or (face-attribute 'default :foreground)
+                               (frame-parameter nil 'foreground-color)))
+             (dark-pct     (if (consp pct) (car pct) pct))
+             (lite-pct     (if (consp pct) (cdr pct) pct)))
 
-  ;; Define the styles of different cursors
-  (defun my-calc-cursor (shape pct)
-    "Calculate the cursor SHAPE and color using PCT for an editing buffer."
-    (let* ((bg-mode      (frame-parameter nil 'background-mode))
-           (bg-color     (or (face-attribute 'default :background)
-                             (frame-parameter nil 'background-color)))
-           (fg-color     (or (face-attribute 'default :foreground)
-                             (frame-parameter nil 'foreground-color)))
-           (dark-pct     (if (consp pct) (car pct) pct))
-           (lite-pct     (if (consp pct) (cdr pct) pct)))
-
-      (cons shape
-            (my-color-choose bg-mode fg-color bg-color
-                             (pcase bg-mode
-                               ('light lite-pct)
-                               ('dark  dark-pct))))))
+        (cons shape
+              (my-color-choose bg-mode fg-color bg-color
+                               (pcase bg-mode
+                                 ('light lite-pct)
+                                 ('dark  dark-pct))))))
+    )
 
 #+END_SRC
 
 Define the different styles of cursors we want
 #+BEGIN_SRC emacs-lisp
+  (use-package emacs
+    :preface
     (defun my-normal-cursor ()
       "The cursor state for normal editing of text or programs."
       (my-calc-cursor 'bar (face-attribute 'cursor :background t t)))
@@ -702,60 +723,68 @@ Define the different styles of cursors we want
     (defun my-read-only-cursor ()
       "The cursor style when the underlying text cannot be changed."
       (my-calc-cursor 'hollow "red"))
+  )
 
 #+END_SRC
 
 Adjust the cursor depending on where we are.
   #+BEGIN_SRC emacs-lisp
-    (defvar my-read-only-hl-modes '(dired-mode)
-      "Modes which should have a read-only cursor despite its configuration.")
+    (use-package emacs
+      :preface
+      (defvar my-read-only-hl-modes '(dired-mode)
+        "Modes which should have a read-only cursor despite its configuration.")
 
-    (defvar my-last-cursor-color-state nil
-      "Indicator of the last cursor set, only reset when this changes.")
+      (defvar my-last-cursor-color-state nil
+        "Indicator of the last cursor set, only reset when this changes.")
 
-    (defun my-cursor-color ()
-      "Set the cursor style in the current buffer."
-      ;;  Based on code in `cua--update-indications'.
+      (defun my-cursor-color ()
+        "Set the cursor style in the current buffer."
+        ;;  Based on code in `cua--update-indications'.
 
-      (let ((state (list (current-buffer)
-                         buffer-read-only
-                         overwrite-mode
-                         major-mode)))
-        (unless (equal my-last-cursor-color-state state)
-          (setq  my-last-cursor-color-state state)
-          (let* ((cursor (cond
-                          (buffer-read-only (my-read-only-cursor))
-                          (overwrite-mode   (my-overwrite-cursor))
-                          (t                (my-normal-cursor))))
-                 (color  (if (consp cursor) (cdr cursor) cursor))
-                 (type   (if (consp cursor) (car cursor) cursor)))
-            (if (and color
-                     (stringp color)
-                     (not (equal color (frame-parameter nil 'cursor-color))))
-                (set-cursor-color color))
-            (if (and type
-                     (symbolp type)
-                     (not (eq type (default-value 'cursor-type))))
-                (setq-default cursor-type type))
-            (when (default-value 'global-hl-line-mode)
-              (setq-local global-hl-line-mode
-                          (or (member major-mode my-read-only-hl-modes)
-                              (not buffer-read-only))))))))
+        (let ((state (list (current-buffer)
+                           buffer-read-only
+                           overwrite-mode
+                           major-mode)))
+          (unless (equal my-last-cursor-color-state state)
+            (setq  my-last-cursor-color-state state)
+            (let* ((cursor (cond
+                            (buffer-read-only (my-read-only-cursor))
+                            (overwrite-mode   (my-overwrite-cursor))
+                            (t                (my-normal-cursor))))
+                   (color  (if (consp cursor) (cdr cursor) cursor))
+                   (type   (if (consp cursor) (car cursor) cursor)))
+              (if (and color
+                       (stringp color)
+                       (not (equal color (frame-parameter nil 'cursor-color))))
+                  (set-cursor-color color))
+              (if (and type
+                       (symbolp type)
+                       (not (eq type (default-value 'cursor-type))))
+                  (setq-default cursor-type type))
+              (when (default-value 'global-hl-line-mode)
+                (setq-local global-hl-line-mode
+                            (or (member major-mode my-read-only-hl-modes)
+                                (not buffer-read-only))))))))
 
-    (add-hook 'post-command-hook 'my-cursor-color)
-    (mapc
-     (lambda (buf)
-       (with-current-buffer buf
-         (my-cursor-color)))
-     (buffer-list))
-    (my-cursor-color)
+      (add-hook 'post-command-hook 'my-cursor-color)
+      (mapc
+       (lambda (buf)
+         (with-current-buffer buf
+           (my-cursor-color)))
+       (buffer-list))
+
+      (my-cursor-color)
+      )
 
 #+END_SRC
 
 *** Initial Window
 Skip the initial splash screen.
 #+BEGIN_SRC emacs-lisp
-  (setq inhibit-startup-screen t)
+  (use-package emacs
+    :preface
+    (setq inhibit-startup-screen t)
+    )
 
 #+END_SRC
 
@@ -769,8 +798,12 @@ Disable the creation of lock files (~#filename#~)
 
 *** Minibuffer
 #+BEGIN_SRC emacs-lisp
-  (minibuffer-electric-default-mode +1)
-  (setq max-mini-window-height 2)
+  (use-package emacs
+    :init
+    (minibuffer-electric-default-mode +1)
+    :custom
+    (max-mini-window-height 2)
+    )
 
 #+END_SRC
 
@@ -811,8 +844,10 @@ tramp auto saves there as well.
 
 *** Backup (tilde) files
 #+BEGIN_SRC emacs-lisp
-  (setopt backup-directory-alist
-          `(("." . ,(locate-user-emacs-file "backup/"))))
+  (use-package emacs
+    :custom
+    (backup-directory-alist `(("." . ,(locate-user-emacs-file "backup/"))))
+    )
 
 #+END_SRC
 
@@ -859,62 +894,70 @@ created my own version that does the following:
 
 **** Special Whitespace Modes
 #+BEGIN_SRC emacs-lisp
-  (defcustom my-cleanup-special-modes
-    '((markdown-mode 2))
-    "An alist of modes and end of line whitespace that must be protected."
-    :type '(alist
-            :key-type (function :tag "Major mode")
-            :value-type (group
-                         (choice
-                          (integer :tag "# of spaces")
-                          (group :tag "From/To strings" :inline t
-                           (string :tag "Whitespace")
-                           (string :tag "Placeholder"))))))
+  (use-package emacs
+    :preface
+    (defcustom my-cleanup-special-modes
+      '((markdown-mode 2))
+      "An alist of modes and end of line whitespace that must be protected."
+      :type '(alist
+              :key-type (function :tag "Major mode")
+              :value-type (group
+                           (choice
+                            (integer :tag "# of spaces")
+                            (group :tag "From/To strings" :inline t
+                                   (string :tag "Whitespace")
+                                   (string :tag "Placeholder"))))))
 
-  (defun my-cleanup-special-mode-p ()
-    "Is current buffer derived from one of the special cleanup modes?"
-    (cl-find-if
-     (lambda (spec) (derived-mode-p (car spec)))
-     my-cleanup-special-modes))
+    (defun my-cleanup-special-mode-p ()
+      "Is current buffer derived from one of the special cleanup modes?"
+      (cl-find-if
+       (lambda (spec) (derived-mode-p (car spec)))
+       my-cleanup-special-modes))
 
-  (require 'bookmark)  ;; defmacro `with-buffer-modified-unmodified'
+    (require 'bookmark)  ;; defmacro `with-buffer-modified-unmodified'
 
-  (defun my-protect-special-trailing-whitespace (protect)
-    "Replace the buffer's trailing whitespace iff PROTECT is set, otherwise undo it.
+    (defun my-protect-special-trailing-whitespace (protect)
+      "Replace the buffer's trailing whitespace iff PROTECT is set, otherwise undo it.
 
   If buffer's major mode is in `my-cleanup-special-modes', replace the
   first string with the second. If PROTECT is not set, reverse that
   update."
-    (when-let* ((special  (my-cleanup-special-mode-p))
-                (one-str  (let ((n1 (nth 1 special)))
-                            (if (integerp n1)
-                                (make-string n1 ?\s)
-                              (or n1 "\s"))))
-                (two-str  (or (nth 2 special)
-                              (make-string (length one-str)
-                                           ?\N{Symbol For Space})))
-                (from-re  (rx (literal (if protect one-str two-str)) line-end))
-                (to-str   (if protect two-str one-str)))
-      (with-buffer-modified-unmodified
-       (save-mark-and-excursion
-         (save-restriction
-           (widen)
-           (goto-char (point-min))
-           (while (re-search-forward from-re nil t)
-             (replace-match to-str t nil)))))))
+      (when-let* ((special  (my-cleanup-special-mode-p))
+                  (one-str  (let ((n1 (nth 1 special)))
+                              (if (integerp n1)
+                                  (make-string n1 ?\s)
+                                (or n1 "\s"))))
+                  (two-str  (or (nth 2 special)
+                                (make-string (length one-str)
+                                             ?\N{Symbol For Space})))
+                  (from-re  (rx (literal (if protect one-str two-str)) line-end))
+                  (to-str   (if protect
+                                (propertize two-str 'face 'escape-glyph)
+                              one-str)))
+        (with-buffer-modified-unmodified
+         (save-mark-and-excursion
+           (save-restriction
+             (widen)
+             (goto-char (point-min))
+             (while (re-search-forward from-re nil t)
+               (replace-match to-str t nil)))))))
+    )
 
 #+END_SRC
 
 **** Is the file "Whitespace Clean"
 This is just a search for a line that ends in a space.
 #+BEGIN_SRC emacs-lisp
-  (defun my-cleanup-whitespace-clean-p ()
-    "Is the file currently clean of trailing whitespace?"
-    (save-mark-and-excursion
-      (save-restriction
-        (widen)
-        (goto-char (point-min))
-        (not (re-search-forward (rx ?\s line-end) nil t)))))
+  (use-package emacs
+    :preface
+    (defun my-cleanup-whitespace-clean-p ()
+      "Is the file currently clean of trailing whitespace?"
+      (save-mark-and-excursion
+        (save-restriction
+          (widen)
+          (goto-char (point-min))
+          (not (re-search-forward (rx ?\s line-end) nil t)))))
+    )
 
 #+END_SRC
 
@@ -926,47 +969,50 @@ trailing whitespace when we save it.
 At save time, remove trailing whitespace if we decided to do so, and
 then restore any protected trailing whitespace.
 #+BEGIN_SRC emacs-lisp
-  (defvar-local my-cleanup-needed nil
-    "List of cleanups needed for a file."
-    :type 'boolean)
+  (use-package emacs
+    :preface
+    (defvar-local my-cleanup-needed nil
+      "List of cleanups needed for a file."
+      :type 'boolean)
 
-  (defun my-needs-cleanup ()
-    "Set `my-cleanup-type' iff the buffer is a file in need of cleaning."
-    (let* ((buf-name (buffer-name))
-           (fil-name (buffer-file-name))
-           (is-vc    (vc-registered fil-name)))
+    (defun my-needs-cleanup ()
+      "Set `my-cleanup-type' iff the buffer is a file in need of cleaning."
+      (let* ((buf-name (buffer-name))
+             (fil-name (buffer-file-name))
+             (is-vc    (vc-registered fil-name)))
 
-      ;; Protect any special trailing spaces
+        ;; Protect any special trailing spaces
+        (my-protect-special-trailing-whitespace t)
+
+        (setq-local my-cleanup-needed
+                    (and fil-name
+                         (not (or
+                               buffer-read-only
+                               (string-prefix-p " " buf-name)
+                               (string-prefix-p "*" buf-name)
+                               (derived-mode-p 'special-mode)))
+                         (or (not is-vc)
+                             (my-cleanup-whitespace-clean-p))
+                         t)))
+      nil)
+
+    (defun my-cleanup-file-on-write ()
+      "Perform whitespace cleanup iff `my-cleanup-needed' is non-nil."
       (my-protect-special-trailing-whitespace t)
+      (when my-cleanup-needed
+        (delete-trailing-whitespace))
+      (my-protect-special-trailing-whitespace nil)
+      nil)
 
-      (setq-local my-cleanup-needed
-                  (and fil-name
-                       (not (or
-                             buffer-read-only
-                             (string-prefix-p " " buf-name)
-                             (string-prefix-p "*" buf-name)
-                             (derived-mode-p 'special-mode)))
-                       (or (not is-vc)
-                           (my-cleanup-whitespace-clean-p))
-                       t)))
-    nil)
+    (when (eq (car mode-line-minor-modes) :eval)
+      (setq mode-line-minor-modes (list ""
+                                        '(my-cleanup-needed " \N{Broom}")
+                                        mode-line-minor-modes)))
 
-  (defun my-cleanup-file-on-write ()
-    "Perform whitespace cleanup iff `my-cleanup-needed' is non-nil."
-    (my-protect-special-trailing-whitespace t)
-    (when my-cleanup-needed
-      (delete-trailing-whitespace))
-    (my-protect-special-trailing-whitespace nil)
-    nil)
-
-  (when (eq (car mode-line-minor-modes) :eval)
-    (setq mode-line-minor-modes (list ""
-                                      '(my-cleanup-needed " \N{Broom}")
-                                      mode-line-minor-modes)))
-
-  (add-hook 'find-file-hook        #'my-needs-cleanup)
-  (add-hook 'after-save-hook       #'my-needs-cleanup)
-  (add-hook 'write-file-functions  #'my-cleanup-file-on-write)
+    (add-hook 'find-file-hook        #'my-needs-cleanup)
+    (add-hook 'after-save-hook       #'my-needs-cleanup)
+    (add-hook 'write-file-functions  #'my-cleanup-file-on-write)
+    )
 
 #+END_SRC
 
@@ -975,39 +1021,59 @@ then restore any protected trailing whitespace.
 These features are disabled by default, but after 20+ years, they
 don't get in my way.
 #+BEGIN_SRC emacs-lisp
-  (put 'upcase-region     'disabled nil)
-  (put 'downcase-region   'disabled nil)
-  (put 'narrow-to-region  'disabled nil)
-  (put 'scroll-left       'disabled nil)
+  (use-package emacs
+    :preface
+    (put 'upcase-region     'disabled nil)
+    (put 'downcase-region   'disabled nil)
+    (put 'narrow-to-region  'disabled nil)
+    (put 'scroll-left       'disabled nil)
 
-  (let (disabled-symbols)
-    (mapatoms
-     (lambda (s)
-       (when (plist-member (symbol-plist s) 'disabled)
-         (push (cons s (plist-get (symbol-plist s) 'disabled))
-               disabled-symbols))))
-    (mapc
-     (##message "Disabled: %s" %1)
-     disabled-symbols))
+    (let (disabled-symbols)
+      (mapatoms
+       (lambda (s)
+         (when (plist-member (symbol-plist s) 'disabled)
+           (push (cons s (plist-get (symbol-plist s) 'disabled))
+                 disabled-symbols))))
+      (when disabled-symbols
+        (message "Use? Symbol"))
+      (mapc
+       (##message "%s %s %s"
+                (if (cdr %1)
+                    (propertize "  \N{Ballot Box With Bold Script X}"     'face '(:background "red"))
+                  (propertize "\N{Ballot Box With Bold Check}  "     'face '(:background "green")))
+                (car %1)
+                (if (stringp (cdr %1))
+                    (concat "- " (cdr %1))
+                  ""))
+       (sort disabled-symbols))
+      nil)
+    )
 
 #+END_SRC
 
 *** Tabs vs Spaces
 No tabs!
 #+BEGIN_SRC emacs-lisp
-  (defun my-tab-settings ()
-    (indent-tabs-mode -1)
-    (setq tab-stop-list '(4 8)))
+  (use-package emacs
+    :preface
+    (defun my-tab-settings ()
+      (indent-tabs-mode -1)
+      (setq tab-stop-list '(4 8)))
 
-  (add-hook 'prog-mode-hook #'my-tab-settings)
-  (add-hook 'org-mode-hook #'my-tab-settings)
-  (add-hook 'org-src-mode-hook #'my-tab-settings)
+    :init
+    (add-hook 'prog-mode-hook       #'my-tab-settings)
+    (add-hook 'org-mode-hook        #'my-tab-settings)
+    (add-hook 'org-src-mode-hook    #'my-tab-settings)
+  )
 
 #+END_SRC
 
 *** Newline on the last line
 #+BEGIN_SRC emacs-lisp
-  (setq require-final-newline t)
+  (use-package emacs
+    :init
+    (setq require-final-newline t)
+    )
 
 #+END_SRC
 
@@ -1016,9 +1082,12 @@ Treat physical lines as a single logical line rendered on the
 screen. And automatically scroll those lines left and right to follow
 the cursor.
 #+BEGIN_SRC emacs-lisp
-  (setopt truncate-lines t
-          truncate-partial-width-windows nil
-          auto-hscroll-mode t)
+  (use-package emacs
+    :custom
+    (truncate-lines                 t)
+    (truncate-partial-width-windows nil)
+    (auto-hscroll-mode              t)
+    )
 
 #+END_SRC
 
@@ -1038,7 +1107,10 @@ type of file/mode.
 *** Delete Selection
 Delete selected text when we type text.
 #+BEGIN_SRC emacs-lisp
-  (delete-selection-mode +1)
+  (use-package emacs
+    :init
+    (delete-selection-mode +1)
+    )
 
 #+END_SRC
 
@@ -1155,40 +1227,66 @@ Locate files that you have touched recently.
   (use-package recentf
     :after (project)
     :preface
-    (defun my-find-recentf-files ()
-      (interactive)
-      (let* ((root  (condition-case e
-                        (project-root (project-current nil default-directory))
-                      (t default-directory)))
-             (tocpl (mapcar
-                     (##cons
-                      (let* ((abso-fn (abbreviate-file-name %1))
-                             (rela-fn (file-relative-name abso-fn root)))
-                        (if (> (length abso-fn) (length rela-fn))
-                            rela-fn
-                          abso-fn))
-                      %1)
-                     recentf-list))
-             (fname (let ((completions-sort nil)
-                          (vertico-sort-function nil))
-                      (completing-read "Recent file name: " tocpl nil nil))))
-        (when fname
-          (find-file (alist-get fname tocpl nil nil #'string-equal)))))
+    (defvar my-recentf-loaded-file-list nil
+      "Files that were loaded into the `recentf-list'")
+    (defvar my-recentf-load-modtime nil
+      "When were files loaded into the `recentf-list'")
+
+    (define-advice recentf-load-list
+        (:around (orig &rest args) cache-load)
+      (prog1
+          (apply orig args)
+        (setq my-recentf-loaded-file-list
+              (mapcar #'abbreviate-file-name recentf-list)
+              my-recentf-load-modtime
+              (file-attribute-modification-time (file-attributes recentf-save-file)))))
+
+    (defun my-keep-newly-saved-files (file)
+      "Keep FILE if was previously loaded or recently saved."
+      (or (member (abbreviate-file-name file) my-recentf-loaded-file-list)
+          (time-less-p my-recentf-load-modtime
+                       (file-attribute-modification-time (file-attributes file)))))
+
+    (defun my-find-recentf-files (fname)
+      (interactive
+       (let* ((root  (condition-case e
+                         (project-root (project-current nil default-directory))
+                       (t default-directory)))
+              (flist (mapcar
+                      (##cons
+                       (let* ((abso-fn (abbreviate-file-name %1))
+                              (rela-fn (file-relative-name abso-fn root)))
+                         (if (> (length abso-fn) (length rela-fn))
+                             rela-fn
+                           abso-fn))
+                       %1)
+                      recentf-list))
+              (entry (let ((completions-sort nil)
+                           (vertico-sort-function nil))
+                       (completing-read "Recent file name: " flist nil nil))))
+         (list (alist-get entry flist nil nil #'string-equal))))
+
+      (when fname
+        (find-file fname)))
+
     :bind
     ([?\C-x ?\C-r] . my-find-recentf-files)
+
+    :init
+    (recentf-mode +1)
+
     :config
+    (add-to-list 'recentf-keep #'my-keep-newly-saved-files)
     (let ((rf-init-dir-name  (recentf-apply-filename-handlers my-init-dir-name))
           (rf-user-emacs-dir (recentf-apply-filename-handlers user-emacs-directory))
           (rf-cache-home     (and (fboundp 'xdg-cache-home)
                                   (recentf-apply-filename-handlers (xdg-cache-home)))))
       (mapc (apply-partially #'add-to-list 'recentf-exclude)
             (list (rx bos (literal rf-init-dir-name) "/my-" (0+ nonl) ".el" eos)
-                  (rx bos (literal rf-user-emacs-dir))
-                  (when rf-cache-home (rx bos (literal rf-cache-home)))
+                  (rx bos (literal rf-user-emacs-dir) "/")
+                  (when rf-cache-home (rx bos (literal rf-cache-home) "/"))
                   (rx bos "/usr/share/")
-                  )))
-    :init
-    (recentf-mode +1))
+                  ))))
 
 #+END_SRC
 
