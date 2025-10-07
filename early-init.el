@@ -44,16 +44,25 @@
 (setopt messages-buffer-max-lines t
         native-comp-async-report-warnings-errors 'silent)
 
-;; ;; Example of watching configuration change
-;; (require 'flyspell)
-;; (require 'backtrace)
-;; (add-variable-watcher 'flyspell-mode-hook
-;; 		      (lambda (symbol newval operation where)
-;; 			(message "\N{Eyeglasses} %S %S %S %S" symbol newval operation where)
-;;                         (mapc
-;;                          (lambda (bt)
-;;                            (message "\N{Eyeglasses} > %s" bt))
-;;                          (string-lines (backtrace-to-string)))))
+;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Watch configuration changes of variable
+
+(when-let* ((my-emacs-watch (getenv "MY_EMACS_WATCH")))
+  (unless (and (intern-soft my-emacs-watch)
+               (boundp my-emacs-watch))
+    (let ((source-file (symbol-file (intern my-emacs-watch) 'defvar)))
+      (if source-file
+          (load-file source-file)
+        (message "\N{Eyeglasses} Watch cannot find `%s'" my-emacs-watch))))
+  (unless (and (intern-soft my-emacs-watch)
+               (boundp my-emacs-watch))
+    (require 'backtrace)
+    (add-variable-watcher my-emacs-watch
+		          (lambda (symbol newval operation where)
+			           (message "\N{Eyeglasses} %S %S %S %S" symbol newval operation where)
+                            (mapc
+                             (apply-partially #'message "\N{Eyeglasses} > %s")
+                             (string-lines (backtrace-to-string)))))))
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Hide frames until they are setup
