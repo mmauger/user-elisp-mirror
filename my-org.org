@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Fri Oct  3 20:45:28 EDT 2025]
+#+DATE: [Tue Oct  7 15:39:46 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -41,7 +41,7 @@ literate code for processing.
 
 #+END_SRC
 
-** Baseline config
+** Baseline configuration
 #+BEGIN_SRC emacs-lisp
   (use-package org
     :custom
@@ -51,7 +51,7 @@ literate code for processing.
     (org-fontify-quote-and-verse-blocks t)
     (org-ellipsis " \N{Horizontal Ellipsis}")
 
-    ;; editting config
+    ;; editing config
     (org-tags-column 0)
     (org-fold-catch-invisible-edits 'show-and-error)
     (org-special-ctrl-a/e t)
@@ -75,19 +75,21 @@ literate code for processing.
 #+BEGIN_SRC emacs-lisp :tangle none
   ;; Enable Babel languages
   (setopt org-babel-load-languages
-          (mapcar (lambda (lang) (cons lang t))
-                  (mapcar (lambda (babel)
-                            (when (eq (car babel) 'const)
-                              (setq babel (cdr babel))
-                              (while (keywordp (car babel))
-                                (setq babel (cddr babel)))
-                              (unless (cdr babel)
-                                (car babel))))
-                          (cdr (plist-get
-                                (cdr (plist-get
-                                      (symbol-plist 'org-babel-load-languages)
-                                      'custom-type))
-                                :key-type)))))
+          (mapcar
+           (lambda (lang) (cons lang t))
+           (mapcar
+            (lambda (babel)
+              (when (eq (car babel) 'const)
+                (setq babel (cdr babel))
+                (while (keywordp (car babel))
+                  (setq babel (cddr babel)))
+                (unless (cdr babel)
+                  (car babel))))
+            (cdr (plist-get
+                  (cdr (plist-get
+                        (symbol-plist 'org-babel-load-languages)
+                        'custom-type))
+                  :key-type)))))
 
 #+END_SRC
 
@@ -110,7 +112,6 @@ literate code for processing.
 Indent sections in the Org file based on the outline depth.
 #+BEGIN_SRC emacs-lisp
   (use-package org-indent
-    :ensure nil ;; Part of org
     :delight
 
     :hook (org-mode . org-indent-mode))
@@ -123,29 +124,26 @@ Indent sections in the Org file based on the outline depth.
     :ensure
 
     :custom
-    (org-modern-tag       nil)
-    (org-modern-priority  nil)
-    (org-modern-todo      nil)
-    (org-modern-table     t) ; nil)  ;; doesn't align properly when `t' ☹️
-    (org-modern-block-fringe
-                          nil)  ;; overridden by `org-indent-mode'
+    (org-modern-tag               nil)
+    (org-modern-priority          nil)
+    (org-modern-internal-target   nil)
+    (org-modern-todo              nil)
+    (org-modern-table             t)  ;; does it now align properly when `t'
+    (org-modern-block-fringe      nil)  ;; overridden by `org-indent-mode'
 
-    (org-modern-star      'replace)
-    (org-modern-replace-stars
-                          (concat (number-sequence ?\N{Circled Digit One}
-                                                   ?\N{Circled Number Twelve})))
-    (org-modern-keyword   '(("title"     . "\N{Notebook With Decorative Cover}")
-                            ("author"    . "\N{Bearded Person}")
-                            ("email"     . "\N{Open Mailbox With Raised Flag}")
-                            ("date"      . "\N{Calendar}")
-                            ("spdx-license-identifier"
-                                         . "\N{Identification Card}")
-                            ("spdx-filecopyrighttext"
-                                         . "\N{Copyright Sign}")
-                            ("startup"   . "\N{Toolbox}")
-                            ("options"   . "\N{Wrench}")
-                            ("property"  . "\N{Open File Folder}")
-                            (t . t)))
+    (org-modern-star              'replace)
+    (org-modern-replace-stars     (concat (number-sequence ?\N{Circled Digit One}
+                                                           ?\N{Circled Number Twelve})))
+    (org-modern-keyword           '(("title"                      . "\N{Notebook With Decorative Cover}")
+                                    ("author"                     . "\N{Bearded Person}")
+                                    ("email"                      . "\N{Open Mailbox With Raised Flag}")
+                                    ("date"                       . "\N{Calendar}")
+                                    ("spdx-license-identifier"    . "\N{Identification Card}")
+                                    ("spdx-filecopyrighttext"     . "\N{Copyright Sign}")
+                                    ("startup"                    . "\N{Toolbox}")
+                                    ("options"                    . "\N{Wrench}")
+                                    ("property"                   . "\N{Open File Folder}")
+                                    (t . t)))
 
     :config
     (set-face-attribute 'org-modern-symbol nil
@@ -216,17 +214,17 @@ Encase blocks with properly indented line graphics.
 
 ** Suppress Babel Error Output if there is no error
 #+BEGIN_SRC emacs-lisp
-  (require 'ob-eval)
-
-  (defun my-org-babel-eval-error-notify (orig-func &rest args)
-    "Only display error buffer if there is no error."
-    (let* ((wincfg (current-window-configuration))
-           (exit-code (car args))
-           (result (apply orig-func args)))
-      (if (zerop (or exit-code 0))
-          (set-window-configuration wincfg t t))))
-  (advice-add 'org-babel-eval-error-notify
-              :around #'my-org-babel-eval-error-notify)
+  (use-package ob-eval
+    :config
+    (define-advice org-babel-eval-error-notify
+        (:around (orig &rest args) my-suppress-unless-error)
+      "Only display error buffer if there is no error."
+      (let* ((winconf (current-window-configuration))
+             (exit-code (car args))
+             (result (apply orig args)))
+        (if (zerop (or exit-code 0))
+            (set-window-configuration winconf t t))))
+    )
 
 #+END_SRC
 
@@ -316,20 +314,23 @@ features, I just want these bindings to go away.
 In prose text, treat the emphasis characters as electric pairs.
 
 #+BEGIN_SRC emacs-lisp
-  (require 'elec-pair)
+  (use-package elec-pair
+    :preface
+    (defun my-org-emphasis-pairs ()
+      "Set up emphasis characters as electric pairs."
+      (require 'elec-pair)
+      (make-local-variable 'electric-pair-text-pairs)
+      (mapc
+       (lambda (emph)
+         (let* ((e (aref (car emph) 0))
+                (p (cons e e)))
+           (unless (member p electric-pair-text-pairs)
+             (push p electric-pair-text-pairs))))
+       org-emphasis-alist))
 
-  (defun my-org-emphasis-pairs ()
-    "Set up emphasis characters as electric pairs."
-    (make-local-variable 'electric-pair-text-pairs)
-    (mapc
-     (lambda (emph)
-       (let* ((e (aref (car emph) 0))
-              (p (cons e e)))
-         (unless (member p electric-pair-text-pairs)
-           (push p electric-pair-text-pairs))))
-     org-emphasis-alist))
-
-  (add-hook 'org-mode-hook #'my-org-emphasis-pairs)
+    :init
+    (add-hook 'org-mode-hook #'my-org-emphasis-pairs)
+    )
 
 #+END_SRC
 
@@ -520,27 +521,28 @@ On exit, restore the distractions.
 
 ** Org Auto Insert
 #+BEGIN_SRC emacs-lisp
-  (define-auto-insert
-    'org-mode
-    '(nil
-      "#+TITLE: " (capitalize
-                   (replace-regexp-in-string
-                    (rx (1+ (any ?- ?_ ?. ?\s))) "\s"
-                    (file-name-base (buffer-file-name)))) ?\n
-      ;; "#+SUBTITLE: " ?\n ?\n
-      "#+AUTHOR: " (user-full-name) ?\n
-      "#+EMAIL: " user-mail-address ?\n
-      ?\n
-      "#+DATE: []" ?\n
-      "#+SPDX-License-Identifier: " "GPL-3.0-or-later" ?\n
-      "#+SPDX-FileCopyrightText: " "Copyright " (format-time-string "%Y") " " (user-full-name) " <" user-mail-address ">" ?\n
-      ?\n
-      "#+STARTUP: showeverything inlineimages" ?\n
-      "#+OPTIONS: toc:nil" ?\n
-      "#+OPTIONS: ^:{}" ?\n
-      "#+OPTIONS: num:nil" ?\n
-      ?\n
-      "* " _))
+   (define-auto-insert
+     'org-mode
+     '(nil
+       "#+TITLE: " (capitalize
+                    (replace-regexp-in-string
+                     (rx (1+ (any ?- ?_ ?. ?\s))) "\s"
+                     (file-name-base (buffer-file-name))))
+       ?\n
+       ;; "#+SUBTITLE: " ?\n ?\n
+       "#+AUTHOR: " (user-full-name) ?\n
+       "#+EMAIL: " user-mail-address ?\n
+       ?\n
+       "#+DATE: []" ?\n
+       "#+SPDX-License-Identifier: " "GPL-3.0-or-later" ?\n
+       "#+SPDX-FileCopyrightText: " "Copyright " (format-time-string "%Y") " " (user-full-name) " <" user-mail-address ">" ?\n
+       ?\n
+       "#+STARTUP: showeverything inlineimages" ?\n
+       "#+OPTIONS: toc:nil" ?\n
+       "#+OPTIONS: ^:{}" ?\n
+       "#+OPTIONS: num:nil" ?\n
+       ?\n
+       "* " _))
 
 #+END_SRC
 
