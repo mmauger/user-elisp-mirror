@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Jul 22 19:21:42 EDT 2025>
+#+DATE: <Tue Oct  7 18:24:57 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -148,8 +148,8 @@ dedicated window on demand.
         (widen)
         (goto-char (point-min))
         (line-move 2)
-        (when (re-search-forward (format "\\<%2d\\>" dd) nil t)
-          (set-text-properties (match-beginning 0) (match-end 0)
+        (when (re-search-forward (format "\\(?:^\\|\s\\)\\(%2d\\)\\(?:$\\|\s\\)" dd) nil t)
+          (set-text-properties (match-beginning 1) (match-end 1)
                                '(font-lock-face calendar-today)))
         ;; Add some lines and return it
         (goto-char (point-max))
