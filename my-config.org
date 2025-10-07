@@ -2164,7 +2164,6 @@ Use a posframe if available
     :delight
     :after (which-key posframe)
     :ensure
-    :demand
     :custom
     (which-key-posframe-poshandler my-posframe-poshandler)
     (which-key-posframe-parameters my-posframe-parameters)
@@ -2484,32 +2483,48 @@ simulate the embedded commas.
 #+BEGIN_SRC emacs-lisp
   (use-package prog-mode
     :preface
-    (defvar my-prettify-symbols nil
+    (defvar my-prettify-symbols-by-mode nil
       "List of modes and corresponding `prettify-symbols-alist' entries.")
 
-    (defmacro my-mode-prettify-symbols (mode alist)
-      "Add ALIST items the `my-prettify-symbols' for a MODE."
-      (declare (indent 2))
-      `(push (cons ',mode ',alist) my-prettify-symbols))
+    (defmacro my-mode-prettify-symbols (mode &rest alist)
+      "Add ALIST items the `my-prettify-symbols-by-mode' for a MODE."
+      (declare (indent defun))
+      `(progn (push (cons ',mode ',alist) my-prettify-symbols-by-mode)
+              (when-let* ((hook (intern-soft (format "%s-hook" ',mode))))
+                 (add-hook hook #'my-add-prettify-symbols 90))))
 
     <<emacs-lisp-prettify-symbols>>
     <<python-prettify-symbols>>
 
+    (define-advice prettify-symbols--make-keywords
+        (:around (orig &rest args) my-dummy)
+      (or (apply orig args)
+          (list regexp-unmatchable)))
+
+    (define-advice turn-on-prettify-symbols-mode
+        (:around (orig &rest args) my-force)
+      (unless (local-variable-p 'prettify-symbols-alist)
+        (setq-local prettify-symbols-alist nil))
+      (apply orig args))
+
     (defun my-add-prettify-symbols ()
       "Add `prettify-symbols-alist' for the current `major-mode'."
-      (setq prettify-symbols-alist
-            (seq-uniq
-             (append prettify-symbols-alist
-                     (alist-get 'emacs-lisp-mode my-prettify-symbols)))))
-
-    :init
-    (global-prettify-symbols-mode +1)
+      (setq-local prettify-symbols-alist
+                  (seq-uniq
+                   (append prettify-symbols-alist
+                           (mapcan
+                            (##alist-get %1 my-prettify-symbols-by-mode)
+                            (derived-mode-all-parents major-mode)))))
+      ;; Make sure the mode is re-initialized with new entries
+      (when prettify-symbols-mode
+        (prettify-symbols-mode -1))
+      (prettify-symbols-mode +1))
 
     :custom
     (prettify-symbols-unprettify-at-point 'right-edge)
 
-    :hook
-    ((prog-mode org-src-mode) . my-add-prettify-symbols))
+    :init
+    (global-prettify-symbols-mode +1))
 
 #+END_SRC
 
@@ -2517,14 +2532,13 @@ simulate the embedded commas.
 #+NAME: emacs-lisp-prettify-symbols
 #+BEGIN_SRC emacs-lisp :tangle no
   (my-mode-prettify-symbols emacs-lisp-mode
-      (;; Syntax
-       ("lambda" . ?\N{GREEK SMALL LETTER LAMBDA}) ; λ  #x03bb
-       ("t"      . ?\N{GREEK SMALL LETTER TAU}) ; τ  #x03c4
-       ("nil"    . ?\N{GREEK SMALL LETTER PHI}) ; φ  #x03c6
-       (">="     . ?\N{GREATER THAN OR EQUAL TO}) ; ≥  #x2265
-       ("<="     . ?\N{LESS THAN OR EQUAL TO}) ; ≤  #x2264
-       ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
-       ))
+    ("lambda" . ?\N{GREEK SMALL LETTER LAMBDA}) ; λ  #x03bb
+    ("t"      . ?\N{GREEK SMALL LETTER TAU}) ; τ  #x03c4
+    ("nil"    . ?\N{GREEK SMALL LETTER PHI}) ; φ  #x03c6
+    (">="     . ?\N{GREATER THAN OR EQUAL TO}) ; ≥  #x2265
+    ("<="     . ?\N{LESS THAN OR EQUAL TO}) ; ≤  #x2264
+    ("->"     . ?\N{RIGHT ARROW}) ; →  #x2192
+    )
 
 #+END_SRC
 
@@ -2532,31 +2546,30 @@ simulate the embedded commas.
 #+NAME: python-prettify-symbols
 #+BEGIN_SRC emacs-lisp :tangle no
   (my-mode-prettify-symbols python-mode
-      (;; Syntax
-       ("def" .      ?\N{SCRIPT CAPITAL F}) ; ℱ  #x2131
-       ;; ("not" .      ?\N{HEAVY EXCLAMATION MARK SYMBOL}) ; ❗  #x2757
-       ("not" .      ?\N{NOT SIGN}) ; ¬  #xac
-       ("in" .       ?\N{ELEMENT OF}) ; ∈  #x2208
-       ("not in" .   ?\N{NOT AN ELEMENT OF}) ; ∉  #x2209
-       ("return" .   ?\N{LONG RIGHTWARDS ARROW FROM BAR}) ; ⟼  #x27fc
-       ("yield" .    ?\N{LONG LEFTWARDS ARROW FROM BAR}) ; ⟻  #x27fb
-       ("for" .      ?\N{FOR ALL}) ; ∀  #x2200
-       ;; Base Types
-       ("int" .      ?\N{DOUBLE-STRUCK CAPITAL Z}) ; ℤ  #x2124
-       ("float" .    ?\N{DOUBLE-STRUCK CAPITAL R}) ; ℝ  #x211d
-       ("str" .      ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL S}) ; 𝕊  #x1d54a
-       ("True" .     ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL T}) ; 𝕋  #x1d54b
-       ("False" .    ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL F}) ; 𝔽  #x1d53d
-       ;; Mypy
-       ("Dict" .     ?\N{MATHEMATICAL FRAKTUR CAPITAL D}) ; 𝔇  #x1d507
-       ("List" .     ?\N{SCRIPT CAPITAL L}) ; ℒ  #x2112
-       ("Tuple" .    ?\N{N-ARY CIRCLED TIMES OPERATOR}) ; ⨂  #x2a02
-       ("Set" .      ?\N{OHM SIGN}) ; Ω  #x2126
-       ("Iterable" . ?\N{MATHEMATICAL FRAKTUR CAPITAL G}) ; 𝔊  #x1d50a
-       ("Any" .      ?\N{WHITE QUESTION MARK ORNAMENT}) ; ❔  #x2754
-       ("Union" .    ?\N{N-ARY UNION}) ; ⋃  #x22c3
-       ("->"     .   ?\N{RIGHT ARROW}) ; →  #x2192
-       ))
+    ("def" .      ?\N{SCRIPT CAPITAL F}) ; ℱ  #x2131
+    ;; ("not" .      ?\N{HEAVY EXCLAMATION MARK SYMBOL}) ; ❗ #x2757
+    ("not" .      ?\N{NOT SIGN}) ; ¬  #xac
+    ("in" .       ?\N{ELEMENT OF}) ; ∈  #x2208
+    ("not in" .   ?\N{NOT AN ELEMENT OF}) ; ∉  #x2209
+    ("return" .   ?\N{LONG RIGHTWARDS ARROW FROM BAR}) ; ⟼  #x27fc
+    ("yield" .    ?\N{LONG LEFTWARDS ARROW FROM BAR}) ; ⟻  #x27fb
+    ("for" .      ?\N{FOR ALL}) ; ∀  #x2200
+    ;; Base Types
+    ("int" .      ?\N{DOUBLE-STRUCK CAPITAL Z}) ; ℤ  #x2124
+    ("float" .    ?\N{DOUBLE-STRUCK CAPITAL R}) ; ℝ  #x211d
+    ("str" .      ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL S}) ; 𝕊  #x1d54a
+    ("True" .     ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL T}) ; 𝕋  #x1d54b
+    ("False" .    ?\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL F}) ; 𝔽  #x1d53d
+    ;; Mypy
+    ("Dict" .     ?\N{MATHEMATICAL FRAKTUR CAPITAL D}) ; 𝔇  #x1d507
+    ("List" .     ?\N{SCRIPT CAPITAL L}) ; ℒ  #x2112
+    ("Tuple" .    ?\N{N-ARY CIRCLED TIMES OPERATOR}) ; ⨂  #x2a02
+    ("Set" .      ?\N{OHM SIGN}) ; Ω  #x2126
+    ("Iterable" . ?\N{MATHEMATICAL FRAKTUR CAPITAL G}) ; 𝔊  #x1d50a
+    ("Any" .      ?\N{WHITE QUESTION MARK ORNAMENT}) ; ❔  #x2754
+    ("Union" .    ?\N{N-ARY UNION}) ; ⋃  #x22c3
+    ("->"     .   ?\N{RIGHT ARROW}) ; →  #x2192
+    )
 
 #+END_SRC
 
