@@ -146,7 +146,7 @@ if type -p emacs &>/dev/null; then
     declare -a PKGS
     mapfile -t PKGS < <( find . -maxdepth 1 -type d -exec basename '{}' ';' \
                              | sed -e '/^[.]$/d' \
-			     | grep org-babel-prettify-blocks \
+                             | grep -e XXXX \
                              | sort )
     for P in "${PKGS[@]}"; do
         compile-package "${P}"
