@@ -201,6 +201,70 @@ Indent sections in the Org file based on the outline depth.
 
 #+END_SRC
 
+** Format ~noweb~ references
+Unfortunately there is no hook available to add font-lock settings for
+the fontification buffer. Highlighting ~noweb~ references should
+probably be a built-in org-src feature. It appears that font-lock
+settings are refreshed with every fontification session and thus the
+rules are lost. These rules only apply to the fontification process
+when ~noweb~ references are present. These are not part of the
+underlying language mode and thus shouldn't be permanent.
+
+*** Define a ~<<noweb>>~ references button
+#+BEGIN_SRC emacs-lisp
+  (require 'org-src)
+
+  (defun my-org-src-goto-name (name)
+    "Go to the specified chunk with NAME."
+    (let ((in-src-edit org-src-mode))
+      (when in-src-edit
+        (org-edit-src-exit))
+      (org-babel-goto-named-src-block name)
+      (when in-src-edit
+        (org-edit-src-code))))
+
+  (define-button-type 'my-org-src-goto-name-button
+    :supertype 'help-xref
+    'help-function #'my-org-src-goto-name
+    'help-echo "mouse-2, RET: move to named junk")
+
+#+END_SRC
+
+*** Format the ~<<noweb>>~ references as a button
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-src-match-noweb (limit)
+    "Search for web reference."
+    (re-search-forward (org-babel-noweb-wrap) limit t))
+
+  (defun my-org-src-format-noweb (match)
+    "Font-lock Org-Src web references."
+    (when (or (string-prefix-p " *org-src-fontification:" (buffer-name))
+              (bound-and-true-p org-src-mode))
+      (let* ((props-alist
+              `( (0 . ( font-lock-face
+                                  font-lock-comment-face ))
+                 (1 . ( font-lock-face
+                                  button
+                        button    (t)
+                        category  my-org-src-goto-name-button
+                        help-args (,(match-string-no-properties 1)) )) )
+              )
+             (props (assoc-default match props-alist nil 'default)))
+        (add-text-properties (match-beginning match) (match-end match) props)
+        (or (plist-get props 'font-lock-face) 'default))))
+
+  (defun my-org-src-add-noweb-font-lock ()
+    "Install font-lock rules for org-src web references."
+    (let ((noweb-font-lock '(( my-org-src-match-noweb
+                               (0 (my-org-src-format-noweb 0))
+                               (1 (my-org-src-format-noweb 1) prepend) ))))
+      (when (or (string-prefix-p " *org-src-fontification:" (buffer-name))
+                (bound-and-true-p org-src-mode))
+        (font-lock-add-keywords nil noweb-font-lock t)
+        (font-lock-update))))
+
+  (add-hook 'prog-mode-hook #'my-org-src-add-noweb-font-lock)
+  (add-hook 'text-mode-hook #'my-org-src-add-noweb-font-lock)
 
 #+END_SRC
 
