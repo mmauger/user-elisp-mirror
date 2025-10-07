@@ -160,38 +160,47 @@ Indent sections in the Org file based on the outline depth.
 
 ** Format ~SRC~ block options
 #+BEGIN_SRC emacs-lisp
-  (defun my-org-src-options-prettify ()
-    "Font lock BEGIN_SRC options."
-    (when-let* ((options-char     ?\N{Trigram For Heaven})
-                (options-str      (match-string-no-properties 1))
-  	      (alist            `((,options-str . ,options-char))))
-      (add-text-properties (match-beginning 0) (match-end 0)
-                           (list 'help-echo
-                                 (format "\N{Eyes} my-org-src-options: \`%s\' %c" options-str options-char)))
-      (let ((prettify-symbols--current-symbol-bounds nil)
-            (prettify-symbols-compose-predicate
-  	   (lambda (start end match)
-               (and (string= match options-str)
-                    (string= (buffer-substring-no-properties start end) match)))))
-        (prettify-symbols--compose-symbol alist))))
+  (defvar my-org-src-options-char ?\N{Trigram For Heaven}
+    "Character to be displayed in place of Org-Src options.")
 
-  (defun my-org-match-begin-src (limit)
-    "Font lock matcher for case insensitive #+BEGIN_SRC."
+  (defun my-org-src-prettify-options ()
+    "Font lock BEGIN_SRC options."
+    (when-let* ((options-b      (match-beginning 1))
+                (options-e      (match-end 1))
+                (options-buf    (car (last (match-data 0))))
+                (options-str    (match-string-no-properties 1)))
+      (add-text-properties options-b options-e
+                           `( help-echo ,(format "\N{Eyes} my-org-src-options: \`%s\' %c"
+                                                 options-str my-org-src-options-char) ))
+      (let ((generated-md (list options-b options-e options-buf))
+            (prettify-symbols-compose-predicate (lambda (_s _e _m) t)))
+        ;;      (lambda (start end match)
+        ;;        (and (string= match options-str)
+        ;;             (string= (buffer-substring-no-properties start end) match)))))
+        (set-match-data generated-md)
+        (prettify-symbols--compose-symbol
+         `((,options-str . ,my-org-src-options-char))))))
+
+  (defun my-org-src-match-options (limit)
+    "Font lock matcher for case-insensitive #+BEGIN_SRC."
     (let ((case-fold-search t)
           (begin-src (rx line-start (* space) "#+begin_src" (+ space) (+ (not space)) (* space)
                          (group ":" (* nonl)) line-end)))
       (re-search-forward begin-src limit t)))
 
-  (defun my-org-add-src-options ()
+  (defun my-org-src-add-options-font-lock ()
     "Add hamburger menu to BEGIN_SRC blocks if there are options."
-    (when (bound-and-true-p org-modern-mode)
-      (font-lock-add-keywords
-       nil
-       ;; '((my-org-match-begin-src 1 (my-org-src-options-prettify))) )
-       '((my-org-match-begin-src 1 modus-themes-search-rx-group-1 prepend)) )
+    (when (derived-mode-p 'org-mode)
+      (let ((org-src-font-lock
+             '(( my-org-src-match-options
+                 (1 (my-org-src-prettify-options) append) ))))
+        (font-lock-add-keywords nil org-src-font-lock t))
       (font-lock-update)))
 
-  (add-hook 'org-mode-hook #'my-org-add-src-options)
+  (add-hook 'org-mode-hook  #'my-org-src-add-options-font-lock)
+
+#+END_SRC
+
 
 #+END_SRC
 
