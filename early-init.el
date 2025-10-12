@@ -47,22 +47,26 @@
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Watch configuration changes of variable
 
-(when-let* ((my-emacs-watch (getenv "MY_EMACS_WATCH")))
-  (unless (and (intern-soft my-emacs-watch)
-               (boundp my-emacs-watch))
-    (let ((source-file (symbol-file (intern my-emacs-watch) 'defvar)))
+(when-let* ((my-emacs-watch (getenv "MY_EMACS_WATCH"))
+            (watch-var      (intern-soft my-emacs-watch)))
+  (unless (and watch-var
+               (boundp watch-var))
+    (let ((source-file (symbol-file watch-var 'defvar)))
       (if source-file
           (load-file source-file)
-        (message "\N{Eyeglasses} Watch cannot find `%s'" my-emacs-watch))))
-  (unless (and (intern-soft my-emacs-watch)
-               (boundp my-emacs-watch))
+        (message "\N{Eyeglasses} Watch cannot find `%s'" my-emacs-watch)))
+    (setq watch-var (intern-soft my-emacs-watch)))
+  (when watch-var
     (require 'backtrace)
-    (add-variable-watcher my-emacs-watch
-		          (lambda (symbol newval operation where)
-			           (message "\N{Eyeglasses} %S %S %S %S" symbol newval operation where)
+    (message "\N{Eyeglasses} Watching %s" watch-var)
+    (add-variable-watcher watch-var
+                          (lambda (symbol newval operation where)
+                            (message "\N{Eyeglasses} %S %S %S %S" symbol newval operation where)
                             (mapc
                              (apply-partially #'message "\N{Eyeglasses} > %s")
-                             (string-lines (backtrace-to-string)))))))
+                             (cddr
+                              (cddr
+                               (string-lines (backtrace-to-string)))))))))
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Hide frames until they are setup
