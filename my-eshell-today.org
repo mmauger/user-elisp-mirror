@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Oct  7 18:24:57 EDT 2025>
+#+DATE: <Sat Oct 11 21:00:26 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -34,7 +34,7 @@ tidal chart.
 
 #+END_SRC
 
-Get my library functions loaded
+Get library functions and packages loaded
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-lib)
 
@@ -43,8 +43,12 @@ Get my library functions loaded
   (require 'solar)
   (require 'rx)
 
-  (use-package gnuplot            :ensure :demand)                   ; `gnuplot.el' is replacement for `gnuplot-mode.el'
-  (use-package graphviz-dot-mode  :ensure :demand)
+  (use-package gnuplot  ; `gnuplot.el' is replacement for `gnuplot-mode.el'
+    :ensure
+    :demand)
+  (use-package graphviz-dot-mode
+    :ensure
+    :demand)
   (defvar font-lock-reference-face 'font-lock-reference-face)
 
   ;; Create folder for our generated graphic files
@@ -115,15 +119,18 @@ dedicated window on demand.
   (defun my-today ()
     "Switch to a *Today* buffer with the today contents."
     (interactive)
-    (let ((buf (get-buffer-create "*Today*")))
+    (let ((yank-excluded-properties nil)
+          (yank-handled-properties nil)
+          (buf (get-buffer-create "*Today*")))
       (with-current-buffer buf
         (read-only-mode -1)
-        (delete-region (point-min) (point-max))
+        (erase-buffer)
+        (font-lock-mode +1)
         (insert (my-eshell-today))
         (goto-char (point-max))
         (shrink-window-if-larger-than-buffer)
         (goto-char (point-min))
-        (font-lock-mode +1)
+        (font-lock-ensure)
         (read-only-mode +1))
       (display-buffer buf #'display-buffer-pop-up-window)
       buf))
@@ -149,7 +156,7 @@ dedicated window on demand.
         (goto-char (point-min))
         (line-move 2)
         (when (re-search-forward (format "\\(?:^\\|\s\\)\\(%2d\\)\\(?:$\\|\s\\)" dd) nil t)
-          (set-text-properties (match-beginning 1) (match-end 1)
+          (add-text-properties (match-beginning 1) (match-end 1)
                                '(font-lock-face calendar-today)))
         ;; Add some lines and return it
         (goto-char (point-max))
@@ -842,7 +849,7 @@ Once we have the data, format it for the diagram.
            (yyyy   (nth 2 date))
            (date-str (format "%04d-%02d-%02d" yyyy mm dd)))
       (cl-flet ((time-display (s l)
-                  (center-string (propertize s 'face '(:underline t)) l))
+                  (center-string (propertize s 'font-lock-face '(:underline t)) l))
                 (separator (ind type &optional rev)
                   (let ((str (pcase type
                                ("H" (if rev "\\" "/"))
@@ -852,7 +859,7 @@ Once we have the data, format it for the diagram.
                         (center-string
                          (if (member type '("H" "L"))
                              str
-                           (propertize str 'face '(:foreground "grey50")))
+                           (propertize str 'font-lock-face '(:foreground "grey50")))
                          3)
                       str))))
         (let-alist tide-data
