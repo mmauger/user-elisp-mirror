@@ -2985,8 +2985,8 @@ Enable use of =emacsclient= with this Emacs instance.
 #+BEGIN_SRC emacs-lisp
   (defun my-server-mode ()
     "Enable `server-mode' if not already active."
-    (unless server-mode
-      (server-start)))
+    (unless (daemonp)
+      (server-start t)))
 
   (add-hook 'after-init-hook #'my-server-mode)
 
