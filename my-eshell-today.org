@@ -58,10 +58,10 @@ Get library functions and packages loaded
 
 Display a summary of what's going on
 #+BEGIN_SRC emacs-lisp
-  (defun =calendar (date))
-  (defun =diary (date))
-  (defun =weather (date))
-  (defun =tides (date name station-id))
+  (defun tod/calendar (date))
+  (defun tod/diary (date))
+  (defun tod/weather (date))
+  (defun tod/tides (date name station-id))
 
   (defun my-eshell-today ()
     "Display the month and diary entries."
@@ -82,32 +82,33 @@ Display a summary of what's going on
         ;; (working around buffer confusion (Bug? in `with-temp-buffer'?))
         ;; don't use `with-temp-buffer' in an `insert' parameter.
         ;; Originally this was:
-        ;;     (insert (=calendar today))
+        ;;     (insert (tod/calendar today))
         ;; And the buffer for the insert was the eshell buffer and
         ;; the Sunrise/Sunset line was overwritten
         (let* ((buf (current-buffer))
-               (cal (=calendar today)))
+               (cal (tod/calendar today)))
           (set-buffer buf)
           (insert cal))
         ;; Add the diary
         (goto-char top-of-cal)
         (move-end-of-line 1)
-        (insert "      ")
-        (insert-rectangle-text (=diary today))
+        (insert "\s\s\s\s\s\s")
+        (insert-rectangle-text (tod/diary today))
         (delete-trailing-whitespace)
         ;; Add current weather
         (goto-char (point-max))
         (when have-location
-          (insert ?\n (=weather today))
+          (insert ?\n (tod/weather today))
           ;; Add the tides (if available)
           (when my-location-noaa-station
             (let ((sta-id   (car my-location-noaa-station))
                   (sta-name (cdr my-location-noaa-station)))
               (goto-char (point-max))
-              (insert (=tides today sta-name sta-id)))))
+              (insert (tod/tides today sta-name sta-id)))))
         ;; Wrap it up
         (goto-char (point-max))
         (insert ?\n (my-eshell--divider))
+        ;; (font-lock-ensure)
         (buffer-string))))
 
 #+END_SRC
@@ -143,7 +144,7 @@ dedicated window on demand.
   (set-face-attribute 'calendar-today nil
                       :inverse-video t)
 
-  (defun =calendar (date)
+  (defun tod/calendar (date)
     "Display the month of DATE."
     (let ((mm     (nth 0 date))
           (dd     (nth 1 date))
@@ -171,7 +172,7 @@ Get the Lunar phase
 #+BEGIN_SRC emacs-lisp
   (require 'lunar)
 
-  (defun =lunar-cycle (date)
+  (defun tod/-lunar-cycle (date)
     "Return string describing the lunar cycle of DATE or nil."
     (when-let* ((mm    (nth 0 date))
                 (dd    (nth 1 date))
@@ -196,31 +197,43 @@ Get the Lunar phase
 Display the diary entry. Actually display two days so we can
 anticipate life…
 #+BEGIN_SRC emacs-lisp
-  (defvar =diary-buffer nil
+  (defvar tod/-diary-buffer nil
     "Buffer to hold diary display.")
 
-  (defun =diary (date)
+  (defun tod/diary (date)
     "Generate listing of diary entries for DATE."
     (let ((mm     (nth 0 date))
           (dd     (nth 1 date))
           (yyyy   (nth 2 date)))
       (with-temp-buffer
-        (setq =diary-buffer (current-buffer))
+        (font-lock-mode +1)
+        (setq tod/-diary-buffer (current-buffer))
         (let ((original-date date)
               (diary-show-holidays-flag t)
               (diary-list-include-blanks t)
-              (diary-display-function #'=display-diary))
+              (diary-display-function #'tod/-display-diary))
           (diary-list-entries original-date 2))
-        (setq =diary-buffer nil)
+        (setq tod/-diary-buffer nil)
+        (font-lock-ensure)
         (buffer-string))))
 
+  <<display-diary>>
+
+#+END_SRC
+
+** Display the diary
+Generate a list of diary entries and format them into the current
+buffer.
+
+#+NAME: display-diary
+#+BEGIN_SRC emacs-lisp :tangle no
   <<diary-format-time>>
 
-  (defun =display-diary ()
+  (defun tod/-display-diary ()
     "Prepare a diary buffer with relevant entries in a fancy, noneditable form.
-  Based on `diary-fancy-display'."
+    Based on `diary-fancy-display'."
     (unless (car (diary-display-no-entries)) ; no entries
-      (with-current-buffer =diary-buffer
+      (with-current-buffer tod/-diary-buffer
         (let ((date (list 0 0 0))
               (nentries nil)
               holiday-list cc)
@@ -234,7 +247,7 @@ anticipate life…
               (setq date (car entry)
                     nentries 0
                     holiday-list (calendar-check-holidays date))
-              (when-let* ((lunar (=lunar-cycle date)))
+              (when-let* ((lunar (tod/-lunar-cycle date)))
                 (if holiday-list
                     (let ((first-holiday (pop holiday-list)))
                       (push (concat lunar " " first-holiday) holiday-list))
@@ -252,9 +265,9 @@ anticipate life…
             ;; Display the diary entry
             (let ((this-entry (nth 1 entry)))
               (unless (string-empty-p this-entry)
-                ;; (insert (=diary-format-time this-entry) ?\n)
+                ;; (insert (tod/-diary-format-time this-entry) ?\n)
                 (insert this-entry ?\n)
-                (cl-incf nentries))))
+                (incf nentries))))
           (when nentries
             (when (zerop nentries)
               (insert (propertize "(nothing scheduled)"
@@ -263,15 +276,16 @@ anticipate life…
 
 #+END_SRC
 
+** Dairy Format Time
 Within each entry there are one or two time fields that should be
 reformatted into the format configured by
 =calendar-time-display-form=.
 
 #+NAME: diary-format-time
-#+BEGIN_SRC emacs-lisp
+#+BEGIN_SRC emacs-lisp :tangle no
   (defvar diary-modify-entry-list-string-function)
 
-  (defun =diary-format-entry (entry)
+  (defun tod/-diary-format-entry (entry)
     "Format ENTRY to use the time format in `calendar-time-display-form'."
     (cl-flet ((display-time (tm)
                 (let* ((hhmm (diary-entry-time tm))
@@ -294,11 +308,11 @@ reformatted into the format configured by
             (concat (propertize (concat (display-time stime)
                                         (when etime
                                           (concat "-" (display-time etime))))
-                                'face 'diary-time)
+                                'font-lock-face 'diary-time)
                     " " desc))
         entry)))
 
-  (setq diary-modify-entry-list-string-function #'=diary-format-entry)
+  (setq diary-modify-entry-list-string-function #'tod/-diary-format-entry)
 
 #+END_SRC
 
@@ -416,14 +430,14 @@ There are two sets of data that must be assembled as part of this:
     <<weather-format-text>>
     <<weather-format-graphviz>>
 
-    (defun =weather (date)
+    (defun tod/weather (date)
       "Format weather conditions for DATE."
-      (let ((data  (=weather-data date))
+      (let ((data  (tod/-weather-data date))
             (chart (if (and (display-images-p)
                             (image-type-available-p 'png)
                             (executable-find graphviz-dot-dot-program))
-                       #'=weather-format-graphviz
-                     #'=weather-format-text)))
+                       #'tod/-weather-format-graphviz
+                     #'tod/-weather-format-text)))
         (funcall chart date data)))
 
 #+END_SRC
@@ -437,14 +451,14 @@ then appended and returned.
   <<weather-get-weather-data>>
   <<weather-get-uv-data>>
 
-  (defun =weather-data (date)
+  (defun tod/-weather-data (date)
     "Fetch weather and UV data for DATE.
   The APIs does not easily permit fetching and arbitrary date's data, thus
   we fetch the latest data and discard it if it does not match the date
   requested."
     (append
-     (=get-weather-data date)
-     (=get-uv-data date)))
+     (tod/-get-weather-data date)
+     (tod/-get-uv-data date)))
 
 #+END_SRC
 
@@ -457,7 +471,7 @@ then fetching the most recent forecast and observations.
 #+BEGIN_SRC emacs-lisp :tangle no
   <<weather-temperature-color>>
 
-  (defun =get-weather-data (date)
+  (defun tod/-get-weather-data (date)
     "Fetch weather information localy on DATE.
   Use the current longitude and latitude to locate the closest weather
   monitoring station and then query the station for it's latest
@@ -517,7 +531,7 @@ then fetching the most recent forecast and observations.
                              .icon))
                     :temperature-c (as-celsius .temperature)
                     :temperature-f (as-fahrenheit .temperature)
-                    :temperature-color (=temperature-color
+                    :temperature-color (tod/-temperature-color
                                         (as-fahrenheit .temperature))
                     :wind-chill-c (as-celsius .windChill)
                     :wind-chill-f (as-fahrenheit .windChill)
@@ -535,7 +549,7 @@ those on the website.
 
 #+NAME: weather-temperature-color
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =temperature-color (temp-f)
+  (defun tod/-temperature-color (temp-f)
     "Background color to be applicable to TEMP-F."
     (let ((temp/10 (floor (/ (or temp-f -100) 10))))
       (pcase temp/10
@@ -558,7 +572,7 @@ is an "UV Alert" issued (what "UV Alert" means we do not yet know).
 #+BEGIN_SRC emacs-lisp :tangle no
   <<weather-uv-color>>
 
-  (defun =get-uv-data (date)
+  (defun tod/-get-uv-data (date)
     "Return UV Index for DATE (assumed to be today)."
     (let* ((uvi (my-fetch-json
                  (concat "https://data.epa.gov/efservice/getEnvirofactsUVDAILY/"
@@ -583,7 +597,7 @@ is an "UV Alert" issued (what "UV Alert" means we do not yet know).
                           (list
                            :uv-index uv-index
                            :uv-alert (string-to-number .UV_ALERT)
-                           :uv-color (=uv-color uv-index))
+                           :uv-color (tod/-uv-color uv-index))
                         ;; (message "my-eshell-today--get-uv-data: UV Index data for %S is not available; got %s" date .DATE)
                         nil)))
                 (message "my-eshell-today--get-uv-data: %s" (cdar uvi)))
@@ -600,7 +614,7 @@ exactly.
 
 #+NAME: weather-uv-color
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =uv-color (uvi)
+  (defun tod/-uv-color (uvi)
     "Background color applicable to UV Index (UVI)."
     (pcase uvi
       ((pred (lambda (n) (<= 0 uvi 13)))
@@ -616,7 +630,7 @@ exactly.
 
 #+NAME: weather-format-text
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =weather-format-text (date weather-data)
+  (defun tod/-weather-format-text (date weather-data)
     "Display weather for DATE as text."
     (let (;; display attributes for inclusion in graphics
           (fg        (face-attribute 'default :foreground nil t))
@@ -653,7 +667,7 @@ exactly.
 #+BEGIN_SRC emacs-lisp :tangle no
   <<weather-icon-file>>
 
-  (defun =weather-format-graphviz (date weather-data)
+  (defun tod/-weather-format-graphviz (date weather-data)
     "Display weather for DATE as a graphic."
     (let (;; display attributes for inclusion in graphics
           (fg        (face-attribute 'default :foreground nil t))
@@ -679,7 +693,7 @@ exactly.
                     " <table border='0' cellspacing='0' cellpadding='1'>\n"
                     " <tr><td rowspan='2' align='center'>"
                     (if (w :icon)
-                        (concat "<img src='" (=weather-icon-file (w :icon)) "'/>")
+                        (concat "<img src='" (tod/-weather-icon-file (w :icon)) "'/>")
                       "")
                     "</td>\n"
                     " <td bgcolor='" (w :temperature-color bg) "' align='center'><font point-size='36'><b>"
@@ -724,7 +738,7 @@ exactly.
                 (goto-char (point-max))
                 (buffer-string))
             ;; fallback on text display if there are GV problems
-            (=weather-format-text date weather-data))))))
+            (tod/-weather-format-text date weather-data))))))
 
 #+END_SRC
 
@@ -734,8 +748,8 @@ it hasn't been previously downloaded. Once downloaded, this function
 returns the local file name containing the image.
 
 #+NAME: weather-icon-file
-#+BEGIN_SRC emacs-lisp
-  (defun =weather-icon-file (icon-url)
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun tod/-weather-icon-file (icon-url)
     "Return the name of a local copy of the icon file.
   Fetch the file from ICON-URL if it hasn't already been."
     (when-let* ((icon-seg (string-split icon-url "/"))
@@ -767,15 +781,15 @@ demonstrate the tides.
   <<tides-format-text>>
   <<tides-format-graphical>>
 
-  (defun =tides (date name station-id)
+  (defun tod/tides (date name station-id)
     "Format tide predictions for DATE from NOAA at STATION."
-    (let ((tide-data (=tides-data date station-id))
-          (uv-data   (=tides-uv-data date))
+    (let ((tide-data (tod/-tides-data date station-id))
+          (uv-data   (tod/-tides-uv-data date))
           (chart (if (and (display-images-p)
                           (image-type-available-p 'svg)
                           (executable-find gnuplot-program))
-                     #'=tides-format-gnuplot
-                   #'=tides-format-text)))
+                     #'tod/-tides-format-gnuplot
+                   #'tod/-tides-format-text)))
       (funcall chart date name station-id tide-data uv-data)))
 
 #+END_SRC
@@ -787,7 +801,7 @@ either side of the desired day to catch the trend leading in and out
 of the day to be shown.
 #+NAME: tides-data
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =tides-data (date station-id)
+  (defun tod/-tides-data (date station-id)
     "Get tide predictions for DATE from NOAA at STATION."
     (let* ((yester (calendar-gregorian-from-absolute
                      (+ (calendar-absolute-from-gregorian date) -1)))
@@ -816,7 +830,7 @@ location data. We get the UV Index and a UV Alert flag.
 
 #+NAME: tides-uv-data
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =tides-uv-data (date)
+  (defun tod/-tides-uv-data (date)
     "Return UV Index for DATE (assumed to be today)."
     (cl-flet ((make-hh:mm (hh-pp)
                 (let* ((hh (string-to-number (substring hh-pp 1 3)))
@@ -861,12 +875,12 @@ location data. We get the UV Index and a UV Alert flag.
 Once we have the data, format it for the diagram.
 
 #+NAME: tides-format-text
-#+BEGIN_SRC emacs-lisp :tangle-no
-  (defface =tide-heading
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defface tod/-tide-heading
     '((t ( :inherit (diary) )))
     "Tide Chart Heading.")
 
-  (defun =tides-format-text (date name station-id tide-data uv-data)
+  (defun tod/-tides-format-text (date name station-id tide-data uv-data)
     "Render DATA from DATE for NAME as text."
     (let* ((mm     (nth 0 date))
            (dd     (nth 1 date))
@@ -987,7 +1001,7 @@ GnuPlot and then generate the graphics.
   <<tides-plot-tide-data>>
   <<tides-plot-uv-data>>
 
-  (defun =tides-format-gnuplot (date name station-id tide-data uv-data)
+  (defun tod/-tides-format-gnuplot (date name station-id tide-data uv-data)
     "Render DATA from DATE for NAME as an GnuPlot image."
     (let* ((mm        (nth 0 date))
            (dd        (nth 1 date))
@@ -997,7 +1011,7 @@ GnuPlot and then generate the graphics.
            (bg        (face-attribute 'default :background nil t))
            (hfg       (face-attribute 'diary :foreground nil t))
            (ffam      (my-variable-font-family))  ;; (face-attribute 'diary :family nil t))
-           (uvfg      (=uv-color (apply #'max
+           (uvfg      (tod/-uv-color (apply #'max
                                                         (or (mapcar (lambda (uv)
                                                                       (plist-get uv :uv-index))
                                                                     uv-data)
@@ -1008,7 +1022,7 @@ GnuPlot and then generate the graphics.
                        (format "today/tides-%04d-%02d-%02d-%d.svg" yyyy mm dd station-id)
                        my-init-dir-name)))
       ;; Generate graphics
-      (let ((tides (=tides-clean-data tide-data)))
+      (let ((tides (tod/-tides-clean-data tide-data)))
         (with-temp-file script
           (insert "set terminal svg enhanced font '" ffam ",11' background '" bg "' size 350,150\n"
                   "set output '" plot "'\n"
@@ -1021,9 +1035,9 @@ GnuPlot and then generate the graphics.
                   "set tics scale 0\n"
                   "set border 0\n"
                   "set y2range [0:11]\n"
-                  (=sunrise-sunset-gnuplot date ffam)
-                  (=tides-plot-tide-gnuplot date tides)
-                  (=tides-plot-uv-gnuplot date uv-data)
+                  (tod/-sunrise-sunset-gnuplot date ffam)
+                  (tod/-tides-plot-tide-gnuplot date tides)
+                  (tod/-tides-plot-uv-gnuplot date uv-data)
                   "plot $UV    using 1:2 smooth csplines axes x1y2 linecolor rgb '" uvfg "' notitle \\\n"
                   "   , ''     using 1:3:3 with labels center textcolor rgb '" fg "' font '" ffam ",8' notitle \\\n"
                   "   , $TIDES using 1:2 smooth csplines linecolor rgb '" hfg "' notitle \\\n"
@@ -1037,7 +1051,7 @@ GnuPlot and then generate the graphics.
             (insert "\n")
             (buffer-string))
         ;; fallback on text display if there are GV problems
-        (=tides-format-text date name station-id tide-data uv-data))))
+        (tod/-tides-format-text date name station-id tide-data uv-data))))
 
 #+END_SRC
 
@@ -1058,7 +1072,7 @@ the tide is a High  or Low tide.
     "Transformed tide data to simplify usage."
     type date-str time12-str time24-str height)
 
-  (defun =tides-clean-data (data)
+  (defun tod/-tides-clean-data (data)
       "Organize DATA so that it is easier to use."
       (let* ((tide-data nil))
         (let-alist data
@@ -1083,14 +1097,14 @@ saving time.
 
 #+NAME: tides-sunrise-sunset
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =sunrise nil
+  (defun tod/-sunrise nil
     "Date and time of sunrise today.")
-  (defun =sunset nil
+  (defun tod/-sunset nil
     "Date and time of sunset today.")
-  (defun =midday nil
+  (defun tod/-midday nil
     "Date and time of local noon today.")
 
-  (defun =sunrise-sunset-gnuplot (date ffam)
+  (defun tod/-sunrise-sunset-gnuplot (date ffam)
     "Generate vertical lines to represent sun rise and sunset on DATE."
     (cl-flet ((to-hh:mm (hours &optional fmt)
                 (let ((calendar-time-display-form (or fmt '(24-hours ":" minutes))))
@@ -1107,9 +1121,9 @@ saving time.
              (midday     (concat dt-str "T" (to-hh:mm mid-data)))
 
              (mid-label  (to-hh:mm mid-data '(12-hours ":" minutes am-pm))))
-        (setq =sunrise sunrise
-              =sunset  sunset
-              =midday  midday)
+        (setq tod/-sunrise sunrise
+              tod/-sunset  sunset
+              tod/-midday  midday)
       (apply
        #'concat
        (append
@@ -1151,7 +1165,7 @@ of interest and only label the the tide times.
 
 #+NAME: tides-plot-tide-data
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =tides-plot-tide-gnuplot (date tide-data)
+  (defun tod/-tides-plot-tide-gnuplot (date tide-data)
     "Configure plot using TIDE-DATA for DATE."
     (let* ((tomorrow (calendar-gregorian-from-absolute
                       (+ (calendar-absolute-from-gregorian date) 1)))
@@ -1180,13 +1194,13 @@ of interest and only label the the tide times.
 
 #+NAME: tides-plot-uv-data
 #+BEGIN_SRC emacs-lisp :tangle no
-  (defun =tides-plot-uv-gnuplot (date uv-data)
+  (defun tod/-tides-plot-uv-gnuplot (date uv-data)
     "Configure plot using UV-DATA for DATE."
     (let* ((tomorrow (calendar-gregorian-from-absolute
                       (+ (calendar-absolute-from-gregorian date) 1)))
            (dt-str   (apply #'format "%3$04d-%1$02d-%2$02d" date))
            (tw-str   (apply #'format "%3$04d-%1$02d-%2$02d" tomorrow))
-           (midday   (date-to-time =midday))
+           (midday   (date-to-time tod/-midday))
            data-lines)
       (concat "set y2range [-1:12]\n"
               "$UV << EOD\n"
@@ -1213,7 +1227,7 @@ of interest and only label the the tide times.
   ;;; <<base-name()>>.el ends here
 
   ;; Local Variables:
-  ;; read-symbol-shorthands: (("-" . "my-eshell-today-") ("=" . "my-eshell-today--"))
+  ;; read-symbol-shorthands: (("tod/" . "my-eshell-today-"))
   ;; End:
 #+END_SRC
 
