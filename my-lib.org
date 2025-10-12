@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Jul 22 19:27:25 EDT 2025>
+#+DATE: <Sat Oct 11 20:29:16 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -64,17 +64,23 @@ This function sorts lists of strings and treats ~nil~ as empty strings.
     `(progn
        (with-temp-buffer
          (insert ,@body-text)
-         (goto-char (point-min))
-         (rectangle-mark-mode +1)
-         (move-end-of-line +1)
-         (let (pt)
-           (while (not (eq pt (point)))
-             (setq pt (point))
-             (rectangle-next-line +1)
-             (move-end-of-line +1)))
-         (rectangle-next-line -1)
-         (kill-rectangle (point-min) (point)))
-       (yank-rectangle)))
+         (let ((inhibit-point-motion-hooks t)
+               (line (point-min))
+               (maxlen 0)
+               (len 0))
+           (while line
+             (goto-char line)
+             (setq len (- (pos-eol) (pos-bol)))
+             (when (> len maxlen)
+               (setq maxlen len))
+             (setq line (when (zerop (forward-line 1))
+                          (point))))
+           (goto-char (point-max))
+           (insert (make-string (- maxlen (- (pos-eol) (pos-bol))) ?\s)))
+         (kill-rectangle (point-min) (point-max) t))
+       (let ((yank-excluded-properties nil)
+             (yank-handled-properties nil))
+         (yank-rectangle))))
 
 #+END_SRC
 
