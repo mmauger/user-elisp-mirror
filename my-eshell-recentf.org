@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Recentf
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Oct  6 23:35:04 EDT 2025>
+#+DATE: <Thu Oct  9 16:22:00 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -97,6 +97,7 @@ format:
                     (dir  (file-name-directory f))
                     (tmp  (string-prefix-p temporary-file-directory f))
                     (lnk  (file-symlink-p f))
+                    (cfg  (string-prefix-p user-emacs-directory f))
                     (nam  (file-name-nondirectory f))
                     (prj  (unless (string= (abbreviate-file-name dir) "~/")
                             (let ((subgit (file-name-concat dir ".git")))
@@ -114,9 +115,14 @@ format:
                (cond
                 (tmp nil)
                 (lnk nil)
+                (cfg nil)
 
                 (rem
-                 (list "3" "Remote" rem (file-remote-p f 'localname) f))
+                 (list "3"
+                       "Remote"
+                       rem
+                       (file-remote-p f 'localname)
+                       f))
 
                 (prj
                  (list "1"
