@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Oct  7 16:33:22 EDT 2025>
+#+DATE: <Sat Oct 11 21:04:52 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -914,8 +914,6 @@ created my own version that does the following:
        (lambda (spec) (derived-mode-p (car spec)))
        my-cleanup-special-modes))
 
-    (require 'bookmark)  ;; defmacro `with-buffer-modified-unmodified'
-
     (defun my-protect-special-trailing-whitespace (protect)
       "Replace the buffer's trailing whitespace iff PROTECT is set, otherwise undo it.
 
@@ -934,7 +932,7 @@ created my own version that does the following:
                   (to-str   (if protect
                                 (propertize two-str 'face 'escape-glyph)
                               one-str)))
-        (with-buffer-modified-unmodified
+        (with-silent-modifications
          (save-mark-and-excursion
            (save-restriction
              (widen)
@@ -1229,22 +1227,20 @@ Locate files that you have touched recently.
     :preface
     (defvar my-recentf-loaded-file-list nil
       "Files that were loaded into the `recentf-list'")
-    (defvar my-recentf-load-modtime nil
+    (defvar my-recentf-load-time nil
       "When were files loaded into the `recentf-list'")
 
     (define-advice recentf-load-list
         (:around (orig &rest args) cache-load)
       (prog1
           (apply orig args)
-        (setq my-recentf-loaded-file-list
-              (mapcar #'abbreviate-file-name recentf-list)
-              my-recentf-load-modtime
-              (file-attribute-modification-time (file-attributes recentf-save-file)))))
+        (setq my-recentf-loaded-file-list   (mapcar #'abbreviate-file-name recentf-list)
+              my-recentf-load-time          (current-time))))
 
     (defun my-keep-newly-saved-files (file)
       "Keep FILE if was previously loaded or recently saved."
       (or (member (abbreviate-file-name file) my-recentf-loaded-file-list)
-          (time-less-p my-recentf-load-modtime
+          (time-less-p my-recentf-load-time
                        (file-attribute-modification-time (file-attributes file)))))
 
     (defun my-find-recentf-files (fname)
@@ -1265,7 +1261,6 @@ Locate files that you have touched recently.
                            (vertico-sort-function nil))
                        (completing-read "Recent file name: " flist nil nil))))
          (list (alist-get entry flist nil nil #'string-equal))))
-
       (when fname
         (find-file fname)))
 
@@ -1276,17 +1271,22 @@ Locate files that you have touched recently.
     (recentf-mode +1)
 
     :config
+    (require 'xdg)
     (add-to-list 'recentf-keep #'my-keep-newly-saved-files)
-    (let ((rf-init-dir-name  (recentf-apply-filename-handlers my-init-dir-name))
-          (rf-user-emacs-dir (recentf-apply-filename-handlers user-emacs-directory))
-          (rf-cache-home     (and (fboundp 'xdg-cache-home)
-                                  (recentf-apply-filename-handlers (xdg-cache-home)))))
+    (let ((init-dir-name  (recentf-expand-file-name my-init-dir-name))
+          (user-emacs-dir (recentf-expand-file-name user-emacs-directory))
+          (cache-home     (recentf-expand-file-name (xdg-cache-home)))
+          (config-emacs   (recentf-expand-file-name (file-name-concat (xdg-config-home) "emacs"))))
       (mapc (apply-partially #'add-to-list 'recentf-exclude)
-            (list (rx bos (literal rf-init-dir-name) "/my-" (0+ nonl) ".el" eos)
-                  (rx bos (literal rf-user-emacs-dir) "/")
-                  (when rf-cache-home (rx bos (literal rf-cache-home) "/"))
+            (list (rx bos (literal init-dir-name) "/my-" (0+ nonl) ".el" eos)
+                  (rx bos (literal user-emacs-dir))
+                  (rx bos (literal temporary-file-directory))
+                  (rx bos (literal cache-home) "/")
+                  (rx bos (literal config-emacs) "/")
                   (rx bos "/usr/share/")
-                  ))))
+                  #'file-symlink-p
+                  )))
+    )
 
 #+END_SRC
 
