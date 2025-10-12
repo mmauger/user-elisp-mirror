@@ -2025,40 +2025,39 @@ makes LSP packages available on demand.
 *** Zone
 #+BEGIN_SRC emacs-lisp
   (use-package zone
-    ;; :preface
-    ;; (defun my-around-advice-zone-call (orig-func &rest args)
-    ;;   "Treat zoning (call to ORIG-FUNC with ARGS) as a pomodoro break."
-    ;;   (if (not (featurep 'pomo-cat))
-    ;;       (apply orig-func args)
-    ;;     (unless pomo-cat--in-break
-    ;;       (cancel-timer pomo-cat--timer))
-    ;;     (let ((zone-response (apply orig-func args)))
-    ;;       ;; Is the break over?
-    ;;       (if (and pomo-cat--in-break
-    ;;                (time-less-p (timer--time pomo-cat--timer) (current-time)))
-    ;;           (pomo-cat--start-work)
-    ;;         (pomo-cat--start-break))
-    ;;       zone-response)))
     :commands zone-when-idle
     :init
-    ;; (advice-add #'zone-call :around #'my-around-advice-zone-call)
-    (zone-when-idle (* 10 60)))
+    (zone-when-idle (* 10 60))
+    :config
+    (require 'my-zone)
+    )
 
   (use-package zone-rainbow
     :after zone
-    :vc ( :url "https://github.com/kawabata/zone-rainbow" )
+    :vc ( :url "https://github.com/kawabata/zone-rainbow" :rev :newest )
     :init
-    (setq zone-programs (vconcat zone-programs (vector 'zone-pgm-rainbow))))
+    (setq zone-programs (apply #'vector
+                               (seq-uniq
+                                (seq-concatenate 'list
+                                 ;; (seq-filter
+                                 ;;  (lambda (zp)
+                                 ;;    (not (string-match-p "rotate" (symbol-name zp))))
+                                 ;;  zone-programs)
+                                 zone-programs
+                                 '(zone-pgm-rainbow)))))
+    )
 
 #+END_SRC
 
-#+BEGIN_SRC emacs-lisp
-  (define-advice zone (:around (orig &rest args))
-    (let ((winconf (current-window-configuration)))
-      (delete-other-windows)
-      (recenter 0)
-      (apply orig args)
-      (set-window-configuration winconf)))
+This is a portion of advice when zoning is invoked.  It makes us a
+single window frame and runs zone before restoring the window configuration.
+#+NAME: zone-in-one-window-only
+#+BEGIN_SRC emacs-lisp :tangle no
+  ;; Zone with only one window
+  (save-window-excursion
+    (delete-other-windows)
+    (recenter 0)
+    (apply orig args))
 
 #+END_SRC
 
@@ -2071,23 +2070,81 @@ makes LSP packages available on demand.
     (pomo-cat-work-duration-seconds       (* 60 55))
     (pomo-cat-break-duration-seconds      (* 60 5))
     (pomo-cat-long-break-duration-seconds (* 60 15))
+
     :bind
-    (("s-<f12>" . pomo-cat-delay-break)
+    (("s-<f12>"   . pomo-cat-delay-break)
      ("s-C-<f12>" . pomo-cat-stop-break))
+
     :init
     (pomo-cat-start)
+
     :config
     ;; Fetch the "cat.png" file if not present
-    (when-let* ((cat.png "cat.png")
-  	      (pomo-cat-dir (file-name-directory (locate-library "pomo-cat")))
-  	      (pomo-cat-file (expand-file-name cat.png pomo-cat-dir)))
+    (when-let* ((pomo-cat-pkg (cadr (assq 'pomo-cat (package--alist))))
+                (pomo-cat-repo (alist-get :url (package-desc-extras pomo-cat-pkg)))
+  	      (pomo-cat-file pomo-cat-cat-image-path))
       (unless (file-exists-p pomo-cat-file)
         (with-temp-file pomo-cat-file
           (erase-buffer)
-  	(insert-file-contents
-  	 (url-file-local-copy "https://raw.githubusercontent.com/kn66/pomo-cat.el/main/cat.png"))))))
+          (let ((url    (url-generic-parse-url pomo-cat-repo))
+                (host   (when (string= (url-host url) "github.com")
+                          "https://raw.githubusercontent.com"))
+                usrrepo (url-filename url)
+                (branch "main")
+                (file   (file-name-nondirectory pomo-cat-file)))
+  	  (insert-file-contents
+  	   (url-file-local-copy
+              (string-join
+               (list host usrrepo branch file)
+               "/"))))))))
 
 #+END_SRC
+
+*** Suspend Pomodoro while zoning
+When we start to zone, suspend the pomodoro timer if we are in a work
+period.  If we are in a pomo break, then its cycle is not interrupted.
+#+BEGIN_SRC emacs-lisp
+  (define-advice zone
+      (:around (orig &rest args) my-one-window-and-suspend-pomo)
+    (let* ((break-timer pomo-cat--timer)
+           (zone-start  (current-time)))
+      ;; Suspend "work period"
+      (if (and break-timer
+               (eq (timer--function break-timer) 'pomo-cat--start-break))
+          (progn
+            (cancel-timer pomo-cat--timer)
+            (setq pomo-cat--timer     nil
+                  pomo-cat--in-break  'sorta))
+        (setq break-timer nil))
+
+      <<zone-in-one-window-only>>
+
+      ;; Restore "work period"
+      (👀 pomo-cat--timer break-timer zone-start)
+      (unless pomo-cat--timer  ; pomo-cat is in process; zone has no impact
+        ;; If the start of the break has passed, assume we've waited enough
+        ;; TODO: Do we want to take the length of the zone out and the
+        ;; length of the break into account to adjust whether to
+        ;; initiate a break immediately. For example, if the zone was a
+        ;; minute, but we were due for a long break, should we just
+        ;; start a break?
+        (if break-timer
+            (if (time-less-p (timer--time break-timer) (current-time))
+                ;; We are past the end of the break, so start working
+                (pomo-cat--start-work)
+              ;; Restart the work period and delay the break
+              (setq pomo-cat--timer     (run-at-time
+                                         (time-add (timer--time break-timer)
+                                                 (time-since zone-start))
+                                         nil #'pomo-cat--start-break)
+                    pomo-cat--in-break  nil)
+              (message "zone: postponed pomo-cat break until %s"
+                       (format-time-string "%r" (timer--time pomo-cat--timer))))
+          ;; Nothing scheduled, and nothing had been, so start over
+          (pomo-cat--start-work)))))
+
+#+END_SRC
+
 
 * Mode specific behavior
 ** Posframe (pop-up GUI frames)
