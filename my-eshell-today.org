@@ -302,78 +302,102 @@ reformatted into the format configured by
 
 #+END_SRC
 
-** Added/Modified Holidays
-First we rename "Columbus Day"
-#+BEGIN_SRC emacs-lisp
-  (with-eval-after-load 'holidays
-    ;; Rename Columbus Day to Indigenous Peoples' Day
-    (mapc
-     (lambda (h)
-       (when (string= "Columbus Day" (nth 4 h))
-         (setcar (nthcdr 4 h) "Indigenous Peoples' Day")))
-     holiday-general-holidays)
-    ;; Add Juneteenth
-    (let ((juneteenth '(holiday-fixed 6 19 "Juneteenth")))
-      (unless (member juneteenth holiday-general-holidays)
-        (setq holiday-general-holidays (cons juneteenth holiday-general-holidays)))))
+* Update Holidays
+Rename "Columbus Day" to "Indigenous Peoples' Day"
+#+NAME: indigenous-peoples-day
+#+BEGIN_SRC emacs-lisp :tangle no
+  ;; Rename Columbus Day to Indigenous Peoples' Day
+  (mapc
+   (lambda (h)
+     (when (string= "Columbus Day" (nth 4 h))
+       (setcar (nthcdr 4 h) "Indigenous Peoples' Day")))
+   holiday-general-holidays)
 
 #+END_SRC
 
 ** Informal Holidays
 Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holidays_in_the_United_States#Other_traditional_and_informal_holidays][Wikipedia]]
-#+BEGIN_SRC emacs-lisp
+#+NAME: my-holidays
+#+BEGIN_SRC emacs-lisp :tangle no
   (defvar my-holidays
-    '(;; (holiday-fixed 2  2 "Groundhog Day")
-      ;; (holiday-fixed 2  14 "Valentine's Day")
-      ;; (holiday-fixed 3  17 "Saint Patrick's Day")
-      ;; (holiday-fixed 4  1 "April Fool's Day")
-      (holiday-fixed 4  19 "Battle of Lexington/Concord")
-      (holiday-float 4  1 3 "Patriots' Day / Marathon Monday")
-      (holiday-fixed 4  22 "Earth Day")
-      (holiday-float 4  5 -1 "Arbor Day")
-      (holiday-fixed 5  1 "May Day")
-      (holiday-fixed 5  5 "Cinco de Mayo")
-      ;; (holiday-float 5  0 2 "Mother's Day") ;
-      ;; (holiday-fixed 6  14 "Flag Day")      ;
-      (holiday-fixed 6  27 "Helen Keller Day")
-      ;; (holiday-float 6  0 3 "Father's Day")
-      (holiday-fixed 7  24 "Pioneer Day")
-      (holiday-fixed 8  26 "Women's Equality Day")
-      (holiday-fixed 9  11 "Patriot Day")
-      (holiday-fixed 9  17 "Constitution Day and Citizenship Day")
-      (holiday-fixed 10 1 "World Vegetarian Day")
-      ;; (holiday-fixed 10 31 "Halloween")
-      (holiday-fixed 11
-                     (calendar-extract-day
-                      (calendar-gregorian-from-absolute
-                       (1+ (calendar-dayname-on-or-before
-                            1 (+ 6 (calendar-absolute-from-gregorian
-                                    (list 11 1 displayed-year)))))))
-                     "Election Day (also Democracy Day)")
-      (holiday-fixed 12 7 "Pearl Harbor Remembrance Day")
-      (holiday-fixed 12 31 "New Year's Eve")
-      ))
+    '( (holiday-fixed 2  2 "Groundhog Day")
+       (holiday-fixed 2  14 "Valentine's Day")
+       (holiday-fixed 3  17 "Saint Patrick's Day")
+       (holiday-fixed 4  1 "April Fool's Day")
+       (holiday-fixed 4  19 "Battle of Lexington/Concord")
+       (holiday-float 4  1 3 "Patriots' Day / Marathon Monday")
+       (holiday-fixed 4  22 "Earth Day")
+       (holiday-float 4  5 -1 "Arbor Day")
+       (holiday-fixed 5  1 "May Day")
+       (holiday-fixed 5  5 "Cinco de Mayo")
+       (holiday-float 5  0 2 "Mother's Day") ;
+       (holiday-fixed 6  14 "Flag Day")      ;
+       (holiday-fixed 6  27 "Helen Keller Day")
+       (holiday-fixed 6  19 "Juneteenth")
+       (holiday-float 6  0 3 "Father's Day")
+       (holiday-fixed 7  24 "Pioneer Day")
+       (holiday-fixed 8  26 "Women's Equality Day")
+       (holiday-fixed 9  11 "Patriot Day")
+       (holiday-fixed 9  17 "Constitution Day and Citizenship Day")
+       (holiday-fixed 10 1 "World Vegetarian Day")
+       (holiday-fixed 10 31 "Halloween")
+       (holiday-fixed 11 (calendar-extract-day ;; Tue after 1st Mon in Nov
+                          (calendar-gregorian-from-absolute
+                           (1+ (calendar-dayname-on-or-before
+                                1 (+ 6 (calendar-absolute-from-gregorian
+                                        (list 11 1 displayed-year)))))))
+                      "Election Day / Democracy Day")
+       (holiday-float 11 4 4 "Thanksgiving")
+       (my-post-thanksgiving-holiday 1 "Black Friday")
+       (my-post-thanksgiving-holiday 2 "Small Business Saturday")
+       (my-post-thanksgiving-holiday 4 "Cyber Monday")
+       (my-post-thanksgiving-holiday 5 "Giving Tuesday")
+       (holiday-fixed 12 7 "Pearl Harbor Remembrance Day")
+       (holiday-fixed 12 31 "New Year's Eve")
+       )
+    "My list of holidays."
+    )
 
-  (defun my-post-thanksgiving-holiday (n holiday)
-    "Add HOLIDAY to `my-holidays' for N days after Thanksgiving."
-    (setq displayed-month 11
-          displayed-year  (string-to-number (format-time-string "%Y")))
-    (let* ((thanksgiving (calendar-absolute-from-gregorian
-                          (caar (holiday-float 11 4 4 "Thanksgiving"))))
-           (holi-date (calendar-gregorian-from-absolute (+ thanksgiving n)))
-           (mon (calendar-extract-month holi-date))
-           (day (calendar-extract-day holi-date))
-           (entry (list 'holiday-fixed mon day holiday)))
-      (unless (member entry my-holidays)
-        (push entry my-holidays))))
+#+END_SRC
 
-  (with-eval-after-load 'holidays
-    (my-post-thanksgiving-holiday 1 "Black Friday")
-    (my-post-thanksgiving-holiday 2 "Small Business Saturday")
-    (my-post-thanksgiving-holiday 4 "Cyber Monday")
-    (my-post-thanksgiving-holiday 5 "Giving Tuesday")
-    (unless (member (car my-holidays) calendar-holidays)
-      (setq calendar-holidays (append calendar-holidays my-holidays))))
+#+NAME: install-my-holidays
+#+BEGIN_SRC emacs-lisp :tangle no
+  (let* ((displayed-year  (decoded-time-year (decode-time)))
+         (holiday-names   (mapcar (##cadr %1)
+                                  (holiday-in-range (calendar-absolute-from-gregorian
+                                                     (list  1  1 displayed-year))
+                                                    (calendar-absolute-from-gregorian
+                                                     (list 12 31 displayed-year))))))
+    (setopt holiday-other-holidays
+            (seq-uniq
+             (append holiday-other-holidays
+                     (cl-find-if-not
+                      (##member (cdr (last %1)) holiday-names)
+                      my-holidays)))))
+
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+  (use-package holidays
+    :demand
+    :preface
+    (defun my-post-thanksgiving-holiday (n holiday)
+      "Add HOLIDAY to `my-holidays' for N days after Thanksgiving."
+      (let* ((displayed-month 11)
+             (displayed-year  (decoded-time-year (decode-time)))
+             (thanksgiving    (calendar-absolute-from-gregorian
+                               (caar (holiday-float 11 4 4 "Thanksgiving"))))
+             (holi-date       (calendar-gregorian-from-absolute (+ thanksgiving n)))
+             (mon             (calendar-extract-month holi-date))
+             (day             (calendar-extract-day holi-date)))
+        (list 'holiday-fixed mon day holiday)))
+
+    <<my-holidays>>
+
+    :config
+    <<indigenous-peoples-day>>
+    <<install-my-holidays>>
+    )
 
 #+END_SRC
 
