@@ -1,7 +1,7 @@
 #+TITLE: My Org Library of Babel
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Thu Jan 30 19:59:53 EST 2025>
+#+DATE: <Fri Oct 10 20:35:00 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 
 #+STARTUP: showeverything inlineimages
@@ -13,7 +13,7 @@
 All code sections in this =.org= file are licensed under [[https://www.gnu.org/licenses/gpl.html][GPLv3]] except
 when otherwise noted.
 #+NAME: license
-#+BEGIN_SRC text
+#+BEGIN_SRC text :tangle no
   This file is NOT part of GNU Emacs.
 
   This program is free software; you can redistribute it and/or modify
@@ -32,25 +32,25 @@ when otherwise noted.
 
 * Base Name
 #+NAME: base-name
-#+BEGIN_SRC emacs-lisp
+#+BEGIN_SRC emacs-lisp :tangle no
   (file-name-base (buffer-file-name))
 #+END_SRC
 
 * Input File Name
 #+NAME: input-file-name
-#+BEGIN_SRC emacs-lisp :noweb tangle
+#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
   "<<base-name()>>.org"
 #+END_SRC
 
 * Output File Name
 #+NAME: output-file-name
-#+BEGIN_SRC emacs-lisp :noweb tangle
+#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
   "<<base-name()>>.el"
 #+END_SRC
 
 * This Year
 #+NAME: this-year
-#+BEGIN_SRC emacs-lisp
+#+BEGIN_SRC emacs-lisp :tangle no
   (format-time-string "%Y"
                       (file-attribute-modification-time
                        (file-attributes (buffer-file-name))))
@@ -58,7 +58,7 @@ when otherwise noted.
 
 * Config
 #+NAME: config
-#+BEGIN_SRC emacs-lisp :var entry="title" :var fmt="%s"
+#+BEGIN_SRC emacs-lisp :var entry="title" :var fmt="%s" :tangle no
   (format fmt
           (let ((val (plist-get
                       (org-export-get-environment)
@@ -70,7 +70,7 @@ when otherwise noted.
 
 * Elisp Header
 #+NAME: elisp-header
-#+BEGIN_SRC emacs-lisp :noweb tangle
+#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
   ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
 
   ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
@@ -90,7 +90,7 @@ when otherwise noted.
 
 * Elisp Footer
 #+NAME: elisp-footer
-#+BEGIN_SRC emacs-lisp :noweb tangle
+#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
 
   (provide '<<base-name()>>)
   ;;; <<output-file-name()>> ends here
