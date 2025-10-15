@@ -1,9 +1,12 @@
 ;;; init.el --- Michael Mauger's Universal Emacs Initialization  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2017-2024  Michael R. Mauger
+;; Copyright (C) 2017-2025  Michael R. Mauger
 
 ;; Author: Michael R. Mauger <michael@mauger.com>
 ;; Keywords: local
+
+;; SPDX-License-Identifier: GPL-3.0-or-later
+;; SPDX-FileCopyrightText: Copyright 2017-2025  Michael R. Mauger <michael@mauger.com>
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
