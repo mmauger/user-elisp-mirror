@@ -70,18 +70,16 @@ This function sorts lists of strings and treats ~nil~ as empty strings.
        (with-temp-buffer
          (insert ,@body-text)
          (let ((inhibit-point-motion-hooks t)
-               (line (point-min))
                (maxlen 0)
                (len 0))
-           (while line
-             (goto-char line)
+           (goto-char (point-min))
+           (while (< (forward-line) 1)
              (setq len (- (pos-eol) (pos-bol)))
              (when (> len maxlen)
-               (setq maxlen len))
-             (setq line (when (zerop (forward-line 1))
-                          (point))))
+               (setq maxlen len)))
+         ;; Pad the last line
            (goto-char (point-max))
-           (insert (make-string (- maxlen (- (pos-eol) (pos-bol))) ?\s)))
+           (insert (make-string maxlen ?\s)))
          (kill-rectangle (point-min) (point-max) t))
        (let ((yank-excluded-properties nil)
              (yank-handled-properties nil))
