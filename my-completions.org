@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Sep 29 15:39:26 EDT 2025>
+#+DATE: <Wed Oct 15 19:31:28 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -11,8 +11,7 @@
 #+OPTIONS: num:nil
 
 #+PROPERTY: header-args :tangle yes
-#+PROPERTY: header-args :comments noweb
-#+PROPERTY: header-args :noweb tangle
+#+PROPERTY: header-args :noweb no-export
 
 * Completions
 This script describes the technologies related to completion and the

@@ -74,7 +74,7 @@ literate code for processing.
 
 *** Enable Org Babel support
 #+NAME: org-babel-load-libraries
-#+BEGIN_SRC emacs-lisp :tangle none
+#+BEGIN_SRC emacs-lisp :tangle no
   ;; Enable Babel languages
   (setopt org-babel-load-languages
           (mapcar
@@ -97,7 +97,7 @@ literate code for processing.
 
 *** Add useful options to the block addition menu
 #+NAME: org-structure-template-alist
-#+BEGIN_SRC emacs-lisp :tangle none
+#+BEGIN_SRC emacs-lisp :tangle no
   (mapc
    (lambda (entry)
      (let ((e (assoc (car entry) org-structure-template-alist)))
@@ -241,7 +241,7 @@ underlying language mode and thus shouldn't be permanent.
   (defun my-org-src-format-noweb (match)
     "Font-lock Org-Src web references."
     (when (or (string-prefix-p " *org-src-fontification:" (buffer-name))
-              (bound-and-true-p org-src-mode))
+            (string-prefix-p "*Org Src " (buffer-name)))
       (let* ((props-alist
               `( (0 . ( font-lock-face
                                   font-lock-comment-face ))
@@ -261,7 +261,7 @@ underlying language mode and thus shouldn't be permanent.
                                (0 (my-org-src-format-noweb 0))
                                (1 (my-org-src-format-noweb 1) prepend) ))))
       (when (or (string-prefix-p " *org-src-fontification:" (buffer-name))
-                (bound-and-true-p org-src-mode))
+              (string-prefix-p "*Org Src " (buffer-name)))
         (font-lock-add-keywords nil noweb-font-lock t)
         (font-lock-update))))
 
@@ -487,7 +487,7 @@ Display Org popup buffers as posframes.
     :ensure
     :after (org posframe)
     :vc ( :url "https://github.com/A7R7/org-popup-posframe"
-  	:rev :newest )
+        :rev :newest )
 
     :hook org-mode
 
@@ -596,33 +596,33 @@ On exit, restore the distractions.
 
 ** Org Auto Insert
 #+BEGIN_SRC emacs-lisp
-   (define-auto-insert
-     'org-mode
-     '(nil
-       "#+TITLE: " (capitalize
-                    (replace-regexp-in-string
-                     (rx (1+ (any ?- ?_ ?. ?\s))) "\s"
-                     (file-name-base (buffer-file-name))))
-       ?\n
-       ;; "#+SUBTITLE: " ?\n ?\n
-       "#+AUTHOR: " (user-full-name) ?\n
-       "#+EMAIL: " user-mail-address ?\n
-       ?\n
-       "#+DATE: []" ?\n
-       "#+SPDX-License-Identifier: " "GPL-3.0-or-later" ?\n
-       "#+SPDX-FileCopyrightText: " "Copyright " (format-time-string "%Y") " " (user-full-name) " <" user-mail-address ">" ?\n
-       ?\n
-       "#+STARTUP: showeverything inlineimages" ?\n
-       "#+OPTIONS: toc:nil" ?\n
-       "#+OPTIONS: ^:{}" ?\n
-       "#+OPTIONS: num:nil" ?\n
-       ?\n
-       "* " _))
+  (define-auto-insert
+    'org-mode
+    '(nil
+      "#+TITLE: " (capitalize
+                   (replace-regexp-in-string
+                    (rx (1+ (any ?- ?_ ?. ?\s))) "\s"
+                    (file-name-base (buffer-file-name))))
+      ?\n
+      ;; "#+SUBTITLE: " ?\n ?\n
+      "#+AUTHOR: " (user-full-name) ?\n
+      "#+EMAIL: " user-mail-address ?\n
+      ?\n
+      "#+DATE: []" ?\n
+      "#+SPDX-License-Identifier: " "GPL-3.0-or-later" ?\n
+      "#+SPDX-FileCopyrightText: " "Copyright " (format-time-string "%Y") "  " (user-full-name) " <" user-mail-address ">" ?\n
+      ?\n
+      "#+STARTUP: showeverything inlineimages" ?\n
+      "#+OPTIONS: toc:nil" ?\n
+      "#+OPTIONS: ^:{}" ?\n
+      "#+OPTIONS: num:nil" ?\n
+      ?\n
+      "* " _))
 
 #+END_SRC
 
 ** Org Time stamp maintenance
-Use the =time-stamp= package (which is already loaded) )to maintain the
+Use the =time-stamp= package (which is already loaded) to maintain the
 DATE: header in an Org file. We do this by updating the start and end
 patterns.
 #+BEGIN_SRC emacs-lisp
@@ -643,7 +643,7 @@ patterns.
 #+BEGIN_SRC emacs-lisp
   (use-package flymake-vale
     :vc ( :url "https://github.com/tpeacock19/flymake-vale"
-  	:rev :newest )
+        :rev :newest )
 
     :preface
     (defun my-flymake-vale-on ()

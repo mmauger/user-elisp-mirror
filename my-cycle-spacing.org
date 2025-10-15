@@ -68,9 +68,9 @@ enhanced (horizontal and vertical) white space.
                 ?\N{Hair Space}
                 ?\N{Ideographic Space}
                 ;; more complex spaces
-                ?\N{MEDIUM MATHEMATICAL SPACE}
-                ?\N{NARROW NO-BREAK SPACE}
-                ?\N{NO-BREAK SPACE}
+                ?\N{Medium Mathematical Space}
+                ?\N{Narrow No-Break Space}
+                ?\N{No-Break Space}
                 ;; Vertical motion
                 ?\r ?\n ?\v ?\f)))
     ;; Include all specialized white space characters
@@ -94,7 +94,7 @@ unnecessarily marking the buffer as modified.
 ** Internal function to remove white-space
 #+BEGIN_SRC emacs-lisp
   (defun my--replace-spaces (b e s n ws-re direction)
-    "Replace whitespace between B and E with new N spaces."
+    "Replace whitespace between B and E (the string S) with new N spaces."
     ;; if not at beginning of the line
     ;; and not preceded of followed by whitespace
     (let ((new-spc (make-string n ?\s)))
@@ -120,7 +120,9 @@ unnecessarily marking the buffer as modified.
     (let* ((cnt         (cond ((not n)    1)
                               ((eq n '-) -1)
                               (t          n)))
-           (ws-re       (if (> cnt 0) my-whitespace-basic-re my-whitespace-enhanced-re)))
+           (ws-re       (if (> cnt 0)
+                            my-whitespace-basic-re
+                        my-whitespace-enhanced-re)))
 
       (save-match-data
         ;; Looking at following spaces
@@ -143,7 +145,9 @@ unnecessarily marking the buffer as modified.
     (let* ((cnt         (cond ((not n)    1)
                               ((eq n '-) -1)
                               (t          n)))
-           (ws-re       (if (> cnt 0) my-whitespace-basic-re my-whitespace-enhanced-re)))
+           (ws-re       (if (> cnt 0)
+                           my-whitespace-basic-re
+                        my-whitespace-enhanced-re)))
 
       (save-match-data
         ;; Looking at preceding spaces
@@ -166,7 +170,9 @@ unnecessarily marking the buffer as modified.
     (let* ((cnt         (cond ((not n)    1)
                               ((eq n '-) -1)
                               (t          n)))
-           (ws-re       (if (> cnt 0) my-whitespace-basic-re my-whitespace-enhanced-re))
+           (ws-re       (if (> cnt 0)
+                            my-whitespace-basic-re
+                        my-whitespace-enhanced-re))
            b e s)
 
       (save-match-data
