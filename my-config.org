@@ -5,7 +5,7 @@
 
 #+DATE: <Sat Oct 11 21:04:52 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
-#+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
+#+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -31,22 +31,27 @@ By linking the =init.el= script in this folder to
 is used to identify a =ENV-config.el= (or =.org=) script intended to
 provide the engagement configuration.
 
+#+INCLUDE: "my-elisp-templates.org"
 #+BEGIN_SRC emacs-lisp
-  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
 
-  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
 
   ;; Author: <<config("author")>> <<config("email","<%s>")>>
   ;; Keywords: initialization, literate-programming
+
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
 
   ;; <<license>>
 
   ;;; Commentary:
 
-  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
 
   ;;; Code:
-
+ 
 #+END_SRC
 
 Load up libraries we know we need,
@@ -362,7 +367,7 @@ The ~eyespy~ module implements this with the macro named 👀
   (use-package eyespy
     :demand
     :vc ( :url "https://gitlab.com/mmauger/eyespy"
-  	:rev :newest )
+          :rev :newest )
     :custom
     (eyespy-caller-matchers '("^my-" "^[xyz]\\{2,\\}-" "^xyzxx-")))
 
@@ -625,7 +630,7 @@ line.
 #+BEGIN_SRC emacs-lisp
   (use-package region-size-mode
     :vc ( :url "https://gitlab.com/mmauger/region-size-mode"
-  	:rev :newest )
+        :rev :newest )
     :commands (region-size-mode)
     :init
     (region-size-mode +1))
@@ -1523,7 +1528,7 @@ recalculated to reflect the current state.
 #+BEGIN_SRC emacs-lisp
   (use-package show-debug-mode
     :vc ( :url "https://gitlab.com/mmauger/show-debug-mode"
-  	:rev :newest )
+        :rev :newest )
     :init
     (show-debug-mode +1)
     :bind
@@ -2082,7 +2087,7 @@ single window frame and runs zone before restoring the window configuration.
     ;; Fetch the "cat.png" file if not present
     (when-let* ((pomo-cat-pkg (cadr (assq 'pomo-cat (package--alist))))
                 (pomo-cat-repo (alist-get :url (package-desc-extras pomo-cat-pkg)))
-  	      (pomo-cat-file pomo-cat-cat-image-path))
+              (pomo-cat-file pomo-cat-cat-image-path))
       (unless (file-exists-p pomo-cat-file)
         (with-temp-file pomo-cat-file
           (erase-buffer)
@@ -2092,8 +2097,8 @@ single window frame and runs zone before restoring the window configuration.
                 usrrepo (url-filename url)
                 (branch "main")
                 (file   (file-name-nondirectory pomo-cat-file)))
-  	  (insert-file-contents
-  	   (url-file-local-copy
+          (insert-file-contents
+           (url-file-local-copy
               (string-join
                (list host usrrepo branch file)
                "/"))))))))
@@ -3444,10 +3449,10 @@ Or, ~eshell~ within a project
              (remwd    (file-remote-p default-directory))
              (histfile (format ".%s_bash_history"
                                (if remwd
-  				 user-login-name
+                                 user-login-name
                                  (file-name-nondirectory
-  				(directory-file-name
-  				 (expand-file-name default-directory)))))))
+                                (directory-file-name
+                                 (expand-file-name default-directory)))))))
         (setq comint-input-ring-file-name  (file-truename (concat (or remwd user-emacs-directory) histfile))
               comint-input-filter          #'my-comint-filter-common-commands)
 
@@ -3466,8 +3471,8 @@ Or, ~eshell~ within a project
          (format "%s\n" (mapconcat #'identity my-shell-setup-commands "; ")))
 
         (let ((setup-script (car (directory-files "." nil "^[.]my-shell-setup\\([.]sh\\)?$"))))
-  	;; (message "my-shell-setup: %s exists? %s" setup-script (file-exists-p setup-script))
-  	(when (and setup-script (file-exists-p setup-script))
+        ;; (message "my-shell-setup: %s exists? %s" setup-script (file-exists-p setup-script))
+        (when (and setup-script (file-exists-p setup-script))
             (comint-send-string proc (format "source ./%s\n" setup-script))))))
 
     :custom
@@ -3476,7 +3481,7 @@ Or, ~eshell~ within a project
     (add-hook 'shell-mode-hook #'my-shell-setup)
     ;; need to do after loaded thus can't do it in :custom
     (setopt shell-prompt-pattern (concat "^\\(.*[\e]*.[\n]\\)*"  ;; lines including escape chars are prompt lines
-  					 (string-remove-prefix "^" shell-prompt-pattern))))
+                                         (string-remove-prefix "^" shell-prompt-pattern))))
 
 #+END_SRC
 
@@ -3579,8 +3584,8 @@ Search a topic on the web (in Duck Duck Go) all within Emacs.
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-websearch)
   (setopt my-websearch-browser
-  	(if (memq 'w3m (mapcar #'car my-websearch-browser-alist))
-  	    'w3m
+        (if (memq 'w3m (mapcar #'car my-websearch-browser-alist))
+            'w3m
             'eww))
   (define-key global-map [f7] #'my-websearch-run-query)
 
@@ -3591,7 +3596,7 @@ Hello, Zippy the PinHead!!
 #+BEGIN_SRC emacs-lisp
   (use-package yow
     :vc ( :url "https://gitlab.com/mmauger/yow"
-  	:rev :newest )
+        :rev :newest )
     :custom
     (yow-file (locate-library "yow.lines")))
 
@@ -3602,7 +3607,7 @@ Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
   (use-package liquibase
     :vc ( :url "https://gitlab.com/mmauger/liquibase"
-  	:rev :newest )
+        :rev :newest )
     :preface
     (defvar my-sql-object-types '( Table View Procedure Function Package
                                    Cluster Index Trigger Sequence Rule User
@@ -3816,7 +3821,7 @@ version 2.0.9 which is lacking support in Geiser.
 #+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)
-  ;;; <<base-name()>>.el ends here
+  ;;; <<output-file-name()>> ends here
 #+END_SRC
 
 # Local Variables:

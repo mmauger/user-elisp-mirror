@@ -3,6 +3,7 @@
 
 #+DATE: <Sat Oct 11 21:00:26 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -17,18 +18,22 @@ These functions display a calendar, diary entries and possibly a small
 tidal chart.
 
 #+BEGIN_SRC emacs-lisp
-  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
 
-  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
 
   ;; Author: <<config("author")>> <<config("email","<%s>")>>
   ;; Keywords: initialization, literate-programming
+
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
 
   ;; <<license>>
 
   ;;; Commentary:
 
-  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
 
   ;;; Code:
 
@@ -1224,8 +1229,7 @@ of interest and only label the the tide times.
 #+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)
-  ;;; <<base-name()>>.el ends here
-
+  ;;; <<output-file-name()>> ends here
   ;; Local Variables:
   ;; read-symbol-shorthands: (("tod/" . "my-eshell-today-"))
   ;; End:

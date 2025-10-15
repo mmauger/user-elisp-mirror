@@ -3,6 +3,7 @@
 
 #+DATE: <Mon Sep 29 15:39:26 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -10,7 +11,8 @@
 #+OPTIONS: num:nil
 
 #+PROPERTY: header-args :tangle yes
-#+PROPERTY: header-args :noweb no-export
+#+PROPERTY: header-args :comments noweb
+#+PROPERTY: header-args :noweb tangle
 
 * Completions
 This script describes the technologies related to completion and the
@@ -19,25 +21,26 @@ frameworks have come around and supported the core framework closer so
 that more portions of the tool can take advantage of them without any
 specialty coding.
 
-#+BEGIN_SRC emacs-lisp
-  ;;; <<base-name()>>.el --- <<config("title")>>     -*- lexical-binding: t; -*-
+#+BEGIN_SRC emacs-lisp :noweb no-export
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
 
-  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
 
   ;; Author: <<config("author")>> <<config("email","<%s>")>>
   ;; Keywords: initialization, literate-programming
+
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
 
   ;; <<license>>
 
   ;;; Commentary:
 
-  ;; This file is generated from `<<base-name()>>.org' in this same directory.
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
 
   ;;; Code:
 
-#+END_SRC
-
-#+BEGIN_SRC emacs-lisp
   (my-require 'my-lib)
 
 #+END_SRC
@@ -357,7 +360,7 @@ Use posframe if available.
 #+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)
-  ;;; <<base-name()>>.el ends here
+  ;;; <<output-file-name()>> ends here
 #+END_SRC
 
 # Local Variables:
