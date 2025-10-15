@@ -3,17 +3,23 @@
 
 #+DATE: <Fri Oct 10 20:35:00 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
 
-#+STARTUP: showeverything inlineimages
+#+STARTUP: showeverything inlineimages descriptivelinks
 #+OPTIONS: toc:nil
 #+OPTIONS: ^:{}
 #+OPTIONS: num:nil
 
+#+PROPERTY: header-args :tangle no
+#+PROPERTY: header-args :cache no
+#+PROPERTY: header-args :noweb no-export
+
 * License
 All code sections in this =.org= file are licensed under [[https://www.gnu.org/licenses/gpl.html][GPLv3]] except
 when otherwise noted.
+
 #+NAME: license
-#+BEGIN_SRC text :tangle no
+#+BEGIN_SRC text
   This file is NOT part of GNU Emacs.
 
   This program is free software; you can redistribute it and/or modify
@@ -32,25 +38,69 @@ when otherwise noted.
 
 * Base Name
 #+NAME: base-name
-#+BEGIN_SRC emacs-lisp :tangle no
+#+BEGIN_SRC emacs-lisp
   (file-name-base (buffer-file-name))
 #+END_SRC
 
 * Input File Name
 #+NAME: input-file-name
-#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
-  "<<base-name()>>.org"
+#+BEGIN_SRC emacs-lisp
+  (file-name-nondirectory (buffer-file-name))
 #+END_SRC
 
 * Output File Name
 #+NAME: output-file-name
-#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
-  "<<base-name()>>.el"
+#+BEGIN_SRC emacs-lisp
+  (concat (file-name-base (buffer-file-name)) ".el")
+#+END_SRC
+
+* Git Remote Repository
+#+NAME: git-repository
+#+BEGIN_SRC emacs-lisp
+  (when-let* ((dir  (file-name-directory (buffer-file-name)))
+              (fetch-re (rx bol (1+ (not (in ?\s ?\t))) (in ?\s ?\t)
+                            (group (1+ (not ?:))) ?:    ; user@host :
+                            (group (1+ (not ?\s))) ?\s  ; user/repo.git
+                            "(fetch)" eol))
+              (remote (with-temp-buffer
+                        (call-process "git"
+                                      nil (list (current-buffer) nil) nil
+                                      "-C" dir "remote" "--verbose")
+                        (delete-trailing-whitespace)
+                        (goto-char (point-min))
+                        (when (re-search-forward fetch-re nil t)
+                          (concat (match-string 1) "/" (match-string 2))))))
+    (concat
+     "https://"
+     (string-remove-suffix
+      ".git"
+      (if (string-match (rx bos (1+ (not ?@)) ?@) remote)
+          (substring remote (match-end 0))
+        remote))))
+#+END_SRC
+
+* Copyright Years
+#+NAME: copyright-years
+#+BEGIN_SRC emacs-lisp
+  (let* ((case-fold-search t)
+         (copy-text-re  (rx bol (0+ space)
+                            ?# ?+ "SPDX-FileCopyrightText"
+                            (0+ space) ?: (0+ space)
+                            (group (1+ nonl) ) eol))
+         (years-re      (rx bow (= 4 digit) (opt ?- (= 4 digit)) eow)))
+    (save-mark-and-excursion
+      (save-restriction
+        (widen)
+        (goto-char (point-min))
+        (when (re-search-forward copy-text-re nil t)
+          (let ((copy-text (match-string 1)))
+            (when (string-match years-re copy-text)
+              (match-string 0 copy-text)))))))
 #+END_SRC
 
 * This Year
 #+NAME: this-year
-#+BEGIN_SRC emacs-lisp :tangle no
+#+BEGIN_SRC emacs-lisp
   (format-time-string "%Y"
                       (file-attribute-modification-time
                        (file-attributes (buffer-file-name))))
@@ -58,7 +108,7 @@ when otherwise noted.
 
 * Config
 #+NAME: config
-#+BEGIN_SRC emacs-lisp :var entry="title" :var fmt="%s" :tangle no
+#+BEGIN_SRC emacs-lisp :var entry="title" :var fmt="%s"
   (format fmt
           (let ((val (plist-get
                       (org-export-get-environment)
@@ -68,29 +118,32 @@ when otherwise noted.
               (princ val))))
 #+END_SRC
 
-* Elisp Header
+* COMMENT Elisp Header
 #+NAME: elisp-header
-#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
+#+BEGIN_SRC emacs-lisp
   ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
 
-  ;; Copyright (C) 2011-<<this-year()>> <<config("author")>>
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
 
   ;; Author: <<config("author")>> <<config("email","<%s>")>>
   ;; Keywords: initialization, literate-programming
+
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
 
   ;; <<license>>
 
   ;;; Commentary:
 
-  ;; This file is generated from `<<input-file-name()>>' in this same directory.
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
 
   ;;; Code:
-
 #+END_SRC
 
-* Elisp Footer
+* COMMENT Elisp Footer
 #+NAME: elisp-footer
-#+BEGIN_SRC emacs-lisp :noweb tangle :tangle no
+#+BEGIN_SRC emacs-lisp
 
   (provide '<<base-name()>>)
   ;;; <<output-file-name()>> ends here
