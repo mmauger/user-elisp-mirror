@@ -1,4 +1,35 @@
 #! /usr/bin/env bash
+## install.sh --- Install user-elisp files     -*- lexical-binding: t; -*-
+
+# Copyright (C) 2024-2025 Michael R. Mauger
+
+# Author: Michael R. Mauger <michael@mauger.com>
+# Keywords: initialization, literate-programming
+
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
+
+# This file is NOT part of GNU Emacs.
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or (at
+# your option) any later version.
+#
+# This program is distributed in the hope that it will be useful, but
+# WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+## Commentary:
+
+# Install user-elisp/ files
+
+## Code:
+
 set -eu -o pipefail
 
 PROG="$( basename "$0" )"
@@ -135,7 +166,9 @@ function link_elisp { # name
 if type -p emacs &>/dev/null; then
     cd "${PDIR}"
     for MYORG in my-*.org; do
-        tangle-core "${MYORG}"
+	if [[ ${MYORG} != 'my-library-of-babel.org' ]]; then
+            tangle-core "${MYORG}"
+	fi
     done
 fi
 
