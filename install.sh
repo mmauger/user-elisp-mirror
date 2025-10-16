@@ -116,15 +116,18 @@ compile-package () { # pkg
 
 # Link elisp init files to EMACS_CONFIG folder
 
-function link_elisp { # name
-    local SRC="${PDIR}/$1"
-    local DST="${EMACS_CONFIG}/$1"
+function link-file { # path/name [dst-root]
+    local PATHFILE=$1
+    local DSTROOT=${2:-${HOME}}
+    local SRC="${PDIR}/${PATHFILE}"
+    local DST="${DSTROOT}/${PATHFILE}"
 
     echo; echo '===[' "${SRC}" ']==='
-    if [[ -e "${SRC}" ]]; then
-        if [[ -L "${DST}" ]]; then
-            if [[ -e "${DST}" ]]; then
-                if ! [[ "${SRC}" -ef "${DST}" ]]; then
+
+    if [[ -e ${SRC} ]]; then
+        if [[ -L ${DST} ]]; then
+            if [[ -e ${DST} ]]; then
+                if ! [[ ${SRC} -ef ${DST} ]]; then
                     echo >&2 "${PROG}: ${DST} is a link but to a different file"
                     ls -lA "${DST}" || true
                     ( diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s ) || true
@@ -145,7 +148,7 @@ function link_elisp { # name
                 ln --symbolic --backup --verbose "${SRC}" "${DST}"
             fi
 
-        elif [[ -f "${DST}" ]]; then
+        elif [[ -e ${DST} ]]; then
             echo >&2 "${PROG}: ${DST} is not a link"
             ls -lA "${DST}" || true
             ( diff --ignore-all-space "${SRC}" "${DST}" | diffstat -s ) || true
@@ -155,7 +158,7 @@ function link_elisp { # name
             fi
 
        else
-            ln --symbolic --backup --verbose "${SRC}" "${DST}"
+            ln --symbolic --verbose "${SRC}" "${DST}"
         fi
     fi
 }
@@ -172,20 +175,6 @@ if type -p emacs &>/dev/null; then
     done
 fi
 
-## Personal Packages
-
-if type -p emacs &>/dev/null; then
-    cd "${PDIR}/packages"
-    declare -a PKGS
-    mapfile -t PKGS < <( find . -maxdepth 1 -type d -exec basename '{}' ';' \
-                             | sed -e '/^[.]$/d' \
-                             | grep -e XXXX \
-                             | sort )
-    for P in "${PKGS[@]}"; do
-        compile-package "${P}"
-    done
-fi
-
 ## Link init/early-init.el
 
 cd "${PDIR}"
@@ -196,7 +185,10 @@ if ! [[ -d ${EMACS_CONFIG} ]] && [[ -d "${HOME}/.emacs.d" ]]; then
 fi
 mkdir --parents --verbose "${EMACS_CONFIG}"
 
-link_elisp early-init.el
-link_elisp init.el
+PKGS=( {,early-}init.el )
+
+for FILE in "${PKGS[@]}"; do
+    link-file "${FILE}" "${EMACS_CONFIG}"
+done
 
 #
