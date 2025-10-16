@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Oct 15 19:31:28 EDT 2025>
+#+DATE: <Thu Oct 16 16:29:27 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -51,10 +51,26 @@ us ~treemacs~ icons as well, but can't yet settle on one set.
 #+BEGIN_SRC emacs-lisp
   (use-package all-the-icons
     :ensure
+
     :init
     (when (and (executable-find "fc-list")
                (not (zerop (call-process "fc-list" nil nil nil "--quiet" "all\\-the\\-icons"))))
-      (all-the-icons-install-fonts t)))
+      (all-the-icons-install-fonts t))
+
+    :config ; these files get a `lexical-binding' warning
+    (dolist (dd-file  (directory-files
+                       (file-name-directory
+                        (locate-library "data/data-alltheicons.el"))
+                       t
+                       (rx bos "data-" (1+ nonl) ".el" eos)))
+      (when-let* ((dd-buf (find-file dd-file)))
+        (with-current-buffer dd-buf
+          (unless lexical-binding
+            (add-file-local-variable-prop-line 'lexical-binding t)
+            (when (buffer-modified-p)
+              (save-buffer))))
+        (kill-buffer dd-buf)))
+    )
 
   (use-package all-the-icons-completion
     :ensure
