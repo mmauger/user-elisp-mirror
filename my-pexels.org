@@ -1,0 +1,173 @@
+#+TITLE: Fetch Pexels Images
+#+AUTHOR: Michael R. Mauger
+#+EMAIL: michael@mauger.com
+
+#+DATE: [Thu Oct 16 20:48:03 EDT 2025]
+#+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Pexels.com
+The ~pexels.com~ web site provides "free stock images" and supports
+hosting and exposing members photographs. Since I'm tired of seeing
+the the ~pomo-cat~ image, I thought I'd randomly download and display
+cats from the internet.  ~Pexels.com~ provides a simple API for
+downloading images that satisfy a query.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
+
+  ;;; Code:
+
+  (my-require 'my-lib)
+  (require 'url)
+  (require 'auth-source)
+
+#+END_SRC
+
+Where are we getting the images from and where are we putting them.
+#+BEGIN_SRC emacs-lisp
+  (defconst img/api-url "api.pexels.com/v1"
+    "Location of API URL; used as :host for auth-source API key.")
+
+  (defconst img/save-folder (file-name-concat my-init-dir-name "pomo-cat")
+    "Directory where downloaded graphics will be saved.")
+
+  ;; Create folder for our generated graphic files
+  (make-directory img/save-folder t)
+
+#+END_SRC
+
+** Authentication
+Get the API key from auth source.
+#+BEGIN_SRC emacs-lisp
+  (defun img/auth ()
+    "Lookup `api.pexels.com' API key."
+    (let ((secret  (plist-get (car (auth-source-search :host img/api-url
+                                                       :user "apikey"
+                                                       :create nil))
+                              :secret)))
+      (if (functionp secret)
+          (funcall secret)
+        secret)))
+
+#+END_SRC
+
+** API Call
+Call the API to query for images that meet the query criteria.
+#+BEGIN_SRC emacs-lisp
+  (defun img/api-call (entry &optional params)
+    "Call API at entrypoint ENTRY with PARAMS and return JSON result."
+    (let* ((url-request-method "GET")
+           (url-request-extra-headers
+            `(("Authorization" . ,(img/auth))))
+           (params
+            (mapconcat
+             (lambda (param)
+               (concat (url-hexify-string (format "%s" (car param)))
+                       "="
+                       (url-hexify-string (format "%s" (cdr param)))))
+             params
+             "&"))
+           (url (format "https://%s/%s?%s" img/api-url entry params)))
+      (my-fetch-json url)))
+
+#+END_SRC
+
+** Search API call
+#+BEGIN_SRC emacs-lisp
+  (defun img/search (query &optional query-params)
+    "Call Search API with QUERY And QUERY-PARAMS and return JSON result."
+    (img/api-call "search"
+                  `(("query" . ,query) ,@query-params)))
+
+#+END_SRC
+
+* Fetch a random image
+First start by figuring out how many images are available.
+#+BEGIN_SRC emacs-lisp
+  (defun img/fetch-random-image (query)
+    "Download a random QUERY image."
+    (let-alist (img/fetch-query-page query (decoded-time-day (decode-time)))
+      (img/fetch-query-page query (+ 32 (random (- .my-image-count 31))))))
+
+#+END_SRC
+
+** Fetch a page entry from a queries results
+#+BEGIN_SRC emacs-lisp
+  (defun img/fetch-query-page (query image-num)
+    "Fetch PAGE QUERY image."
+    (let-alist (img/search query
+                           `((size . square)
+                             (per_page . 1)
+                             (page . ,image-num)))
+      (let* ((n-images .total_results)
+             (photo .photos.0)
+             (id    .photos.0.id)
+             (url   .photos.0.src.medium))
+        (img/-download-image query id url photo n-images))))
+
+#+END_SRC
+
+** Download a image into a local file
+#+BEGIN_SRC emacs-lisp
+  (defun img/-download-image (query id image-url json n-images)
+    "Download the IMAGE-URL and save it as the QUERY-ID file with JSON metadata."
+    (let* ((file-base  (expand-file-name (format "%s-%d" query id)
+                                         img/save-folder))
+           (url-base   (substring image-url
+                                  0 (or (string-match-p "[?]" image-url)
+                                        (length image-url))))
+           (filen      (url-filename (url-generic-parse-url url-base)))
+           (ext        (file-name-extension filen t))
+           (image-file (concat file-base ext))
+           (data-file  (concat file-base ".eld"))
+           (data       (append photo
+                               `((my-image-count   . ,n-images)
+                                 (my-image-file    . ,image-file)
+                                 (my-metadata-file . ,data-file)))))
+      (unless (file-exists-p image-file)
+        (url-copy-file image-url image-file 'ok-if-already-exists)
+        (with-temp-buffer
+          (insert (pp-to-string data))
+          (write-file data-file)))
+      data))
+
+#+END_SRC
+
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<output-file-name()>> ends here
+  ;; Local Variables:
+  ;; read-symbol-shorthands: (("img/" . "my-pexels-"))
+  ;; End:
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

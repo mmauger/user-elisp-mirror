@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sat Oct 11 21:04:52 EDT 2025>
+#+DATE: <Thu Oct 16 21:22:59 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -2150,6 +2150,22 @@ period.  If we are in a pomo break, then its cycle is not interrupted.
 
 #+END_SRC
 
+*** Use random Pomodoro images
+#+BEGIN_SRC emacs-lisp
+  (use-package emacs
+    :after (pomo-cat)
+    :config
+    (my-require 'my-pexels)
+
+    (let-alist (my-pexels-fetch-random-image "cats")
+      (when (and .my-image-file    (file-exists-p .my-image-file)
+                 .my-metadata-file (file-exists-p .my-metadata-file))
+        (setq pomo-cat-cat-image-path  .my-image-file
+              my-pomo-cat-metadata     (read (with-temp-buffer
+                                               (insert-file-contents .my-metadata-file)
+                                               (buffer-string))))))
+
+#+END_SRC
 
 * Mode specific behavior
 ** Posframe (pop-up GUI frames)
