@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sat Oct 11 21:00:26 EDT 2025>
+#+DATE: <Sun Oct 19 00:33:07 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -739,7 +739,9 @@ exactly.
           ;; create the image file
           (if (zerop (call-process graphviz-dot-dot-program nil nil nil script "-Tsvg" "-o" out-file))
               (with-temp-buffer
-                (insert-image (create-image out-file))
+                (let ((img  (create-image out-file)))
+                  ;; (insert-sliced-image img nil nil (cdr (image-size img)) 1))
+                  (insert-image (create-image out-file)))
                 (goto-char (point-max))
                 (buffer-string))
             ;; fallback on text display if there are GV problems
@@ -1017,10 +1019,10 @@ GnuPlot and then generate the graphics.
            (hfg       (face-attribute 'diary :foreground nil t))
            (ffam      (my-variable-font-family))  ;; (face-attribute 'diary :family nil t))
            (uvfg      (tod/-uv-color (apply #'max
-                                                        (or (mapcar (lambda (uv)
-                                                                      (plist-get uv :uv-index))
-                                                                    uv-data)
-                                                            '(0)))))
+                                            (or (mapcar (lambda (uv)
+                                                          (plist-get uv :uv-index))
+                                                        uv-data)
+                                                '(0)))))
            ;; files
            (script    (make-temp-file "tides" nil ".gp"))
            (plot      (expand-file-name
@@ -1051,7 +1053,9 @@ GnuPlot and then generate the graphics.
       ;; create the image file
       (if (zerop (call-process gnuplot-program script))
           (with-temp-buffer
-            (insert-image (create-image plot))
+            (let ((img  (create-image plot)))
+              ;; (insert-sliced-image img nil nil (cdr (image-size img)) 1))
+              (insert-image (create-image plot)))
             (goto-char (point-max))
             (insert "\n")
             (buffer-string))
