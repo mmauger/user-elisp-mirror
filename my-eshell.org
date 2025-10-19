@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Sep 29 21:25:47 EDT 2025>
+#+DATE: <Sun Oct 19 00:16:40 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -228,7 +228,7 @@ physically and conceptually located.
               (when-let* ((proc (get-process "xkcd.com")))
                 (delete-process proc))
               (let-alist (json-read-from-string (or out ""))
-                (insert (propertize "XKCD"
+                (insert (propertize (format "XKCD %d" .num)
                                     'face '( :weight bold
                                              :underline t
                                              :inherit (variable-pitch) ))
