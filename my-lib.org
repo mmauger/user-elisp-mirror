@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Oct 13 19:28:37 EDT 2025>
+#+DATE: <Sun Oct 19 16:56:50 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -144,6 +144,21 @@ use by =let-alist=.
         (t (message "JSON: %s" e)
            (pop-to-buffer (current-buffer))
            nil))))
+
+#+END_SRC
+
+* Display Monitors dimensions
+Return ~(width . height)~ of the display holding the frame (or the
+selected one).
+#+BEGIN_SRC emacs-lisp
+  (defun display-size (&optional frame)
+    "Return cons with width x height of FRAME (or the selected frame)."
+    (let* ((frm       (or frame (selected-frame)))
+           (disp-list (display-monitor-attributes-list))
+           (disp      (seq-find (lambda (f) (memq frm (alist-get 'frames f))) disp-list))
+           (geom      (alist-get 'geometry disp)))
+      (cons (nth 2 geom)
+            (nth 3 geom))))
 
 #+END_SRC
 
