@@ -2,7 +2,7 @@
 #+SUBTITLE: User-Elisp
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: [Sun Jul 13 15:15:44 EDT 2025]
+#+DATE: [Sun Oct 19 17:34:39 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
 
@@ -74,8 +74,10 @@ Defines org-mode ~noweb~ replacements for:
 + ~output-file-name~
 + ~this-year~
 + ~config~
-+ ~elisp-header~
-+ ~elisp-footer~
++ ~elisp-header~  ⎱	These two cannot be used as intended due to
++ ~elisp-footer~  ⎰	 Org expanding =<<noweb>>= references in the
+                        LOB's context rather than the context where
+                        the =elisp-*= reference is invoked
 
 ** Lib (=my-lib.org=)
 Defines elisp functions:
@@ -84,6 +86,7 @@ Defines elisp functions:
 + ~(my-unicode-char-to-\\N-escape &optional STR)~
 + ~(my-fetch-json URL)~
 + ~(center-string STR LEN &optional RIGHT-JUST)~
++ ~(display-size &optional FRAME)~
 
 ** Completions (=my-completions.org=)
 Configures a set of packages intended to improve the completion
@@ -174,7 +177,20 @@ cursor location. It pre-populates the query string with relevant
 keywords which can be altered or added to. It then initiates a search
 query that is either shown in an Emacs buffer or an external browser.
 
+** Pexels.com (=my-pexels.org=)
+Defines functions for fetching images through their free API.  It does
+require registration but as long as you are downloading a small number
+of images and using them for personal use, there does not appear to be
+a price associated with it.  The package supports downloading the
+image, resizing it to fit in a half width/height of the monitor
+region, and a bunch of metadata like average color values, and the
+photographer.  My set-up downloads a random image when it starts and
+prepares the image for display by the ~pomo-cat~ package when its time
+to take a break.
+
 * Packages
+These are packages that I have written that are contained in separate
+git repositories on [[GitLab.com/mmauger/]].
 ** Eye Spy (=eyespy.el=)
 Defines a simple macro for displaying elisp epression values in the
 ~*Messages*~ buffer. The macro is named 👀 and the messages are prefixed
@@ -192,13 +208,8 @@ File editing mode for Liquibase SQL formatted files.
 ** Region Size (=region-size-mode.el=)
 Minor mode that shows the selected region size in the mode line.
 
-** Org Babel Prettify Blocks (=org-babel-prettify-blocks.el=)
-Prettifies the display of ~SRC~ blocks in Org Mode files so that
-locating and identifying Babel blocks is easier.
-
 ** Yow (=yow.el=)
 This is a copy of ~lisp/obsolete/yow.el~ from Emacs 29.1 and
 ~etc/yow.lines~ from Emacs 21.3. The inclusion of copyright material
 from Zippy the Pinhead in Emacs was removed in 2003 although the code
 and copyright data still resides in the Emacs git repository.
-
