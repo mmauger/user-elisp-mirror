@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Thu Oct 16 20:48:03 EDT 2025]
+#+DATE: [Sun Oct 19 17:38:16 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
 
@@ -52,7 +52,7 @@ Where are we getting the images from and where are we putting them.
   (defconst img/api-url "api.pexels.com/v1"
     "Location of API URL; used as :host for auth-source API key.")
 
-  (defconst img/save-folder (file-name-concat my-init-dir-name "pomo-cat")
+  (defconst img/save-folder (file-name-concat my-init-dir-name "pexels")
     "Directory where downloaded graphics will be saved.")
 
   ;; Create folder for our generated graphic files
@@ -120,13 +120,12 @@ First start by figuring out how many images are available.
   (defun img/fetch-query-page (query image-num)
     "Fetch PAGE QUERY image."
     (let-alist (img/search query
-                           `((size . square)
-                             (per_page . 1)
+                           `((per_page . 1)
                              (page . ,image-num)))
       (let* ((n-images .total_results)
              (photo .photos.0)
              (id    .photos.0.id)
-             (url   .photos.0.src.medium))
+             (url   .photos.0.src.original))
         (img/-download-image query id url photo n-images))))
 
 #+END_SRC
@@ -135,21 +134,39 @@ First start by figuring out how many images are available.
 #+BEGIN_SRC emacs-lisp
   (defun img/-download-image (query id image-url json n-images)
     "Download the IMAGE-URL and save it as the QUERY-ID file with JSON metadata."
-    (let* ((file-base  (expand-file-name (format "%s-%d" query id)
-                                         img/save-folder))
-           (url-base   (substring image-url
-                                  0 (or (string-match-p "[?]" image-url)
-                                        (length image-url))))
-           (filen      (url-filename (url-generic-parse-url url-base)))
-           (ext        (file-name-extension filen t))
-           (image-file (concat file-base ext))
-           (data-file  (concat file-base ".eld"))
-           (data       (append photo
-                               `((my-image-count   . ,n-images)
-                                 (my-image-file    . ,image-file)
-                                 (my-metadata-file . ,data-file)))))
+    (let* ((file-base     (expand-file-name (format "%s-%d" query id)
+                                            img/save-folder))
+           (url-base      (substring image-url
+                                     0 (or (string-match-p "[?]" image-url)
+                                           (length image-url))))
+           (filen         (url-filename (url-generic-parse-url url-base)))
+           (ext           (file-name-extension filen t))
+           (image-file    (concat file-base ext))
+           (downl-file    (expand-file-name (make-temp-name "pexels") temporary-file-directory))
+           (image-dim     (let* ((dsp-dim   (display-size))
+                                 (width     (min 512 (/ (car dsp-dim) 2)))
+                                 (height    (min (- width 100) (/ (cdr dsp-dim) 2))))
+                            (cons width height)))
+           (magick-cmd    (list "magick"  ;; resize maintaining aspect ration to approx 512x412
+                           downl-file
+                           "-resize" (format "%dx%d>" (car image-dim) (cdr image-dim))
+                           image-file))
+           (data-file     (concat file-base ".eld"))
+           (data          (append json
+                                  `((my-image-count   . ,n-images)
+                                    (my-image-file    . ,image-file)
+                                    (my-metadata-file . ,data-file)))))
       (unless (file-exists-p image-file)
-        (url-copy-file image-url image-file 'ok-if-already-exists)
+        (url-copy-file image-url downl-file 'ok-if-already-exists)
+        (unless (zerop (apply #'call-process
+                              (car magick-cmd)
+                              nil nil nil
+                              (cdr magick-cmd)))
+          (copy-file downl-file image-file t))
+        (add-to-list 'data
+                     (cons 'my-image-dimensions
+                           (image-size (create-image image-file) :pixels))
+                     'append)
         (with-temp-buffer
           (insert (pp-to-string data))
           (write-file data-file)))
