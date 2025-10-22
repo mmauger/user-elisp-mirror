@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sun Oct 19 17:17:02 EDT 2025>
+#+DATE: <Tue Oct 21 14:12:39 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -102,7 +102,7 @@ See ~early-init.el~ for the base setup.
   (package-initialize)  ;; load up package indexes
 
   (when package-selected-packages
-    (error "\\`package-selected-packages\\' is not nil (%s)" package-selected-packages))
+    (error "`package-selected-packages' is not nil (%s)" package-selected-packages))
 
 #+END_SRC
 
@@ -1250,7 +1250,7 @@ In ~*​scratch*~ buffer:
             ([?\C-c ?E] . #'eyespy-insert) )
 
     :hook
-    (after-int . (lambda ()
+    (after-init . (lambda ()
                    (eyespy-make-eval #'my-eval-print-last-expr)))
     )
 
