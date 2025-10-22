@@ -2229,74 +2229,111 @@ period.  If we are in a pomo break, then its cycle is not interrupted.
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :preface
-    (defun my-pexels-pomo-cat-setup ()
-      "Set-up pexels interaction to configure `pomo-cat'."
-      (my-require 'my-pexels)
-      (my-pexels-random-image)
-      (my-make-pexels-image-for-pomo-cat my-pexels-image my-pexels-metadata))
+    (my-require 'my-pexels)
 
     (defvar my-pexels-image nil
       "Name of an image file downloaded from Pexels.com.")
     (defvar my-pexels-metadata nil
       "Name of a metadata file downloaded from Pexels.com.")
+    (defvar my-pexels-pomo-cat-query "cats"
+      "What should we search for on Pexels.com?")
+
+    (defun my-pexels-pomo-cat-setup ()
+      "Set-up pexels interaction to configure `pomo-cat'."
+      (when (display-graphic-p)
+        (my-pexels-random-image)
+        (my-prepare-pexels-image-for-pomo-cat my-pexels-image my-pexels-metadata)))
 
     (defun my-pexels-random-image ()
       "Fetch and establish a random image for pomo-cat."
-      (when-let* ((pexels-metadata  (my-pexels-fetch-random-image "cats")))
+      (when-let* ((pexels-metadata  (my-pexels-fetch-random-image
+                                     my-pexels-pomo-cat-query)))
         (let-alist pexels-metadata
           (when (and .my-image-file
                      (file-exists-p .my-image-file))
   	   (setq my-pexels-image    .my-image-file
   	         my-pexels-metadata .my-metadata-file)))))
 
-    (defun my-make-pexels-image-for-pomo-cat (image metad)
-        "Reformat the Pexels IMAGE and METAD for use in pomo-cat."
-        (let-alist (read (with-temp-buffer
-                           (insert-file-contents metad)
-                           (buffer-string)))
-          (let* ((id          .id)
-                 (bgcolor     .avg_color)
-                 (fgcolor     (if (color-dark-p (color-name-to-rgb bgcolor))
-                                  (color-lighten-name bgcolor 40)
-                                (color-darken-name bgcolor 40)))
-                 (copyr       (concat "\N{Copyright Sign} " .photographer))
-                 (pomo-cat    (expand-file-name
-                               (format "pomo-cat-%d.%s" id (file-name-extension image))
-                               my-pexels-save-folder))
-                 (size        (image-size (create-image image) :pixels))
-                 (maxdim      (let ((disp-dim (display-size)))
-                                (/ (min (car disp-dim) (cdr disp-dim)) 2)))
-                 (magick-cmd  (list "magick" image
-                                    ;; Make the image taller
-                                    "-background" bgcolor
-                                    "-extent" (format "%dx%d" (car size) (+ 100 (cdr size)))
-                                    ;; now make it more square
-                                    "-gravity" "south"
-                                    "-extent" (format "%dx%d" maxdim maxdim)
-                                    ;; add "Take a Break" text
-                                    "-gravity" "south"
-                                    "-fill" fgcolor
-                                    "-pointsize" "75"
-                                    "-font" "Liberation-Serif-Bold"
-                                    "-draw" "text 0,10 \"Take a Break\""
-                                    ;; add copyright to the photographer
-                                    "-gravity" "southeast"
-                                    "-pointsize" "15"
-                                    "-font" "Liberation-Serif"
-                                    "-draw" (format "text 0,0 \"%s\"" copyr)
-                                    ;; save the image
-                                    pomo-cat)))
-            (setq pomo-cat-cat-image-path
-                  (if (zerop (apply #'call-process
-                                    (car magick-cmd)
-                                    nil nil nil
-                                    (cdr magick-cmd)))
-                      pomo-cat
-                    image)))))
+    <<prepare-all-pexels-images-for-pomo-cat>>
+    <<prepare-pexels-image-for-pomo-cat>>
 
     :hook
-    (after-init . (lambda () (run-with-idle-timer 5 nil #'my-pexels-pomo-cat-setup)))
+    (after-init . (lambda () (run-with-idle-timer 30 nil #'my-pexels-pomo-cat-setup)))
     )
+
+#+END_SRC
+
+**** Prepare a Pexels image for ~pomo-cat~ use
+Take the Pexels image that was previosly resized down the a reasonable
+size and square it up and add a"Take a Break" message to the bottom of
+the image.
+
+#+NAME: prepare-pexels-image-for-pomo-cat
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-prepare-pexels-image-for-pomo-cat (image metad)
+    "Reformat the Pexels IMAGE and METAD for use in pomo-cat."
+    (let-alist (read (with-temp-buffer
+                       (insert-file-contents metad)
+                       (buffer-string)))
+      (let* ((id          .id)
+             (bgcolor     .avg_color)
+             (fgcolor     (if (color-dark-p (color-name-to-rgb bgcolor))
+                              (color-lighten-name bgcolor 40)
+                            (color-darken-name bgcolor 40)))
+             (copyr       (concat "\N{Copyright Sign} " .photographer))
+             (pomo-cat    (expand-file-name
+                           (format "pomo-cat-%d.%s" id (file-name-extension image))
+                           my-pexels-save-folder))
+             (size        (image-size (create-image image) :pixels))
+             (maxdim      (let ((disp-dim (display-size)))
+                            (/ (min (* 2 512)
+                                    (car disp-dim)
+                                    (cdr disp-dim))
+                               2)))
+             (magick-cmd  (list "magick" image
+                                ;; Make the image taller by adding band at the bottom
+                                "-background" bgcolor
+                                "-extent" (format "%dx%d" (car size) (+ 100 (cdr size)))
+                                ;; now make it square by expanding the sides and the top
+                                "-gravity" "south"
+                                "-extent" (format "%dx%d" maxdim maxdim)
+                                ;; add "Take a Break" text
+                                "-gravity" "south"
+                                "-fill" fgcolor
+                                "-pointsize" "75"
+                                "-font" "Liberation-Serif-Bold"
+                                "-draw" "text 0,10 \"Take a Break\""
+                                ;; add copyright to the photographer
+                                "-gravity" "southeast"
+                                "-pointsize" "15"
+                                "-font" "Liberation-Serif"
+                                "-draw" (format "text 0,0 \"%s\"" copyr)
+                                ;; save the image
+                                pomo-cat)))
+        (setq pomo-cat-cat-image-path
+              (if (zerop (apply #'call-process
+                                (car magick-cmd)
+                                nil nil nil
+                                (cdr magick-cmd)))
+                  pomo-cat
+                image)))))
+
+#+END_SRC
+
+Now, do it for all of the Pexel images that have been downloaded.
+#+NAME: prepare-all-pexels-images-for-pomo-cat
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-prepare-all-pexels-images-for-pomo-cat ()
+    "Prepare all Pexels images into pomo-cat images."
+    (let* ((default-directory my-pexels-save-folder))
+      (dolist (eld (directory-files "." t (rx ".eld" eos)))
+        (let-alist (read
+                    (with-temp-buffer
+                      (insert-file-contents eld)
+                      (buffer-string)))
+          (my-prepare-pexels-image-for-pomo-cat
+           .my-image-file
+           .my-metadata-file)))))
 
 #+END_SRC
 
