@@ -31,7 +31,6 @@ By linking the =init.el= script in this folder to
 is used to identify a =ENV-config.el= (or =.org=) script intended to
 provide the engagement configuration.
 
-#+INCLUDE: "my-elisp-templates.org"
 #+BEGIN_SRC emacs-lisp
   ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
 
@@ -41,7 +40,7 @@ provide the engagement configuration.
   ;; Keywords: initialization, literate-programming
 
   ;; SPDX-License-Identifier: GPL-3.0-or-later
-  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>>
 
   ;; <<license>>
 
