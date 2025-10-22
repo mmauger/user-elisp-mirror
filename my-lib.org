@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Oct 19 16:56:50 EDT 2025>
+#+DATE: <Tue Oct 21 20:56:12 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -69,15 +69,15 @@ This function sorts lists of strings and treats ~nil~ as empty strings.
     `(progn
        (with-temp-buffer
          (insert ,@body-text)
+         (goto-char (point-min))
          (let ((inhibit-point-motion-hooks t)
-               (maxlen 0)
+               (maxlen (- (pos-eol) (pos-bol)))
                (len 0))
-           (goto-char (point-min))
            (while (< (forward-line) 1)
              (setq len (- (pos-eol) (pos-bol)))
              (when (> len maxlen)
                (setq maxlen len)))
-         ;; Pad the last line
+           ;; Pad the last line
            (goto-char (point-max))
            (insert (make-string maxlen ?\s)))
          (kill-rectangle (point-min) (point-max) t))
@@ -157,8 +157,9 @@ selected one).
            (disp-list (display-monitor-attributes-list))
            (disp      (seq-find (lambda (f) (memq frm (alist-get 'frames f))) disp-list))
            (geom      (alist-get 'geometry disp)))
-      (cons (nth 2 geom)
-            (nth 3 geom))))
+      (when (display-graphic-p)
+        (cons (nth 2 geom)
+              (nth 3 geom)))))
 
 #+END_SRC
 
