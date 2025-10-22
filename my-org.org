@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Tue Oct  7 15:39:46 EDT 2025]
+#+DATE: [Tue Oct 21 20:24:31 EDT 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -162,6 +162,11 @@ Indent sections in the Org file based on the outline depth.
 #+END_SRC
 
 ** Format ~SRC~ block options
+Hide ~#+BEGIN_SRC~ options behind a "hamburger-style" indicator.
+
+Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#source-code-blocks][Diego Zamboni init.el Org Prettify]]
+which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Roulund's Pretty Org babel blocks]]
+
 #+BEGIN_SRC emacs-lisp
   (defvar my-org-src-options-char ?\N{Trigram For Heaven}
     "Character to be displayed in place of Org-Src options.")
@@ -173,8 +178,7 @@ Indent sections in the Org file based on the outline depth.
                 (options-buf    (car (last (match-data 0))))
                 (options-str    (match-string-no-properties 1)))
       (add-text-properties options-b options-e
-                           `( help-echo ,(format "\N{Eyes} my-org-src-options: \`%s\' %c"
-                                                 options-str my-org-src-options-char) ))
+                           `( help-echo ,(format "%c \`%s\'" my-org-src-options-char options-str) ))
       (let ((generated-md (list options-b options-e options-buf))
             (prettify-symbols-compose-predicate (lambda (_s _e _m) t)))
         ;;      (lambda (start end match)
