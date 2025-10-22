@@ -137,20 +137,20 @@ personal package archives.
     (my-package-archive-dir pkgname
                             (expand-file-name "elpa/packages" my-project-tree)))
 
-  (defun my-personal-package-archive (pkgname)
-    "Folder containing an package named PKGNAME in this repo."
-    (my-package-archive-dir pkgname
-                            (expand-file-name "packages" my-init-dir-name)))
+  ;; (defun my-personal-package-archive (pkgname)
+  ;;   "Folder containing an package named PKGNAME in this repo."
+  ;;   (my-package-archive-dir pkgname
+  ;;                           (expand-file-name "packages" my-init-dir-name)))
 
-  (defun my-private-package-archive (pkgname)
-    "Folder containing an package named PKGNAME in the private repo."
-    (my-package-archive-dir pkgname
-                            (expand-file-name "packages" my-private-init-dir-name)))
+  ;; (defun my-private-package-archive (pkgname)
+  ;;   "Folder containing an package named PKGNAME in the private repo."
+  ;;   (my-package-archive-dir pkgname
+  ;;                           (expand-file-name "packages" my-private-init-dir-name)))
 
   (defun my-package-archive (pkgname)
     "Folder containing an package named PKGNAME."
-    (or (my-private-package-archive pkgname)
-        (my-personal-package-archive pkgname)
+    (or ;; (my-private-package-archive pkgname)
+        ;; (my-personal-package-archive pkgname)
         (my-elpa-archive pkgname)))
 
   (defun my-package-archive-dir (pkgname pkgtree)
