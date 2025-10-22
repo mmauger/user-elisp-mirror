@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Oct 19 00:16:40 EDT 2025>
+#+DATE: <Sun Oct 19 20:22:32 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -83,13 +83,14 @@ some humorous content to make the day go better.
        (concat
         (propertize
          "Welcome to the Emacs shell\n"
-         'face (append (if (facep 'modus-themes-fg-green-warmer)
-                           '( :inherit (modus-themes-fg-green-warmer
-                                        variable-pitch) )
-                         '( :inherit variable-pitch
-                                     :foreground "medium sea green" ))
-                       '( :weight bold
-                          :height 1.5 )))
+         'font-lock-face
+         (append (if (facep 'modus-themes-fg-green-warmer)
+                     '( :inherit (modus-themes-fg-green-warmer
+                                  variable-pitch) )
+                   '( :inherit variable-pitch
+                      :foreground "medium sea green" ))
+                 '( :weight bold
+                    :height 1.5 )))
         (my-eshell-banner)
         "\n\n")
        'insert-in-front-hooks  '( eshell--mark-as-output
@@ -164,8 +165,7 @@ Start in =eshell= on a GUI; in =*scratch*= on a TUI.
     (concat
      (propertize "-"
                 'display         '(space :width text)
-                'font-lock-face  'my-eshell-divider-line
-                'fontified       t)
+                'font-lock-face  'my-eshell-divider-line)
      "\n\n"))
 
 #+END_SRC
@@ -182,18 +182,15 @@ physically and conceptually located.
                          user-full-name
                          (or my-location-descr
                              "The Planet Earth"))
-                 'face '(( :inherit variable-pitch
-                           :height 1.1
-                           :inverse-video t )))
+                 'font-lock-face
+                 '(( :inherit variable-pitch
+                     :height 1.1
+                     :inverse-video t )))
      (when-let* (( (display-graphic-p) )
                  ( my-location-image )
-                 (image-file (locate-library (file-name-concat "images" my-location-image)))
-                 (image-type (intern (file-name-extension image-file))))
+                 (image-file (locate-library (file-name-concat "images" my-location-image))))
        (propertize " "
-                   'display        `( image
-                                      :type ,image-type
-                                      :file ,image-file )
-                   'fontified      t
+                   'display        (create-image image-file)
                    'rear-nonsticky '(display)))
      "\n\n"
      (my-eshell--divider)))
@@ -229,11 +226,14 @@ physically and conceptually located.
                 (delete-process proc))
               (let-alist (json-read-from-string (or out ""))
                 (insert (propertize (format "XKCD %d" .num)
-                                    'face '( :weight bold
-                                             :underline t
-                                             :inherit (variable-pitch) ))
+                                    'font-lock-face
+                                    '( :weight bold
+                                       :underline t
+                                       :inherit (variable-pitch) ))
                         ": "
-                        (propertize .title 'face '(bold variable-pitch))
+                        (propertize .title
+                                    'font-lock-face
+                                    '( :inherit (bold variable-pitch) ))
                         "\n")
                 (if (display-graphic-p)
                     (prog1
@@ -241,17 +241,20 @@ physically and conceptually located.
                       (when-let* ((proc (get-process "imgs.xkcd.com")))
                         (delete-process proc)))
                   (insert (propertize "\nXKCD cartoon cannot be displayed\n"
-                                      'face '( :inherit warning ))))
+                                      'font-lock-face
+                                      '( :inherit warning ))))
                 (insert "\n")
                 (let ((alta (point))
                       (fill-column winw))
                   (insert (propertize .alt
-                                      'face '( :slant italic
-                                               :height 0.9 )))
+                                      'font-lock-face
+                                      '( :slant italic
+                                         :height 0.9 )))
                   (fill-region alta (point)))))
           (t
            (insert (propertize "\nXKCD is not available\n"
-                               'face '( :inherit warning ))
+                               'font-lock-face
+                               '( :inherit warning ))
                    (format "%s" err))))
         (concat
          (string-trim (buffer-string))
