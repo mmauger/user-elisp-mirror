@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Oct 19 00:33:07 EDT 2025>
+#+DATE: <Sun Oct 26 20:03:51 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -387,11 +387,13 @@ Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holiday
                                                      (list  1  1 displayed-year))
                                                     (calendar-absolute-from-gregorian
                                                      (list 12 31 displayed-year))))))
+    ;; Add unique holiday entries for holidays we don't already know about
     (setopt holiday-other-holidays
             (seq-uniq
              (append holiday-other-holidays
-                     (cl-find-if-not
-                      (##member (cdr (last %1)) holiday-names)
+                     (seq-filter
+                      (##let ((name (car (last %1))))
+                        (not (member-ignore-case name holiday-names)))
                       my-holidays)))))
 
 #+END_SRC
@@ -409,7 +411,7 @@ Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holiday
              (holi-date       (calendar-gregorian-from-absolute (+ thanksgiving n)))
              (mon             (calendar-extract-month holi-date))
              (day             (calendar-extract-day holi-date)))
-        (list 'holiday-fixed mon day holiday)))
+        (holiday-fixed mon day holiday)))
 
     <<my-holidays>>
 
