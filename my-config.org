@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Oct 21 14:12:39 EDT 2025>
+#+DATE: <Sun Oct 26 20:12:27 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -50,7 +50,7 @@ provide the engagement configuration.
   ;; in the Git repository [<<git-repository()>>].
 
   ;;; Code:
- 
+
 #+END_SRC
 
 Load up libraries we know we need,
@@ -1375,6 +1375,7 @@ Locate files that you have touched recently.
 #+BEGIN_SRC emacs-lisp
   (use-package ibuffer
     :bind ([remap list-buffers] . #'ibuffer)
+
     )
 
 #+END_SRC
@@ -1391,8 +1392,8 @@ Locate files that you have touched recently.
               (kill-read-only-ok t)
               (last-command nil))
           ;; Move the point up or down in the same column
-          (line-move n)
-          (kill-ring-save (point) (pos-eol))))
+          (line-move n t)
+          (copy-region-as-kill (point) (pos-eol))))
       ;; We left the `save-excursion' so we returned to where we started
       ;; Yank the text we copied and leave the point at the start
       (yank '(4)))
@@ -1775,7 +1776,6 @@ Add tilde in the fringe for all lines after the last line of a buffer.
   (fringe-mode 15)
 
 #+END_SRC
-
 
 ** Font selection
 
@@ -2336,6 +2336,7 @@ Now, do it for all of the Pexel images that have been downloaded.
            .my-metadata-file)))))
 
 #+END_SRC
+
 
 * Mode specific behavior
 ** Posframe (pop-up GUI frames)

@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Recentf
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Thu Oct  9 16:22:00 EDT 2025>
+#+DATE: <Fri Oct 24 18:34:20 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -238,7 +238,7 @@ Use same icons that treemacs uses.
 #+NAME: recentf-icons
 #+BEGIN_SRC emacs-lisp :tangle no
   (use-package treemacs
-    :init
+    :preface
     (require 'treemacs-icons)
 
     (defun my-eshell-recentf--icon (file)
