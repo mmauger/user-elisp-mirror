@@ -3205,6 +3205,31 @@ Keeping track of parenthesis is vital in programming.
 
 #+END_SRC
 
+** Comint
+Make prompt read only
+#+BEGIN_SRC emacs-lisp
+  (use-package comint
+    :preface
+    (defun my-comint-delete-forward-char (n &optional killflag)
+      "Replace `delete-forward-char' when `read-only' prompts are present."
+      (declare (interactive-only delete-char))
+      (interactive "p\nP")
+      (let ((inhibit-read-only t))
+        (funcall-interactively #'delete-forward-char n killflag)))
+
+    :init
+    (setopt comint-prompt-read-only t)
+
+    :bind
+    ( :map comint-mode-map
+      ("<remap> <kill-region>" . comint-kill-region)
+      ("<remap> <kill-whole-line>" . comint-kill-whole-line)
+      ("<remap> <delete-forward-char>" . my-comint-delete-forward-char)
+      )
+    )
+
+#+END_SRC
+
 ** Shell Scripting
 Make sure all scripts with a shebang line are made executable
 #+BEGIN_SRC emacs-lisp
