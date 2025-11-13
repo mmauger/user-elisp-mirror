@@ -38,6 +38,7 @@
       (message "\N{Eyes} Debug-Init Disabled")
     (setq-default debug-on-error t
                   debug-on-quit t
+                  backtrace-on-redisplay-error t
                   use-package-verbose t
                   use-package-expand-minimally nil
                   use-package-compute-statistics t)
@@ -134,7 +135,8 @@ buffer and exclude it from the package archive list."
 
 ;; Do not restore existing packages--start fresh
 (setopt package-enable-at-startup nil
-        package-selected-packages nil)
+        package-selected-packages nil
+        package-vc-selected-packages nil)
 
 (provide 'early-init)
 ;;; early-init.el ends here
