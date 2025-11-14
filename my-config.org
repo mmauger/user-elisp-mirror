@@ -3394,20 +3394,20 @@ made to the distributed module.
 
 *** List defined connections
 #+BEGIN_SRC emacs-lisp
-  (defun sql-get-connection-setting (connection setting)
-    "Fetch the SETTING from CONNECTION."
-    (let* ((conn (cond
-                  ((listp connection)
-                   (cond
-                    ((listp (car connection)) connection)
-                    ((stringp (car connection)) (cdr connection))))
-                  ((stringp connection) (cdr (assoc-string connection sql-connection-alist)))))
-           (value (nth 1 (assq setting conn))))
-      (pcase value
-        (`(quote ,prod) prod)
-        ((rx bos "'") (intern (substring (symbol-name value) 1)))
-        ((pred symbolp) value)
-        (_ value))))
+  ;; (defun sql-get-connection-setting (connection setting)
+  ;;   "Fetch the SETTING from CONNECTION."
+  ;;   (let* ((conn (cond
+  ;;                 ((listp connection)
+  ;;                  (cond
+  ;;                   ((listp (car connection)) connection)
+  ;;                   ((stringp (car connection)) (cdr connection))))
+  ;;                 ((stringp connection) (cdr (assoc-string connection sql-connection-alist)))))
+  ;;          (value (nth 1 (assq setting conn))))
+  ;;     (pcase value
+  ;;       (`(quote ,prod) prod)
+  ;;       ((rx bos "'") (intern (substring (symbol-name value) 1)))
+  ;;       ((pred symbolp) value)
+  ;;       (_ value))))
 
   (defun sql-list-connections (&optional name-re)
     "List all connection whose name matches NAME-RE."
