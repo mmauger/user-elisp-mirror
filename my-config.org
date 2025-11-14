@@ -2091,18 +2091,23 @@ makes LSP packages available on demand.
 #+BEGIN_SRC emacs-lisp
   (require 'treesit)
 
-  ;; (use-package treesit-auto
-  ;;   :custom
-  ;;   (treesit-auto-install 'prompt)
-  ;;   :custom
-  ;;   (treesit-auto-langs '( awk bash clojure commonlisp dockerfile elixir
-  ;;                          javascript json make markdown org perl python
-  ;;                          r ruby rust scala sql yaml ))
-  ;;   :config
-  ;;   (treesit-auto-install-all)
-  ;;   (treesit-auto-add-to-auto-mode-alist)
-  ;;   :hook
-  ;;   (add-init . global-treesit-auto-mode))
+  (use-package treesit-auto
+    :ensure
+    :after (treesit)
+
+    :custom
+    (treesit-auto-install 'prompt)
+    (treesit-auto-langs '( awk bash clojure commonlisp dockerfile elixir
+                           javascript json make markdown org perl python
+                           r ruby rust scala sql yaml ))
+
+    :config
+    (treesit-auto-install-all)
+    (treesit-auto-add-to-auto-mode-alist)
+
+    :hook
+    (after-init . global-treesit-auto-mode)
+    )
 
 #+END_SRC
 
