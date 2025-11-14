@@ -1527,65 +1527,72 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 
 #+END_SRC
 
-*** FFAP and VFAP
+*** COMMENT FFAP and VFAP
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :preface
     (require 'ffap)
-    (defun my-ffap (&optional filename)
-      "Find File at Point and possibly a specific line."
-      (interactive)
-      (let* ((name (or filename (ffap-string-at-point 'file)))
-             (fname name)
-             (fline nil))
+    ;; (defun my-ffap (&optional filename)
+    ;;   "Find File at Point and possibly a specific line."
+    ;;   (interactive)
+    ;;   (let* ((name (or filename (ffap-string-at-point 'file)))
+    ;;          (fname name)
+    ;;          (fline nil))
 
-        (when (string-match "^\\(.+\\):\\([[:digit:]]+\\):?" name)
-          (setq fname (match-string 1 name)
-                fline (string-to-number (match-string 2 name))))
+    ;;     (when (string-match "^\\(.+\\):\\([[:digit:]]+\\):?" name)
+    ;;       (setq fname (match-string 1 name)
+    ;;             fline (string-to-number (match-string 2 name))))
 
-        (setq fname (if (and (fboundp 'cygwin-convert-file-name-from-windows)
-                             (string-match-p "^[[:alnum:]][:][\\/]" fname))
-                        (cygwin-convert-file-name-from-windows fname t)
-                      (expand-file-name fname default-directory)))
+    ;;     (setq fname (if (and (fboundp 'cygwin-convert-file-name-from-windows)
+    ;;                          (string-match-p "^[[:alnum:]][:][\\/]" fname))
+    ;;                     (cygwin-convert-file-name-from-windows fname t)
+    ;;                   (expand-file-name fname default-directory)))
 
-        ;; Replace local working directory in `default-directory' if
-        ;; on remote host, and filename is not remote: use filename in
-        ;; place of default path
-        (when (and fname
-                   (not (file-remote-p fname))
-                   (file-remote-p default-directory))
-          (let ((cd (tramp-dissect-file-name default-directory)))
-            (setq fname (tramp-make-tramp-file-name
-                         (tramp-file-name-method cd)
-                         (tramp-file-name-user cd)
-                         (tramp-file-name-user-domain cd)
-                         (tramp-file-name-host cd)
-                         fname
-                         (tramp-file-name-hop cd)))))
+    ;;     ;; Replace local working directory in `default-directory' if
+    ;;     ;; on remote host, and filename is not remote: use filename in
+    ;;     ;; place of default path
+    ;;     (when (and fname
+    ;;                (not (file-remote-p fname))
+    ;;                (file-remote-p default-directory))
+    ;;       (let ((cd (tramp-dissect-file-name default-directory)))
+    ;;         (setq fname (tramp-make-tramp-file-name
+    ;;                      (tramp-file-name-method cd)
+    ;;                      (tramp-file-name-user cd)
+    ;;                      (tramp-file-name-user-domain cd)
+    ;;                      (tramp-file-name-host cd)
+    ;;                      fname
+    ;;                      (tramp-file-name-hop cd)))))
 
-        (when name
-          (if (and fname (file-exists-p fname))
-              (find-file fname)
-            (find-file-at-point filename))
-          (when fline
-            (goto-char (point-min))
-            (forward-line (- fline 1))))))
+    ;;     (when name
+    ;;       (if (and fname (file-exists-p fname))
+    ;;           (find-file fname)
+    ;;         (find-file-at-point filename))
+    ;;       (when fline
+    ;;         (goto-char (point-min))
+    ;;         (forward-line (- fline 1))))))
 
-    (defun my-vfap (&optional filename)
-      (interactive)
-      (my-ffap filename)
-      (read-only-mode))
+    ;; (defun my-vfap (&optional filename)
+    ;;   (interactive)
+    ;;   (my-ffap filename)
+    ;;   (setq-local buffer-read-only t))
+
+    (ffap-bindings)
 
     :bind
-    ([f9] . #'my-ffap)
-    ([(control f9)] . #'my-vfap)
+    ;; ( ([f9] . #'my-ffap)
+    ;;   ([(control f9)] . #'my-vfap) )
+    ( ([f9] . #'find-file-at-point)
+      ([(control f9)] . #'ffap-read-only ))
     )
 
 #+END_SRC
 
 *** Compare a buffer to it's file
 #+BEGIN_SRC emacs-lisp
-  (global-set-key [?\C-c ?=] #'diff-buffer-with-file)
+  (use-package emacs
+    :bind
+    ([(control c) ?=] . #'diff-buffer-with-file)
+    )
 
 #+END_SRC
 
