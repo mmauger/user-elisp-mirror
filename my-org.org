@@ -469,21 +469,6 @@ Replaced by ~org-modern~.
 
 #+END_SRC
 
-** COMMENT Prettify BEGIN/END blocks
-Make BEGIN/END blocks in Org look prettier.
-
-Based on code from [[https://github.com/zzamboni/dot-emacs/blob/master/init.org#source-code-blocks][Diego Zamboni init.el Org Prettify]]
-which is based on [[https://pank.eu/blog/pretty-babel-src-blocks.html][Rasmus Roulund's Pretty Org babel blocks]]
-
-#+BEGIN_SRC emacs-lisp
-  (use-package org-babel-prettify-blocks
-    :disable
-    :my-devel
-
-    :hook (org-mode . org-babel-prettify-blocks-mode))
-
-#+END_SRC
-
 ** Org PosFrame
 Display Org popup buffers as posframes.
 
