@@ -1327,27 +1327,40 @@ Locate files that you have touched recently.
       (when fname
         (find-file fname)))
 
+    (defun my-is-git-ignored-p (fname)
+      "Is FNAME ignored by the controlling GIT repository?"
+      (let* ((full-path (expand-file-name fname))
+             (default-directory (file-name-directory full-path))
+             (file-name (file-name-nondirectory full-path)))
+        (require 'magit-git)
+        (not (not
+              (magit-file-ignored-p file-name)))))
+
     :bind
     ([?\C-x ?\C-r] . my-find-recentf-files)
 
     :hook
-    (add-init . recentf-mode)
+    (after-init . recentf-mode)
 
     :config
     (require 'xdg)
     (add-to-list 'recentf-keep #'my-keep-newly-saved-files)
-    (let ((init-dir-name  (recentf-expand-file-name my-init-dir-name))
-          (user-emacs-dir (recentf-expand-file-name user-emacs-directory))
-          (cache-home     (recentf-expand-file-name (xdg-cache-home)))
-          (config-emacs   (recentf-expand-file-name (file-name-concat (xdg-config-home) "emacs"))))
+    (let ((init-dir-name      (recentf-expand-file-name my-init-dir-name))
+          (private-dir-name   (recentf-expand-file-name my-private-init-dir-name))
+          (user-emacs-dir     (recentf-expand-file-name user-emacs-directory))
+          (cache-home         (recentf-expand-file-name (xdg-cache-home)))
+          (config-emacs       (recentf-expand-file-name (file-name-concat (xdg-config-home) "emacs"))))
       (mapc (apply-partially #'add-to-list 'recentf-exclude)
-            (list (rx bos (literal init-dir-name) "/my-" (0+ nonl) ".el" eos)
+            (list (lambda (fn) (not (file-exists-p fn)))
+                  (rx bos (regexp (regexp-opt (list init-dir-name private-dir-name)))
+                      "/my-" (0+ nonl) ".el" eos)
                   (rx bos (literal user-emacs-dir))
                   (rx bos (literal temporary-file-directory))
                   (rx bos (literal cache-home) "/")
                   (rx bos (literal config-emacs) "/")
                   (rx bos "/usr/share/")
                   #'file-symlink-p
+                  #'my-is-git-ignored-p
                   )))
     )
 
