@@ -1,7 +1,7 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Thu May  8 22:34:58 EDT 2025>
+#+DATE: <Sat Nov  1 21:43:40 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -54,6 +54,7 @@ Lets make sure we have our browsers available.
   (use-package eww :defer t)
 
   (use-package w3m
+    :ensure
     :defer t
     :if (executable-find "w3m"))
 
