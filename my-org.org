@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Tue Oct 21 20:24:31 EDT 2025]
+#+DATE: [Fri Nov  7 13:45:48 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -279,16 +279,12 @@ underlying language mode and thus shouldn't be permanent.
 Encase blocks with properly indented line graphics.
 #+BEGIN_SRC emacs-lisp
   (use-package org-modern-indent
-    :ensure
+    :vc ( :url "https://github.com/jdtsmith/org-modern-indent" )
     :after (org-indent org-modern)
 
     :init
-    ;; org-modern only takes the first character so this doesn't help
-    (setq org-modern-indent-begin (propertize "╭─" 'face 'org-modern-indent-bracket-line)
-          org-modern-indent-guide (propertize "│ " 'face 'org-modern-indent-bracket-line)
-          org-modern-indent-end   (propertize "╰─" 'face 'org-modern-indent-bracket-line))
-
-    (add-hook 'org-mode-hook #'org-modern-indent-mode 90))
+    (add-hook 'org-modern-mode-hook #'org-modern-indent-mode 90) ;; need to add at end of hook list
+    )
 
 #+END_SRC
 
@@ -458,6 +454,7 @@ In prose text, treat the emphasis characters as electric pairs.
 #+END_SRC
 
 ** COMMENT Org Bullets
+Replaced by ~org-modern~.
 #+BEGIN_SRC emacs-lisp
   (use-package org-bullets
     :ensure
@@ -494,8 +491,7 @@ Display Org popup buffers as posframes.
   (use-package org-popup-posframe
     :ensure
     :after (org posframe)
-    :vc ( :url "https://github.com/A7R7/org-popup-posframe"
-        :rev :newest )
+    :vc ( :url "https://github.com/A7R7/org-popup-posframe" )
 
     :hook org-mode
 
