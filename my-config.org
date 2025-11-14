@@ -3511,8 +3511,8 @@ without having to commit to a full VC infrastructure.
     (project-vc-merge-submodules t)
     (project-mode-line t)
     (project-mode-line-format '(:eval (my-project-mode-line-format)))
-    (project-mode-line-face '( :slant italic
-                               :inherit modus-themes-fg-green )))
+    (project-mode-line-face `( :slant italic
+                               :foreground ,(modus-themes-get-color-value 'green) )))
 
 #+END_SRC
 
@@ -3678,20 +3678,20 @@ Or, ~eshell~ within a project
   (defun my-comint-reset-mode-line (proc _event)
     (when-let* ((pbuf (process-buffer proc))
                 (dead (not (comint-check-proc pbuf)))
-                (remap (buffer-local-value 'my-comint--mode-line-face-remap pbuf)))
+                (remap (buffer-local-value 'my-comint--mode-line-face-remap pbuf))
+                (red  (modus-themes-get-color-value 'bg-red-intense)))
       (with-current-buffer pbuf
         (face-remap-remove-relative remap)
         (setq-local my-comint--mode-line-face-remap nil)
-        (face-remap-add-relative 'mode-line-buffer-id
-                                 'modus-themes-subtle-red))))
+        (face-remap-add-relative 'mode-line-buffer-id :background red))))
 
   (defun my-comint-set-mode-line ()
     (when-let* ((pbuf (current-buffer))
                 (proc (get-buffer-process pbuf))
-                (psts (comint-check-proc pbuf)))
+                (psts (comint-check-proc pbuf))
+                (green (modus-themes-get-color-value 'bg-green-intense)))
       (setq-local my-comint--mode-line-face-remap
-                  (face-remap-add-relative 'mode-line-buffer-id
-                                           'modus-themes-subtle-green))
+                  (face-remap-add-relative 'mode-line-buffer-id :background green))
       (if-let* ((psnt (process-sentinel proc)))
           (advice-add psnt :before #'my-comint-reset-mode-line)
         (set-process-sentinel proc #'my-comint-reset-mode-line))))

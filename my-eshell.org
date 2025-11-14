@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Oct 19 20:22:32 EDT 2025>
+#+DATE: <Tue Nov  4 20:06:30 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -84,13 +84,10 @@ some humorous content to make the day go better.
         (propertize
          "Welcome to the Emacs shell\n"
          'font-lock-face
-         (append (if (facep 'modus-themes-fg-green-warmer)
-                     '( :inherit (modus-themes-fg-green-warmer
-                                  variable-pitch) )
-                   '( :inherit variable-pitch
-                      :foreground "medium sea green" ))
-                 '( :weight bold
-                    :height 1.5 )))
+         `( :inherit variable-pitch
+            :foreground ,(modus-themes-get-color-value 'green-warmer)
+            :weight bold
+            :height 1.5 ))
         (my-eshell-banner)
         "\n\n")
        'insert-in-front-hooks  '( eshell--mark-as-output
