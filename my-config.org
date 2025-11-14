@@ -3200,69 +3200,6 @@ Narrow dired to match filter
 
 #+END_SRC
 
-** Read on-line sources
-*** ElFeed
-Read RSS feeds in Emacs
-#+BEGIN_SRC emacs-lisp
-  (use-package elfeed
-    :ensure
-    :custom
-    (elfeed-search-filter "@2-week-ago +unread")
-    (elfeed-feeds '(("https://sachachua.com/blog/feed" emacs sacha)
-                    ("https://emacs.tv/videos.rss" emacs emacs.tv)
-                    ("https://planet.postgresql.org/rss20.xml" postgresql pg.org)
-                    ("https://postgresconf.org/blog/feed.rss" postgresql conf)
-                    ("https://blog.crunchydata.com/blog/rss.xml" postgresql crunchydata)
-                    ("https://www.enterprisedb.com/blog/rss.xml" postgresql edb)
-                    ("https://www.pgmustard.com/blog?format=rss" postgresql pgmustard)
-                    ("https://medium.com/tag/postgres" postgresql medium)
-                    ("https://www.2ndquadrant.com/en/blog/feed/" postgresql 2ndq)
-                    ("https://dev.to/feed" dev.to)
-                    ("https://fedoramagazine.org/feed/" fedora mag)
-                    ("http://communityblog.fedoraproject.org/?feed=rss2" fedora blog)
-                    ("https://thisweek.gnome.org/index.xml" gnome)
-                    ("https://hnrss.org/newest" hacker-news)
-                    ("https://www.reddit.com/r/emacs.rss" emacs reddit)
-                    ("https://www.reddit.com/r/boston.rss" boston reddit)
-                    ("https://www.reddit.com/r/QuincyMa.rss" quincy reddit)
-                    ("https://www.boston.com/?feed=rss" news boston-com)
-                    ("https://www.boston.com/category/sports/feed/" sports boston-com)
-                    ("https://www.boston.com/tag/boston-red-sox/?feed=rss" sports red-soz boston-com)
-                    ))
-    :bind
-    ( :map elfeed-search-mode-map
-      ("U" . elfeed-update)))
-
-#+END_SRC
-
-*** COMMENT Hacker News
-Read Hacker News in Emacs.
-
-#+begin_comment
-Renders in Org buffer and does not support account.
-#+end_comment
-
-#+BEGIN_SRC emacs-lisp
-  (use-package hnreader
-    :ensure
-    )
-
-#+END_SRC
-*** COMMENT Reddit
-Read Reddit in Emacs
-
-#+begin_comment
-Renders in Org buffer and does not support accounts.
-#+end_comment
-
-#+BEGIN_SRC emacs-lisp
-  (use-package reddigg
-    :ensure
-    )
-
-#+END_SRC
-
-
 ** Repeat Mode
 Allow some keys in nested keymaps to be easily repeated.
 #+BEGIN_SRC emacs-lisp
@@ -3984,6 +3921,138 @@ Search a topic on the web (in Duck Duck Go) all within Emacs.
             'w3m
             'eww))
   (define-key global-map [f7] #'my-websearch-run-query)
+
+#+END_SRC
+
+** Read on-line sources
+*** ElFeed
+Read RSS feeds in Emacs
+#+BEGIN_SRC emacs-lisp
+  (use-package elfeed
+    :ensure
+    :preface
+    (defun my-elfeed--parse-opml2 (xml)
+      "Parse XML (from `xml-parse-region') into `elfeed-feeds' list."
+      (cl-loop for (tag attr . content) in (cl-remove-if-not #'listp xml)
+               count tag into work-around-bug  ; bug#15326
+               when (assoc 'xmlUrl attr)
+               collect (append (list (cdr it))
+                               (mapcar #'intern
+                                       (string-split (alist-get 'category attr "")
+                                                     "[\s,]+" t "[ ./]+")))
+               else append (my-elfeed--parse-opml2 content)))
+
+    (defun my-elfeed--feed-equal (f1 f2)
+      "Compare F1 to F2.  In format of `(url-str tag...)'."
+      (and (string= (car f1) (car f2))
+           (eq (sort (cdr f1))
+               (sort (cdr f2)))))
+
+    (defun my-elfeed-load-opml2 (file)
+      "Load feeds from an OPML file into `elfeed-feeds'.
+  When called interactively, the changes to `elfeed-feeds' are
+  saved to your customization file."
+      (interactive "fOPML2 file: ")
+      (let* ((xml (xml-parse-file file))
+             (feeds (my-elfeed--parse-opml2 xml))
+             (full (append feeds elfeed-feeds)))
+        (prog1 (setf elfeed-feeds (cl-delete-duplicates full :test #'my-elfeed--feed-equal))
+          (when (called-interactively-p 'any)
+            (customize-save-variable 'elfeed-feeds elfeed-feeds)
+            (elfeed-log 'notice "%d feeds loaded from %s" (length feeds) file)))))
+
+    (defun my-elfeed-export-opml2 (file)
+      "Export the current feed listing to OPML-formatted FILE."
+      (interactive "FOutput OPML2 file: ")
+      (with-temp-file file
+        (let ((standard-output (current-buffer)))
+          (princ "<?xml version=\"1.0\"?>\n")
+          (xml-print
+           `((opml ((version . "2.0"))
+                   (head ()
+                         (title () "Elfeed Export")
+                         (dateCreated () ,(format-time-string "%c"))
+                         (ownerName () ,user-full-name)
+                         (ownerEmail () ,user-mail-address))
+                   (body ()
+                         ,@(cl-loop for url in (elfeed-feed-list)
+                                    for feed = (elfeed-db-get-feed url)
+                                    for title = (or (elfeed-feed-title feed) "")
+                                    for category = (elfeed-feed-autotags feed)
+                                    collect `(outline ((xmlUrl . ,url)
+                                                       (type . "rss")
+                                                       (text . ,title)
+                                                       (category
+                                                        . ,(string-join
+                                                            (mapcar
+                                                             #'prin1-to-string
+                                                             category)
+                                                            " "))))))))))))
+
+    (defun my-elfeed-use-w3m ()
+      "Make sure when you follow a link that it uses w3m if available."
+      (when (memq 'w3m (mapcar #'car my-websearch-browser-alist))
+        (setq-local browse-url-browser-function #'w3m-browse-url)))
+
+    :custom
+    (elfeed-search-filter "@2-week-ago +unread")
+    (elfeed-feeds '(("https://sachachua.com/blog/feed" emacs sachachua)
+                    ("https://emacs.tv/videos.rss" emacs emacs.tv)
+                    ("https://planet.postgresql.org/rss20.xml" postgresql pg.org)
+                    ("https://postgresconf.org/blog/feed.rss" postgresql conf)
+                    ("https://blog.crunchydata.com/blog/rss.xml" postgresql crunchydata)
+                    ("https://www.enterprisedb.com/blog/rss.xml" postgresql edb)
+                    ("https://www.pgmustard.com/blog?format=rss" postgresql pgmustard)
+                    ("https://medium.com/tag/postgres" postgresql medium)
+                    ("https://www.2ndquadrant.com/en/blog/feed/" postgresql 2ndq)
+                    ("https://dev.to/feed" dev.to)
+                    ("https://www.phoronix.com/rss.php" linux phoronix)
+                    ("https://fedoramagazine.org/feed/" fedora mag)
+                    ("http://communityblog.fedoraproject.org/?feed=rss2" fedora blog)
+                    ("https://thisweek.gnome.org/index.xml" gnome)
+                    ("https://hnrss.org/newest" hacker-news)
+                    ("https://www.reddit.com/r/emacs.rss" emacs reddit)
+                    ("https://www.reddit.com/r/boston.rss" boston reddit)
+                    ("https://www.reddit.com/r/QuincyMa.rss" quincy reddit)
+                    ("https://www.boston.com/?feed=rss" news boston boston-com)
+                    ("https://www.boston.com/category/sports/feed/" sports boston-com)
+                    ("https://www.boston.com/tag/boston-red-sox/?feed=rss" sports red-sox boston-com)
+                    ))
+
+    :bind
+    ( :map elfeed-search-mode-map
+      ("U" . elfeed-update) )
+
+    :hook
+    (elfeed-show-mode . my-elfeed-use-w3m)
+    )
+
+#+END_SRC
+
+*** COMMENT Hacker News
+Read Hacker News in Emacs.
+
+#+begin_comment
+Renders in Org buffer and does not support account.
+#+end_comment
+
+#+BEGIN_SRC emacs-lisp
+  (use-package hnreader
+    :ensure
+    )
+
+#+END_SRC
+*** COMMENT Reddit
+Read Reddit in Emacs
+
+#+begin_comment
+Renders in Org buffer and does not support accounts.
+#+end_comment
+
+#+BEGIN_SRC emacs-lisp
+  (use-package reddigg
+    :ensure
+    )
 
 #+END_SRC
 
