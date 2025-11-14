@@ -2126,6 +2126,10 @@ makes LSP packages available on demand.
   (use-package zone
     :commands zone-when-idle
 
+    :custom
+    (zone-all-frames t)
+    (zone-delete-other-windows t)
+
     :hook
     (after-init . (lambda ()
                     (zone-when-idle (* 15 60))))
@@ -2137,13 +2141,7 @@ makes LSP packages available on demand.
     :vc ( :url "https://github.com/kawabata/zone-rainbow" )
 
     :hook
-    (after-init . (lambda ()
-                    (setq zone-programs
-                          (apply #'vector
-                                 (seq-uniq
-                                  (seq-concatenate 'list
-                                                   zone-programs
-                                                   '(zone-pgm-rainbow)))))))
+    (after-init . (lambda () (zone-add-program 'zone-pgm-rainbow)))
     )
 
 #+END_SRC
