@@ -2304,10 +2304,10 @@ the image.
                            my-pexels-save-folder))
              (size        (image-size (create-image image) :pixels))
              (maxdim      (let ((disp-dim (display-size)))
-                            (/ (min (* 2 512)
-                                    (car disp-dim)
-                                    (cdr disp-dim))
-                               2)))
+                            (max 512
+                                 (/ (min (car disp-dim)
+                                         (cdr disp-dim))
+                                    2)))
              (magick-cmd  (list "magick" image
                                 ;; Make the image taller by adding band at the bottom
                                 "-background" bgcolor
