@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Oct 21 20:56:12 EDT 2025>
+#+DATE: <Tue Oct 28 15:31:36 EDT 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -108,6 +108,47 @@ Unicode code.
         (forward-char 1)
       (delete-char 1)
       (insert (format "\\N{%s}" (capitalize (char-to-name ch))))))
+
+#+END_SRC
+
+* Make stealth characters visible
+In some messages, it is useful to make invisible characters, like
+white-space, explicitly visible.  For example, a TAB character in a
+message is might be indistinguishable from a SPC character, so
+displaying them as "~\t~" and "~\s~" might be helpful.
+#+BEGIN_SRC emacs-lisp
+  (defvar my-visible-character-alist
+    '((?\t . "\\t")
+      (?\f . "\\f")
+      (?\n . "\\n\n")
+      (?\r . "\\r")
+      (?\v . "\\v"))
+    "An alist of characters and their display string.")
+
+  (defun vis-chars (str &optional space)
+    "Return STR with all characters in `my-visible-character-alist' replaced.
+
+  If SPACE is non-nil, replace spaces as well.  If SPACE is a string or a
+  character, then replace spaces with it.  If SPACES is a symbol, replace
+  spaces with a Unicode `Middle Dot'."
+    (let* ((vchars        (append
+                           (when space (list ?\s))
+                           (mapcar #'car my-visible-character-alist)))
+           (vchars-re     (concat "[" (apply #'string vchars) "]"))
+           (space-repl    (pcase space
+                           ((pred stringp)    space)
+                           ((pred characterp) (string space))
+                           ((pred symbolp)    "\N{Middle Dot}")
+                           (_                 " ")))
+           (start         0))
+      (while (string-match vchars-re str start)
+        (let* ((orig  (aref (match-string 0 str) 0))
+               (repl  (if (char-equal orig ?\s)
+                          space-repl
+                        (alist-get orig my-visible-character-alist))))
+          (setq str   (replace-match (replace-quote repl) nil nil str 0)
+                start (+ (match-beginning 0) (length repl))))))
+    str)
 
 #+END_SRC
 
