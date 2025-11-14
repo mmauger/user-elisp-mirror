@@ -3817,6 +3817,8 @@ Or, ~eshell~ within a project
 #+BEGIN_SRC emacs-lisp
   (use-package shell
     :preface
+    (require 'comint)
+
     (defun my-comint-filter-common-commands (str)
       (not (or (string-match-p (rx bos (1+ space)) str)
                (member str '("exit" "pwd" "ll" "ls")))))
@@ -3824,23 +3826,25 @@ Or, ~eshell~ within a project
     (defun my-shell-setup ()
       ;; Set up .<me>_bash_history as the shell input ring
       (let* ((proc     (get-buffer-process (current-buffer)))
-             (remwd    (file-remote-p default-directory))
-             (histfile (format ".%s_bash_history"
-                               (if remwd
-                                 user-login-name
-                                 (file-name-nondirectory
-                                (directory-file-name
-                                 (expand-file-name default-directory)))))))
-        (setq comint-input-ring-file-name  (file-truename (concat (or remwd user-emacs-directory) histfile))
+             (histfile (if (file-remote-p default-directory)
+                           (expand-file-name
+                            (format ".bash_%s_history" user-login-name)
+                            default-directory)
+                         (expand-file-name
+                          (file-name-nondirectory
+                           (directory-file-name
+                            (expand-file-name default-directory)))
+                          (file-name-concat user-emacs-directory "bash_history")))))
+        (setq comint-input-ring-file-name  histfile
               comint-input-filter          #'my-comint-filter-common-commands)
 
-      ;; Load the input-ring and schedule it to be unloaded
-        (call-process "touch" nil nil nil comint-input-ring-file-name)
+        ;; Load the input-ring and schedule it to be unloaded
+        (unless (file-exists-p comint-input-ring-file-name)
+          (make-empty-file comint-input-ring-file-name t))
         (comint-read-input-ring)
 
         ;; ;; Insert our cleanup of the input ring
         ;; (set-process-sentinel proc #'my-shell-merge-input-ring)
-
         (setq-local nobreak-char-display nil)
 
         ;; Show some status, set up prompt
@@ -3849,17 +3853,20 @@ Or, ~eshell~ within a project
          (format "%s\n" (mapconcat #'identity my-shell-setup-commands "; ")))
 
         (let ((setup-script (car (directory-files "." nil "^[.]my-shell-setup\\([.]sh\\)?$"))))
-        ;; (message "my-shell-setup: %s exists? %s" setup-script (file-exists-p setup-script))
-        (when (and setup-script (file-exists-p setup-script))
-            (comint-send-string proc (format "source ./%s\n" setup-script))))))
+          ;; (message "my-shell-setup: %s exists? %s" setup-script (file-exists-p setup-script))
+          (when (and setup-script (file-exists-p setup-script))
+            (comint-send-string proc (format "source ./%s\n" setup-script))))
+
+        ;; lines including escape chars are prompt lines
+        (setopt shell-prompt-pattern (concat "^\\(.*[\e]*.[\n]\\)*"
+                                             (string-remove-prefix "^" shell-prompt-pattern)))))
 
     :custom
     (comint-terminfo-terminal "eterm-color")
+
     :config
     (add-hook 'shell-mode-hook #'my-shell-setup)
-    ;; need to do after loaded thus can't do it in :custom
-    (setopt shell-prompt-pattern (concat "^\\(.*[\e]*.[\n]\\)*"  ;; lines including escape chars are prompt lines
-                                         (string-remove-prefix "^" shell-prompt-pattern))))
+    )
 
 #+END_SRC
 
