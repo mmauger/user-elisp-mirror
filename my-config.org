@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sun Oct 26 20:12:27 EDT 2025>
+#+DATE: <Thu Nov 13 17:32:43 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -122,8 +122,10 @@ First, where are my development files located?
                           ((file-directory-p l) l))))
                      '("~/Projects"
                        "~/Project"
+                       "~/Proj"
                        "~/Development"
                        "~/Develop"
+                       "~/Devel"
                        "~"))))
     "Directory where projects are likely to be found.")
 
@@ -171,7 +173,7 @@ personal package archives.
 #+END_SRC
 
 ** Enable =use-package=
-*** Load ~use-package~ and ensure packages are installed
+*** COMMENT Load ~use-package~ and ensure packages are installed
 See =early-init.el= for how we force packages to be explicitly invoked
 within the configuration rather than just refreshing what was
 previously loaded.
@@ -243,7 +245,7 @@ Delight is a newer version that seems to work better.
 
 #+END_SRC
 
-*** Add ~:my-devel~ keyword to ~use-package~
+*** COMMENT Add ~:my-devel~ keyword to ~use-package~
 The ~:my-devel~ keyword will check if there is a local modified version
 of the package.  If so, it will set the ~:load-path~ to the local path.
 If there is no local copy of the package, nothing is done and the
@@ -402,8 +404,7 @@ The ~eyespy~ module implements this with the macro named 👀
 #+BEGIN_SRC emacs-lisp
   (use-package eyespy
     :demand
-    :vc ( :url "https://gitlab.com/mmauger/eyespy"
-          :rev :newest )
+    :vc ( :url "https://gitlab.com/mmauger/eyespy" )
     :custom
     (eyespy-caller-matchers '("^my-" "^[xyz]\\{2,\\}-" "^xyzxx-")))
 
@@ -669,8 +670,7 @@ I created this mode to show the size of a selected region in the mode
 line.
 #+BEGIN_SRC emacs-lisp
   (use-package region-size-mode
-    :vc ( :url "https://gitlab.com/mmauger/region-size-mode"
-        :rev :newest )
+    :vc ( :url "https://gitlab.com/mmauger/region-size-mode" )
     :commands (region-size-mode)
     :hook
     (after-init . region-size-mode)
@@ -1388,7 +1388,6 @@ Locate files that you have touched recently.
 #+BEGIN_SRC emacs-lisp
   (use-package ibuffer
     :bind ([remap list-buffers] . #'ibuffer)
-
     )
 
 #+END_SRC
@@ -1606,8 +1605,7 @@ recalculated to reflect the current state.
 
 #+BEGIN_SRC emacs-lisp
   (use-package show-debug-mode
-    :vc ( :url "https://gitlab.com/mmauger/show-debug-mode"
-          :rev :newest )
+    :vc ( :url "https://gitlab.com/mmauger/show-debug-mode" )
 
     :hook
     (after-init . show-debug-mode)
@@ -1671,9 +1669,11 @@ Select a theme based on our prefernce for =dark= or =light=.
 Base theme
 #+BEGIN_SRC emacs-lisp
   (use-package nano-theme
-    :disabled
+    :ensure
+
     :vc ( :url "https://github.com/rougier/nano-theme" )
-    :config
+
+    :init
     (load-theme (my-dark-or-light 'nano-dark 'nano-light) t)
     )
 
@@ -1684,26 +1684,29 @@ Modeline theme
   (use-package svg-lib)
 
   (use-package nano-modeline
-    :disabled
+    :ensure
     :vc ( :url "https://github.com/rougier/nano-modeline" )
-    :config
-    (setq nano-modeline-position 'nano-modeline-footer)
-    (add-hook 'prog-mode-hook            #'nano-modeline-prog-mode)
-    (add-hook 'text-mode-hook            #'nano-modeline-text-mode)
-    (add-hook 'org-mode-hook             #'nano-modeline-org-mode)
-    ;; (add-hook 'pdf-view-mode-hook        #'nano-modeline-pdf-mode)
-    ;; (add-hook 'mu4e-headers-mode-hook    #'nano-modeline-mu4e-headers-mode)
-    ;; (add-hook 'mu4e-view-mode-hook       #'nano-modeline-mu4e-message-mode)
-    ;; (add-hook 'mu4e-compose-mode-hook    #'nano-modeline-mu4e-compose-mode)
-    ;; (add-hook 'elfeed-show-mode-hook     #'nano-modeline-elfeed-entry-mode)
-    ;; (add-hook 'elfeed-search-mode-hook   #'nano-modeline-elfeed-search-mode)
-    ;; (add-hook 'elpher-mode-hook          #'nano-modeline-elpher-mode)
-    ;; (add-hook 'term-mode-hook            #'nano-modeline-term-mode)
-    ;; (add-hook 'eat-mode-hook             #'nano-modeline-eat-mode)
-    ;; (add-hook 'xwidget-webkit-mode-hook  #'nano-modeline-xwidget-mode)
-    ;; (add-hook 'messages-buffer-mode-hook #'nano-modeline-message-mode)
-    ;; (add-hook 'org-capture-mode-hook     #'nano-modeline-org-capture-mode)
-    ;; (add-hook 'org-agenda-mode-hook      #'nano-modeline-org-agenda-mode)
+
+    :custom
+    (nano-modeline-position 'nano-modeline-footer)
+
+    :hook
+    (prog-mode . nano-modeline-prog-mode)
+    (text-mode . nano-modeline-text-mode)
+    (org-mode  . nano-modeline-org-mode)
+    ;; (pdf-view-mode        . nano-modeline-pdf-mode)
+    ;; (mu4e-headers-mode    . nano-modeline-mu4e-headers-mode)
+    ;; (mu4e-view-mode       . nano-modeline-mu4e-message-mode)
+    ;; (mu4e-compose-mode    . nano-modeline-mu4e-compose-mode)
+    ;; (elfeed-show-mode     . nano-modeline-elfeed-entry-mode)
+    ;; (elfeed-search-mode   . nano-modeline-elfeed-search-mode)
+    ;; (elpher-mode          . nano-modeline-elpher-mode)
+    ;; (term-mode            . nano-modeline-term-mode)
+    ;; (eat-mode             . nano-modeline-eat-mode)
+    ;; (xwidget-webkit-mode  . nano-modeline-xwidget-mode)
+    ;; (messages-buffer-mode . nano-modeline-message-mode)
+    ;; (org-capture-mode     . nano-modeline-org-capture-mode)
+    ;; (org-agenda-mode      . nano-modeline-org-agenda-mode)
     )
 
 #+END_SRC
@@ -1711,7 +1714,7 @@ Modeline theme
 Tab bar theme
 #+BEGIN_SRC emacs-lisp
   (use-package modern-tab-bar
-    :disabled
+    :ensure
     :vc ( :url "https://github.com/aaronjensen/emacs-modern-tab-bar" )
 
     :custom
@@ -1852,7 +1855,7 @@ Clear out a face to all unspecified attributes.
      (lambda (attr)
        (unless (eq (cdr attr) 'unspecified)
          (set-face-attribute face frame (car attr) 'unspecified)))
-     (face-all-attributes face frame))
+     (face-all-attributes face (or frame (selected-frame))))
     face)
 
 #+END_SRC
@@ -1862,9 +1865,10 @@ Copy all of one face into another (rarely needed but simplifies some
 workflows)
 #+BEGIN_SRC emacs-lisp
   (defun my-copy-face (src dst &optional frame)
-    (mapc
-     (##set-face-attribute dst frame (car %1) (cdr %1))
-     (face-all-attributes src frame)))
+    (let ((f (or frame (selected-frame))))
+      (mapc
+       (##set-face-attribute dst nil (car %1) (cdr %1))
+       (face-all-attributes src f))))
 
 #+END_SRC
 
@@ -1990,7 +1994,7 @@ Configure each frame
 
 #+END_SRC
 
-** Casual
+** COMMENT Casual
 Transient based UI to existing Emacs features.
 
 *** Global Casual Settings
@@ -2006,13 +2010,11 @@ Transient based UI to existing Emacs features.
     :defer t)
 
   (use-package casual-calc
-    :ensure nil
+    :ensure
     ;; :vc ( :url "https://github.com/kickingvegas/casual-calc" )
-    :bind ( :map
-            calc-mode-map
+    :bind ( :map calc-mode-map
             ("<f2>" . casual-calc-tmenu)
-            :map
-            calc-alg-map
+            :map calc-alg-map
             ("<f2>" . casual-calc-tmenu))
     :after (calc))
 
@@ -2021,7 +2023,7 @@ Transient based UI to existing Emacs features.
 *** Casual Dired
 #+BEGIN_SRC emacs-lisp
   (use-package casual-dired
-    :ensure nil
+    :ensure
     ;; :vc ( :url "https://github.com/kickingvegas/casual-dired" )
     :bind ( :map dired-mode-map
             ("<f2>" . casual-dired-tmenu)
@@ -2032,7 +2034,7 @@ Transient based UI to existing Emacs features.
 *** Casual ISearch
 #+BEGIN_SRC emacs-lisp
   (use-package casual-isearch
-    :ensure nil
+    :ensure
     ;; :vc ( :url "https://github.com/kickingvegas/casual-isearch" )
     :bind ( :map isearch-mode-map
             ("C-o" . casual-isearch-tmenu)))
@@ -2042,7 +2044,7 @@ Transient based UI to existing Emacs features.
 *** Casual Info
 #+BEGIN_SRC emacs-lisp
   (use-package casual-info
-    :ensure nil
+    :ensure
     ;; :vc ( :url "https://github.com/kickingvegas/casual-info" )
     :bind ( :map Info-mode-map
             ("<f2>" . casual-info-tmenu)))
@@ -2057,7 +2059,7 @@ Transient based UI to existing Emacs features.
     )
 
   (use-package casual-ibuffer
-    :ensure nil
+    :ensure
     ;; :vc ( :url "https://github.com/kickingvegas/casual-ibuffer" )
 
     :bind ( :map ibuffer-mode-map
@@ -2075,7 +2077,7 @@ Transient based UI to existing Emacs features.
     :defer t)
 
   (use-package casual-bookmarks
-    :ensure nil
+    :ensure
     ;; :vc ( :url "https://github.com/kickingvegas/casual-bookmarks" )
 
     :bind ( :map bookmark-bmenu-mode-map
@@ -2588,11 +2590,11 @@ Yep, another one
 #   ;;   (add-hook 'prog-mode-hook #'my-prog-enable-butler))
 # #+END_SRC
 
-** Annotate
+** COMMENT Annotate
 Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
   (use-package annotate
-    :disabled
+    :ensure
     :delight
     :custom
     (annotate-annotation-max-size-not-place-new-line 45)
@@ -2603,10 +2605,10 @@ Leave ethereal notes in files.
 
 #+END_SRC
 
-** Parenthesis editing
+** COMMENT Parenthesis editing
 #+BEGIN_SRC emacs-lisp
   (use-package paredit
-    :disabled
+    :ensure
     :hook
     (after-init . paredit-mode)
     )
@@ -2615,7 +2617,7 @@ Leave ethereal notes in files.
 
 #+BEGIN_SRC emacs-lisp
   (use-package paredit-everywhere
-    :disabled
+    :ensure
     :after paredit
 
     :hook (prog-mode))
@@ -2746,6 +2748,7 @@ Organize the window reasonably for the current frame.
 ** CSV
 #+BEGIN_SRC emacs-lisp
   (use-package csv-mode
+    :ensure
     :preface
     (defun my-csv-buffer-config ()
       "Set local configuration."
@@ -2756,7 +2759,7 @@ Organize the window reasonably for the current frame.
                     ("\\.tsv" "[\t]")
                     ("\\.psv" "[|]")
                     (_ (or csv-separator-regexp "[,|\t]"))))
-      (setq mode-name (concat "CSV" csv-separator-regexp)))
+      (setq mode-name (concat "CSV" (vis-chars csv-separator-regexp))))
 
     :custom
     (csv-align-padding 0)
@@ -2823,7 +2826,7 @@ simulate the embedded commas.
 
 #+END_SRC
 
-** Pretty Symbols
+** Prettify Symbols
 #+BEGIN_SRC emacs-lisp
   (use-package prog-mode
     :preface
@@ -2921,8 +2924,7 @@ simulate the embedded commas.
 ** Prettify Unicode Escapes
 #+BEGIN_SRC emacs-lisp
   (use-package unicode-esc
-    :vc ( :url "https://gitlab.com/mmauger/unicode-esc"
-          :rev :newest )
+    :vc ( :url "https://gitlab.com/mmauger/unicode-esc" )
     :hook
     (emacs-lisp-mode))
 
@@ -3005,27 +3007,29 @@ simulate the embedded commas.
 
 #+END_SRC
 
-** Dired GIT Info
+** COMMENT Dired GIT Info
 #+BEGIN_SRC emacs-lisp
   (use-package dired-git-info
-    :disabled
+    :ensure
+
     :bind ( :map dired-mode-map
             ("(" . dired-git-info-auto-enable)
             (")" . (lambda () (interactive) (dired-git-info-mode -1))) )
+
     :hook
-    (dired-after-readin-hook . dired-git-info-auto-enable))
+    (dired-after-readin . dired-git-info-auto-enable)
+    )
 
 #+END_SRC
 
-** Blamer
+** COMMENT Blamer
 #+BEGIN_SRC emacs-lisp
   (use-package blamer
     ;; REFRESH ISSUES AROUND MULTI_LINE SELECTIONS
     ;; RESETS CURRENT COLUMN POSITION WHEN SCROLLING
-    :disabled
+    :ensure
 
     :bind (("C-c C-b" . blamer-show-posframe-commit-info))
-    :defer 20
 
     :custom
     (blamer-idle-time 0.3)
@@ -3065,10 +3069,10 @@ simulate the embedded commas.
 
 #+END_SRC
 
-** Dired DU
+** COMMENT Dired DU
 #+BEGIN_SRC emacs-lisp
   (use-package dired-du
-    :disabled
+    :ensure
     :hook (dired-mode))
 
 #+END_SRC
@@ -3077,7 +3081,8 @@ simulate the embedded commas.
 Narrow dired to match filter
 #+BEGIN_SRC emacs-lisp
   (use-package dired-narrow
-    :delight
+    :ensure
+
     :bind ( :map dired-mode-map
             ("/" . dired-narrow) ))
 
@@ -3123,10 +3128,10 @@ Narrow dired to match filter
 
 #+END_SRC
 
-** BASH Completion
+** COMMENT BASH Completion
 #+BEGIN_SRC emacs-lisp
   (use-package bash-completion
-    :disabled
+    :ensure
     :hook
     (after-init . bash-completion-setup)
     )
@@ -3137,6 +3142,7 @@ Narrow dired to match filter
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs
     :ensure
+
     :preface
     (defun my-treemacs-set-bg-color (frame)
       "Set `treemacs-window-background-color' for the FRAME."
@@ -3171,6 +3177,7 @@ Narrow dired to match filter
 
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs-icons-dired
+    :ensure
     :after (treemacs dired)
     :hook (dired-mode . treemacs-icons-dired-enable-once))
 
@@ -3318,9 +3325,9 @@ Make prompt read only
 
     :bind
     ( :map comint-mode-map
-      ("<remap> <kill-region>" . comint-kill-region)
-      ("<remap> <kill-whole-line>" . comint-kill-whole-line)
-      ("<remap> <delete-forward-char>" . my-comint-delete-forward-char)
+      ([remap kill-region] . comint-kill-region)
+      ([remap kill-whole-line] . comint-kill-whole-line)
+      ([remap delete-forward-char] . my-comint-delete-forward-char)
       )
     )
 
@@ -3986,8 +3993,7 @@ Search a topic on the web (in Duck Duck Go) all within Emacs.
 Hello, Zippy the PinHead!!
 #+BEGIN_SRC emacs-lisp
   (use-package yow
-    :vc ( :url "https://gitlab.com/mmauger/yow"
-          :rev :newest )
+    :vc ( :url "https://gitlab.com/mmauger/yow" )
     :custom
     (yow-file (locate-library "yow.lines")))
 
@@ -3997,8 +4003,7 @@ Hello, Zippy the PinHead!!
 Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
   (use-package liquibase
-    :vc ( :url "https://gitlab.com/mmauger/liquibase"
-          :rev :newest )
+    :vc ( :url "https://gitlab.com/mmauger/liquibase" )
     :preface
     (defvar my-sql-object-types '( Table View Procedure Function Package
                                    Cluster Index Trigger Sequence Rule User
@@ -4185,12 +4190,13 @@ version 2.0.9 which is lacking support in Geiser.
 
 #+BEGIN_SRC emacs-lisp
   (use-package geiser-guile
+    :ensure
     :custom
     (geiser-guile-binary (or (executable-find "guile")
                              (executable-find "guile3.0")
                              (executable-find "guile2.2")))
 
-    :config
+    :init
     ;; "guile" is already in the list, add "guileN.M"
     (push `(,(rx "guile" (1+ digit) (optional ?. (1+ digit))) . scheme-mode)
           interpreter-mode-alist)
