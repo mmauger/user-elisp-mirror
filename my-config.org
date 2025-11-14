@@ -2119,17 +2119,13 @@ makes LSP packages available on demand.
 
     :hook
     (after-init . (lambda ()
-                    (zone-when-idle (* 10 60))))
-
-    :config
-    (require 'my-zone)
+                    (zone-when-idle (* 15 60))))
     )
 
   (use-package zone-rainbow
     :after zone
 
-    :vc ( :url "https://github.com/kawabata/zone-rainbow"
-          :rev :newest )
+    :vc ( :url "https://github.com/kawabata/zone-rainbow" )
 
     :hook
     (after-init . (lambda ()
@@ -2148,14 +2144,10 @@ single window frame and runs zone before restoring the window configuration.
 #+NAME: zone-in-one-window-only
 #+BEGIN_SRC emacs-lisp :tangle no
   ;; Zone with only one window
-  (save-window-excursion
-    (condition-case err
-        (progn
-          (delete-other-windows)
-          (recenter -1)
-          (apply orig args))
-      (err
-       (message "zone: error while choosing a window: %S" err))))
+  (condition-case err
+      (apply orig args)
+    (err
+     (message "zone: error while choosing a window: %S" err)))
 
 #+END_SRC
 
@@ -2179,23 +2171,24 @@ single window frame and runs zone before restoring the window configuration.
 
     :config
     ;; Fetch the "cat.png" file if not present
-    (when-let* ((pomo-cat-pkg (cadr (assq 'pomo-cat (package--alist))))
-                (pomo-cat-repo (alist-get :url (package-desc-extras pomo-cat-pkg)))
-                (pomo-cat-file pomo-cat-cat-image-path))
+    (when-let* ((pomo-cat-pkg   (cadr (assq 'pomo-cat (package--alist))))
+                (pomo-cat-repo  (alist-get :url (package-desc-extras pomo-cat-pkg)))
+                (pomo-cat-file  pomo-cat-cat-image-path))
       (unless (file-exists-p pomo-cat-file)
         (with-temp-file pomo-cat-file
           (erase-buffer)
-          (let ((url    (url-generic-parse-url pomo-cat-repo))
-                (host   (when (string= (url-host url) "github.com")
-                          "https://raw.githubusercontent.com"))
-                usrrepo (url-filename url)
-                (branch "main")
-                (file   (file-name-nondirectory pomo-cat-file)))
+          (let* ((url       (url-generic-parse-url pomo-cat-repo))
+                 (host      (when (string= (url-host url) "github.com")
+                              "https://raw.githubusercontent.com"))
+                 (usrrepo   (url-filename url))
+                 (branch    "main")
+                 (file      (file-name-nondirectory pomo-cat-file)))
           (insert-file-contents
            (url-file-local-copy
               (string-join
                (list host usrrepo branch file)
-               "/"))))))))
+               "/")))))))
+    )
 
 #+END_SRC
 
@@ -2298,7 +2291,7 @@ the image.
              (fgcolor     (if (color-dark-p (color-name-to-rgb bgcolor))
                               (color-lighten-name bgcolor 40)
                             (color-darken-name bgcolor 40)))
-             (copyr       (concat "\N{Copyright Sign} " .photographer))
+             (copyr       (concat "\N{Copyright Sign} " .photographer " "))
              (pomo-cat    (expand-file-name
                            (format "pomo-cat-%d.%s" id (file-name-extension image))
                            my-pexels-save-folder))
