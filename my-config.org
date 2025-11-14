@@ -2503,10 +2503,13 @@ Completing Read (Multiple)
 Yep, I had my hand in this one.
 #+BEGIN_SRC emacs-lisp
   (use-package shelisp
-    :my-devel
-    :delight " \N{Ornate Left Parenthesis}\N{Greek Small Letter Lambda}\N{Ornate Right Parenthesis}"
+    :ensure
+    :vc t
+    :load-path "~/Projects/elpa/packages/shelisp/"
+    :delight " \N{Tibetan Symbol Nor Bu Nyis -Khyil}"
     :hook
-    (shell-mode term-mode vterm-mode))
+    (shell-mode term-mode vterm-mode)
+    )
 
 #+END_SRC
 
@@ -2515,7 +2518,10 @@ Yep, another one
 #+BEGIN_SRC emacs-lisp
   (use-package greenbar
     :ensure
-    :hook (comint-mode))
+    :vc t
+    :load-path "~/Projects/elpa/packages/greenbar/"
+    :hook (comint-mode)
+    )
 
 #+END_SRC
 
