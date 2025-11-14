@@ -3165,20 +3165,25 @@ Narrow dired to match filter
 
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs-magit
-    :after (treemacs magit))
+    :ensure
+    :after (treemacs magit)
+    )
 
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
   (use-package treemacs-tab-bar
+    :ensure
     :after (treemacs)
     :if tab-bar-mode
-    :config
+
+    :custom
     (treemacs-set-scope-type 'Tabs))
 
 #+END_SRC
 
-** ElFeed
+** Read on-line sources
+*** ElFeed
 Read RSS feeds in Emacs
 #+BEGIN_SRC emacs-lisp
   (use-package elfeed
@@ -3197,12 +3202,48 @@ Read RSS feeds in Emacs
                     ("https://dev.to/feed" dev.to)
                     ("https://fedoramagazine.org/feed/" fedora mag)
                     ("http://communityblog.fedoraproject.org/?feed=rss2" fedora blog)
-                    ("https://thisweek.gnome.org/index.xml" gnome)))
+                    ("https://thisweek.gnome.org/index.xml" gnome)
+                    ("https://hnrss.org/newest" hacker-news)
+                    ("https://www.reddit.com/r/emacs.rss" emacs reddit)
+                    ("https://www.reddit.com/r/boston.rss" boston reddit)
+                    ("https://www.reddit.com/r/QuincyMa.rss" quincy reddit)
+                    ("https://www.boston.com/?feed=rss" news boston-com)
+                    ("https://www.boston.com/category/sports/feed/" sports boston-com)
+                    ("https://www.boston.com/tag/boston-red-sox/?feed=rss" sports red-soz boston-com)
+                    ))
     :bind
     ( :map elfeed-search-mode-map
       ("U" . elfeed-update)))
 
 #+END_SRC
+
+*** COMMENT Hacker News
+Read Hacker News in Emacs.
+
+#+begin_comment
+Renders in Org buffer and does not support account.
+#+end_comment
+
+#+BEGIN_SRC emacs-lisp
+  (use-package hnreader
+    :ensure
+    )
+
+#+END_SRC
+*** COMMENT Reddit
+Read Reddit in Emacs
+
+#+begin_comment
+Renders in Org buffer and does not support accounts.
+#+end_comment
+
+#+BEGIN_SRC emacs-lisp
+  (use-package reddigg
+    :ensure
+    )
+
+#+END_SRC
+
 
 ** Repeat Mode
 Allow some keys in nested keymaps to be easily repeated.
