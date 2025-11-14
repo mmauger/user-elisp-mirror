@@ -116,4 +116,30 @@ cannot be found."
 (my-require "my-config")
 (my-require (concat my-config-env "-config") :noerror)
 
+;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Identify any missing packages and
+;; where they are referenced in the code
+(let ((find-use-package
+       (format (concat "find %s %s -type f -name my-\\*.el"
+                       " -exec awk '/[#;]/ { sub(/[#;].*$/, \"\"); }"
+                                  " /[(]use-package / { gsub(/[^a-z0-9-]/, \"\", $2); print $2 }' '{}' +"
+                       " | sort -u")
+               my-init-dir-name
+               my-private-init-dir-name))
+      (grep-use-package
+       (format (concat "grep -EHne '[(]use-package[ ]+%%s\\b'"
+                       " {%s,%s}/my-*.org"
+                       " | cut -d: -f1,2")
+               my-init-dir-name
+               my-private-init-dir-name)))
+  (mapc
+   (lambda (p)
+     (message "Missing package: %s => %S" p
+              (string-split (shell-command-to-string (format grep-use-package p)))))
+   (seq-filter
+    (lambda (l)
+      (not (or (locate-library l)
+               (string-equal l "emacs"))))
+    (string-split (shell-command-to-string find-use-package)))))
+
 ;;; init.el ends here
