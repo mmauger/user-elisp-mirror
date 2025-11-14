@@ -643,27 +643,6 @@ patterns.
 
 #+END_SRC
 
-** Support grammar linting with ~vale~
-#+BEGIN_SRC emacs-lisp
-  (use-package flymake-vale
-    :vc ( :url "https://github.com/tpeacock19/flymake-vale"
-        :rev :newest )
-
-    :preface
-    (defun my-flymake-vale-on ()
-      "Start `flymake-mode' if `flymake-vale' is loaded."
-      (when (memq 'flymake-vale--setup flymake-mode-hook)
-        (unless flymake-mode
-          (flymake-mode +1))))
-
-    :hook
-    (find-file . flymake-vale-maybe-load)
-    :init
-    (add-hook 'find-file-hook #'my-flymake-vale-on 90)
-    )
-
-#+END_SRC
-
 
 * The End
 #+BEGIN_SRC emacs-lisp

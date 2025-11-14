@@ -2630,6 +2630,36 @@ Detect errors in LISP code as you type.
 
 #+END_SRC
 
+** FlyMake and ~vale~
+#+BEGIN_SRC emacs-lisp
+  (use-package flymake-vale
+    :vc ( :url "https://github.com/tpeacock19/flymake-vale" )
+
+    :preface
+    (defun my-flymake-vale-on ()
+      "Start `flymake-mode' if `flymake-vale' is loaded."
+      (require 'flymake-vale)
+      (when (memq 'flymake-vale--setup flymake-mode-hook)
+        (unless flymake-mode
+          (flymake-mode +1))))
+
+    (defun my-force-flymake-vale-on ()
+      "Force the loading of Vale in the current buffer."
+      (interactive)
+      (flymake-mode -1)
+      (flymake-vale-load)
+      (flymake-mode +1))
+
+    :hook
+    (find-file . flymake-vale-maybe-load)
+
+    :init
+    (add-hook 'find-file-hook #'my-flymake-vale-on 90)
+    (add-hook 'emacs-news-mode-hook #'my-force-flymake-vale-on)
+    )
+
+#+END_SRC
+
 ** Beacon
 Highlight the cursor when you move it or refresh the screen.
 #+BEGIN_SRC emacs-lisp
