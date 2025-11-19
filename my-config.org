@@ -890,7 +890,10 @@ Skip the initial splash screen.
 *** Lock files
 Disable the creation of lock files (~#filename#~)
 #+BEGIN_SRC emacs-lisp
-  (setq create-lockfiles nil)
+  (use-package emacs
+    :preface
+    (setq create-lockfiles nil)
+    )
 
 #+END_SRC
 
@@ -1584,7 +1587,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 
 #+END_SRC
 
-*** COMMENT FFAP and VFAP
+***  FFAP and VFAP
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
     :preface
@@ -1639,16 +1642,7 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
     ;; ( ([f9] . #'my-ffap)
     ;;   ([(control f9)] . #'my-vfap) )
     ( ([f9] . find-file-at-point)
-      ([(control f9)] . ffap-read-only ))
-    )
-
-#+END_SRC
-
-*** Compare a buffer to it's file
-#+BEGIN_SRC emacs-lisp
-  (use-package emacs
-    :bind
-    ([(control c) ?=] . diff-buffer-with-file)
+      ([(control f9)] . ffap-read-only ) )
     )
 
 #+END_SRC
@@ -2365,7 +2359,7 @@ the image.
                             (max 512
                                  (/ (min (car disp-dim)
                                          (cdr disp-dim))
-                                    2)))
+                                    2))))
              (magick-cmd  (list "magick" image
                                 ;; Make the image taller by adding band at the bottom
                                 "-background" bgcolor
