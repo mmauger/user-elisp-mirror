@@ -77,8 +77,8 @@ Define how to navigate to each browser.
     (delete nil
             (list
              '(eww . eww-browse-url)
-             (when (functionp 'w3m-goto-url)
-               '(w3m . w3m-goto-url))
+             (when (functionp 'w3m-browse-url)
+               '(w3m . w3m-browse-url))
              '(ext . browse-url-firefox)))
     "An alist of functions used to invoke each web browser.")
 

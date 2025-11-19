@@ -4052,10 +4052,9 @@ Read RSS feeds in Emacs
                                                              category)
                                                             " "))))))))))))
 
-    (defun my-elfeed-use-w3m ()
-      "Make sure when you follow a link that it uses w3m if available."
-      (when (memq 'w3m (mapcar #'car my-websearch-browser-alist))
-        (setq-local browse-url-browser-function #'w3m-browse-url)))
+    (defun my-elfeed-use-browser ()
+      "Make sure when you follow a link that it uses our preferred browser."
+      (setq-local browse-url-browser-function (my-websearch-choose-browser)))
 
     :custom
     (elfeed-search-filter "@2-week-ago +unread")
@@ -4075,6 +4074,7 @@ Read RSS feeds in Emacs
                     ("https://thisweek.gnome.org/index.xml" gnome)
                     ("https://hnrss.org/newest" hacker-news)
                     ("https://www.reddit.com/r/emacs.rss" emacs reddit)
+                    ("https://www.reddit.com/r/fedora.rss" fedora reddit)
                     ("https://www.reddit.com/r/boston.rss" boston reddit)
                     ("https://www.reddit.com/r/QuincyMa.rss" quincy reddit)
                     ("https://www.boston.com/?feed=rss" news boston boston-com)
@@ -4087,7 +4087,7 @@ Read RSS feeds in Emacs
       ("U" . elfeed-update) )
 
     :hook
-    (elfeed-show-mode . my-elfeed-use-w3m)
+    (elfeed-show-mode . my-elfeed-use-browser)
     )
 
 #+END_SRC
