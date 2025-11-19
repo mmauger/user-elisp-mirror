@@ -210,6 +210,31 @@ selected one).
 
 #+END_SRC
 
+* Insert a (sliced) image
+#+BEGIN_SRC emacs-lisp
+  (defun my-insert-image (image &optional no-stripes)
+    "Insert image into buffer as line-sized strips.
+  If NO-STRIPES in non-nil, insert it as a single image without strips."
+    (condition-case i-err
+        (let* ((img  (cond
+                      ((imagep image)    image)
+                      ((and (stringp image)
+                            (file-exists-p image))
+                       (create-image image)))))
+          (unless img
+            (error "Unknown image data"))
+          (if no-stripes
+              (insert-image img)
+            (let* ((lh      (line-pixel-height))
+                   (ih      (cdr (image-size img t)))
+                   (rows    (/ ih lh)))
+              (insert-sliced-image img nil nil rows 1))))
+      (error
+       (insert (propertize (format "Can't insert image: %s" i-err)
+                           'face 'error)))))
+
+#+END_SRC
+
 * Center String
 #+BEGIN_SRC emacs-lisp
   (defun center-string (str len &optional right-just)

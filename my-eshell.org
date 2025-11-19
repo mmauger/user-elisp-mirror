@@ -218,6 +218,30 @@ physically and conceptually located.
     :ensure
     :demand
     :preface
+    (defun my-xkcd-insert-image (file num)
+      "Insert image described by FILE and NUM in buffer with the title-text.
+  If the image is a gif, animate it."
+      (let ((image (create-image (format "%s%d.%s" xkcd-cache-dir
+  				       num
+  				       (substring file (- (length file) 3)))
+  			       (xkcd-get-image-type file)))
+  	  (start (point)))
+        (if (or
+             (and (fboundp 'image-multi-frame-p)
+                  (image-multi-frame-p image))
+             (and (fboundp 'image-animated-p)
+                  (image-animated-p image)))
+            (progn
+              (insert-image image)
+  	    (image-animate image 0 t))
+          ;; (let* ((rows (cdr (image-size image))))
+          ;;   (insert-sliced-image image nil nil rows 1)))
+          (let* ((lh      (line-pixel-height))
+                 (ih      (cdr (image-size image t)))
+                 (rows    (/ ih lh)))
+            (insert-sliced-image image nil nil rows 1)))
+          (add-text-properties start (point) '(help-echo xkcd-alt))))
+
     (defun my-eshell-xkcd ()
       "Get today's XKCD cartoon and display it in the login banner."
       (with-temp-buffer
@@ -240,7 +264,7 @@ physically and conceptually located.
                         "\n")
                 (if (display-graphic-p)
                     (prog1
-                        (xkcd-insert-image (xkcd-download .img .num) .num)
+                        (my-xkcd-insert-image (xkcd-download .img .num) .num)
                       (when-let* ((proc (get-process "imgs.xkcd.com")))
                         (delete-process proc)))
                   (insert (propertize "\nXKCD cartoon cannot be displayed\n"
