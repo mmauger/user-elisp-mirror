@@ -1,14 +1,15 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sat Nov  1 21:27:39 EDT 2025>
+#+DATE: <Tue Nov 18 01:41:27 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
 #+STARTUP: showeverything inlineimages
-#+OPTIONS: toc:nil
-#+OPTIONS: ^:{}
-#+OPTIONS: num:nil
+#+OPTIONS: toc:nil ^:{} num:nil
 
 #+PROPERTY: header-args :tangle yes
 #+PROPERTY: header-args :noweb no-export
@@ -28,8 +29,13 @@ specialty coding.
   ;; Author: <<config("author")>> <<config("email","<%s>")>>
   ;; Keywords: initialization, literate-programming
 
+  ;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
   ;; SPDX-License-Identifier: GPL-3.0-or-later
   ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+  ;; TDM-Reservation: 1
+  ;; TDM-Policy: <<git-repository()>>/my-tdm-policy.json
 
   ;; <<license>>
 

@@ -1,14 +1,15 @@
 #+TITLE: My Org Library of Babel
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Fri Oct 10 20:35:00 EDT 2025>
+#+DATE: <Tue Nov 18 00:39:45 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
 
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
 #+STARTUP: showeverything inlineimages descriptivelinks
-#+OPTIONS: toc:nil
-#+OPTIONS: ^:{}
-#+OPTIONS: num:nil
+#+OPTIONS: toc:nil ^:{} num:nil
 
 #+PROPERTY: header-args :tangle no
 #+PROPERTY: header-args :cache no

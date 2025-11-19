@@ -2,14 +2,15 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Sun Oct 19 17:38:16 EDT 2025]
+#+DATE: [Tue Nov 18 01:43:49 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
 
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
 #+STARTUP: showeverything inlineimages
-#+OPTIONS: toc:nil
-#+OPTIONS: ^:{}
-#+OPTIONS: num:nil
+#+OPTIONS: toc:nil ^:{} num:nil
 
 #+PROPERTY: header-args :tangle yes
 #+PROPERTY: header-args :noweb no-export
@@ -29,8 +30,13 @@ downloading images that satisfy a query.
   ;; Author: <<config("author")>> <<config("email","<%s>")>>
   ;; Keywords: initialization, literate-programming
 
+  ;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
   ;; SPDX-License-Identifier: GPL-3.0-or-later
   ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+  ;; TDM-Reservation: 1
+  ;; TDM-Policy: <<git-repository()>>/my-tdm-policy.json
 
   ;; <<license>>
 

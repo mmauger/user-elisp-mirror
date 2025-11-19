@@ -2,9 +2,12 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Fri Nov  7 13:45:48 EST 2025]
+#+DATE: [Wed Nov 19 15:02:19 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
+
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
@@ -27,8 +30,13 @@ literate code for processing.
   ;; Author: <<config("author")>> <<config("email","<%s>")>>
   ;; Keywords: initialization, literate-programming
 
+  ;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
   ;; SPDX-License-Identifier: GPL-3.0-or-later
   ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+  ;; TDM-Reservation: 1
+  ;; TDM-Policy: <<git-repository()>>/my-tdm-policy.json
 
   ;; <<license>>
 

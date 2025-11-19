@@ -1,0 +1,42 @@
+{
+    "@context": [
+      "http://www.w3.org/ns/odrl.jsonld",
+      { "tdm": "http://www.w3.org/ns/tdmrep#" }
+  ],
+
+  "@type": "Offer",
+  "profile": "http://www.w3.org/ns/tdmrep",
+  "uid": "https://gitlab.com/mmauger/user-elisp/policies/1",
+  "assigner": {
+    "uid": "https://gitlab.com/mmauger",
+    "vcard:fn": "Michael R. Mauger",
+    "vcard:hasEmail": "mailto:michael@mauger.com",
+    "vcard:hasAddress": {
+      "vcard:street-address": "PO Box 523",
+      "vcard:postal-code": "02478",
+      "vcard:locality": "Belmont",
+      "vcard:region": "Massachusetts",
+      "vcard:country-name": "United States"
+    }
+  },
+
+  "permission": [{
+    "action": "tdm:mine",
+    "constraint": [{
+      "leftOperand": "purpose",
+      "operator": "eq",
+      "rightOperand": "tdm:research"
+    }]
+
+  }, {
+    "action": "tdm:mine",
+    "constraint": [{
+      "leftOperand": "purpose",
+      "operator": "ne",
+      "rightOperand": "tdm:research"
+    }],
+    "duty": [{
+      "action": "obtainConsent"
+    }]
+  }]
+}
