@@ -742,8 +742,8 @@ delimiter.
 #+END_SRC
 
 *** Text cursor color and shape
-Based on the buffer state, display the text cursor in a way that
-identifies the state for the user.
+Based on the buffer state and current cursor location, display the
+text cursor in a way that identifies the state for the user.
 #+BEGIN_SRC emacs-lisp
   (use-package color
     :preface
@@ -810,53 +810,69 @@ Define the different styles of cursors we want
 #+END_SRC
 
 Adjust the cursor depending on where we are.
-  #+BEGIN_SRC emacs-lisp
-    (use-package emacs
-      :preface
-      (defvar my-read-only-hl-modes '(dired-mode)
-        "Modes which should have a read-only cursor despite its configuration.")
+#+BEGIN_SRC emacs-lisp
+  (use-package emacs
+    :preface
+    (defvar my-read-only-hl-modes '(dired-mode)
+      "Modes which should have a read-only cursor despite its configuration.")
 
-      (defvar my-last-cursor-color-state nil
-        "Indicator of the last cursor set, only reset when this changes.")
+    (defvar my-last-cursor-color-state nil
+      "Indicator of the last cursor set, only reset when this changes.")
 
-      (defun my-cursor-color ()
-        "Set the cursor style in the current buffer."
-        ;;  Based on code in `cua--update-indications'.
+    (defun my-image-at-point-p ()
+      "Return non-nil if point is in an image."
+      (when-let* ((props      (text-properties-at (point)))
+                  (display    (plist-get props 'display))
+                  (is-image   (memq 'image
+                                    (mapcar
+                                     (lambda (d)
+                                       (if (consp d) (car d) d))
+                                     display))))
+        t))
 
-        (let ((state (list (current-buffer)
-                           buffer-read-only
-                           overwrite-mode
-                           major-mode)))
-          (unless (equal my-last-cursor-color-state state)
-            (setq  my-last-cursor-color-state state)
+    (defun my-cursor-color ()
+      "Set the cursor style in the current buffer."
+      ;;  Based on code in `cua--update-indications'.
+
+      (let ((state (list (current-buffer)
+                         buffer-read-only
+                         overwrite-mode
+                         (my-image-at-point-p)
+                         major-mode)))
+
+        (unless (equal my-last-cursor-color-state state)
+          (setq my-last-cursor-color-state state)
+          (if (my-image-at-point-p)
+              (setq cursor-type nil)
             (let* ((cursor (cond
                             (buffer-read-only (my-read-only-cursor))
                             (overwrite-mode   (my-overwrite-cursor))
                             (t                (my-normal-cursor))))
                    (color  (if (consp cursor) (cdr cursor) cursor))
                    (type   (if (consp cursor) (car cursor) cursor)))
-              (if (and color
-                       (stringp color)
-                       (not (equal color (frame-parameter nil 'cursor-color))))
-                  (set-cursor-color color))
-              (if (and type
-                       (symbolp type)
-                       (not (eq type (default-value 'cursor-type))))
-                  (setq-default cursor-type type))
-              (when (default-value 'global-hl-line-mode)
-                (setq-local global-hl-line-mode
-                            (or (member major-mode my-read-only-hl-modes)
-                                (not buffer-read-only))))))))
+              (when (and color
+                         (stringp color)
+                         (not (equal color (frame-parameter nil 'cursor-color))))
+                (set-cursor-color color))
+              (when (and type
+                         (symbolp type)
+                         (not (eq type cursor-type)))
+                (setq cursor-type type))))
+          (when (default-value 'global-hl-line-mode)
+            (setq-local global-hl-line-mode
+                        (or (member major-mode my-read-only-hl-modes)
+                            (not buffer-read-only)))))))
 
-      (add-hook 'post-command-hook 'my-cursor-color)
-      (mapc
-       (lambda (buf)
-         (with-current-buffer buf
-           (my-cursor-color)))
-       (buffer-list))
+    (mapc
+     (lambda (buf)
+       (with-current-buffer buf
+         (my-cursor-color)))
+     (buffer-list))
+    (my-cursor-color)
 
-      (my-cursor-color)
-      )
+    :hook
+    (post-command . my-cursor-color)
+    )
 
 #+END_SRC
 
