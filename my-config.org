@@ -1200,6 +1200,14 @@ type of file/mode.
 
 #+END_SRC
 
+**** BASH Script auto-insert
+Implemented as an external file which includes option parsing using
+the external GNU ~getopt~ command to handle short and long options.
+#+BEGIN_SRC emacs-lisp
+  (define-auto-insert 'sh-mode "sh-mode.sh")
+
+#+END_SRC
+
 *** Delete Selection
 Delete selected text when we type text.
 #+BEGIN_SRC emacs-lisp
@@ -3324,14 +3332,6 @@ Make sure all scripts with a shebang line are made executable
   (use-package executable
     :hook
     (after-save . executable-make-buffer-file-executable-if-script-p))
-
-#+END_SRC
-
-** BASH Script auto-insert
-Implemented as an external file which includes option parsing using
-the external GNU ~getopt~ command to handle short and long options.
-#+BEGIN_SRC emacs-lisp
-  (define-auto-insert 'sh-mode "sh-mode.sh")
 
 #+END_SRC
 
