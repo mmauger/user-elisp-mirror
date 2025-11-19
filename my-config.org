@@ -641,22 +641,41 @@ window like the fringe, margins, or mode line.
   ;; Default setting
   (use-package window
     :preface
+    (defvar-local my-freeze-window-scrolling nil
+      "Do not adjust scroll margins when this is non-nil.")
+
     (defun my-shell-scrolling ()
       "Set scroll and refresh settings in process buffers."
-      (setq-local recenter-positions '(bottom middle top))
-      (setq-local scroll-margin 0))
+      (setq-local recenter-positions '(bottom middle top)
+                  scroll-margin      0
+                  my-freeze-window-scrolling t))
+
+    (defun my-window-adjust-scrolling ()
+      "Adjust `scroll-margin' if `my-freeze-window-scrolling' is nil."
+      (unless my-freeze-window-scrolling
+        (let* ((height (apply #'min
+                              (mapcar
+                               (lambda (w)
+                                 (with-selected-window w
+                                   (truncate
+                                    (- (window-size nil t t)
+                                       (window-header-line-height)
+                                       (window-mode-line-height))
+                                    (line-pixel-height))))
+                               (get-buffer-window-list)))))
+          (setq-local scroll-margin
+                      (max 2 (min 6 (truncate height 6)))))))
 
     :custom
-    (recenter-positions     '(middle bottom top))  ;; Swap top and bottom
-    (scroll-margin          (max 2
-                                 (min 6
-                                      (truncate (or (frame-text-lines) 24)
-                                                6))))
-    (scroll-error-top-bottom         t)
-    (scroll-preserve-screen-position t)
+    (recenter-positions               '(middle bottom top))  ;; Swap top and bottom
+    (scroll-margin                    6)
+    (scroll-error-top-bottom          t)
+    (scroll-preserve-screen-position  t)
 
     :hook
-    ((comint-mode eshell-mode) . #'my-shell-scrolling))
+    ((comint-mode eshell-mode) . my-shell-scrolling)
+    (window-configuration-change . my-window-adjust-scrolling)
+    )
 
 #+END_SRC
 
