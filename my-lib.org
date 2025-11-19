@@ -85,7 +85,7 @@ This function sorts lists of strings and treats ~nil~ as empty strings.
                (setq maxlen len)))
            ;; Pad the last line
            (goto-char (point-max))
-           (insert (make-string maxlen ?\s)))
+           (insert (make-string (1+ maxlen) ?\s)))
          (kill-rectangle (point-min) (point-max) t))
        (let ((yank-excluded-properties nil)
              (yank-handled-properties nil))
