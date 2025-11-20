@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Nov 18 01:43:13 EST 2025>
+#+DATE: <Wed Nov 19 17:15:55 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -118,8 +118,9 @@ Display a summary of what's going on
               (insert (tod/tides today sta-name sta-id)))))
         ;; Wrap it up
         (goto-char (point-max))
-        (insert ?\n (my-eshell--divider))
-        ;; (font-lock-ensure)
+        (unless (looking-back "\n")
+          (insert "\n"))
+        (insert (my-eshell--divider))
         (buffer-string))))
 
 #+END_SRC

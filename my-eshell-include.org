@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Include
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Nov 18 01:42:38 EST 2025>
+#+DATE: <Wed Nov 19 17:08:27 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -124,7 +124,7 @@ Include a file and try rendering it with Org markdown.
                   content (buffer-substring bodyb bodye))))
         (if (= bodyb bodye)
             ""
-          (concat content "\n\n" (my-eshell--divider))))))
+          (concat content "\n" (my-eshell--divider))))))
 
 #+END_SRC
 

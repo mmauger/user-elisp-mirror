@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Nov 19 14:59:08 EST 2025>
+#+DATE: <Wed Nov 19 17:31:57 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -166,6 +166,7 @@ Start in =eshell= on a GUI; in =*scratch*= on a TUI.
   (defun my-eshell--divider ()
     "Draw a horizontal line."
     (concat
+     "\n"
      (propertize "-"
                 'display         '(space :width text)
                 'font-lock-face  'my-eshell-divider-line)
@@ -180,23 +181,22 @@ physically and conceptually located.
 #+BEGIN_SRC emacs-lisp
   (defun my-eshell-location ()
     "Let us know where we are."
-    (concat
-     (propertize (format " %s at %s \n"
-                         user-full-name
-                         (or my-location-descr
-                             "The Planet Earth"))
-                 'font-lock-face
-                 '(( :inherit variable-pitch
-                     :height 1.1
-                     :inverse-video t )))
-     (when-let* (( (display-graphic-p) )
-                 ( my-location-image )
-                 (image-file (locate-library (file-name-concat "images" my-location-image))))
-       (propertize " "
-                   'display        (create-image image-file)
-                   'rear-nonsticky '(display)))
-     "\n\n"
-     (my-eshell--divider)))
+    (with-temp-buffer
+      (insert
+       (propertize (format " %s at %s \n"
+                           user-full-name
+                           (or my-location-descr
+                               "The Planet Earth"))
+                   'font-lock-face
+                   '(( :inherit variable-pitch
+                       :height 1.1
+                       :inverse-video t ))))
+      (when-let* (( (display-graphic-p) )
+                  ( my-location-image )
+                  (image-file (locate-library (file-name-concat "images" my-location-image))))
+        (my-insert-image image-file))
+      (insert (my-eshell--divider))
+      (buffer-string)))
 
 #+END_SRC
 
@@ -285,7 +285,7 @@ physically and conceptually located.
                    (format "%s" err))))
         (concat
          (string-trim (buffer-string))
-         "\n\n"
+         "\n"
          (my-eshell--divider))))
     )
 
@@ -320,7 +320,7 @@ something offensive.
         (when fortune
           (with-temp-buffer
             (shell-command cmd (current-buffer) nil)
-            (concat (string-trim (buffer-string)) "\n\n"))))))
+            (string-trim (buffer-string)))))))
 
 #+END_SRC
 
