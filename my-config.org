@@ -3999,63 +3999,10 @@ Read RSS feeds in Emacs
   (use-package elfeed
     :ensure
     :preface
-    (defun my-elfeed--parse-opml2 (xml)
-      "Parse XML (from `xml-parse-region') into `elfeed-feeds' list."
-      (cl-loop for (tag attr . content) in (cl-remove-if-not #'listp xml)
-               count tag into work-around-bug  ; bug#15326
-               when (assoc 'xmlUrl attr)
-               collect (append (list (cdr it))
-                               (mapcar #'intern
-                                       (string-split (alist-get 'category attr "")
-                                                     "[\s,]+" t "[ ./]+")))
-               else append (my-elfeed--parse-opml2 content)))
+    (defvar elfeed-search-mode-hook nil
+      "Missing from `elfeed-search-.el'?")
 
-    (defun my-elfeed--feed-equal (f1 f2)
-      "Compare F1 to F2.  In format of `(url-str tag...)'."
-      (and (string= (car f1) (car f2))
-           (eq (sort (cdr f1))
-               (sort (cdr f2)))))
-
-    (defun my-elfeed-load-opml2 (file)
-      "Load feeds from an OPML file into `elfeed-feeds'.
-  When called interactively, the changes to `elfeed-feeds' are
-  saved to your customization file."
-      (interactive "fOPML2 file: ")
-      (let* ((xml (xml-parse-file file))
-             (feeds (my-elfeed--parse-opml2 xml))
-             (full (append feeds elfeed-feeds)))
-        (prog1 (setf elfeed-feeds (cl-delete-duplicates full :test #'my-elfeed--feed-equal))
-          (when (called-interactively-p 'any)
-            (customize-save-variable 'elfeed-feeds elfeed-feeds)
-            (elfeed-log 'notice "%d feeds loaded from %s" (length feeds) file)))))
-
-    (defun my-elfeed-export-opml2 (file)
-      "Export the current feed listing to OPML-formatted FILE."
-      (interactive "FOutput OPML2 file: ")
-      (with-temp-file file
-        (let ((standard-output (current-buffer)))
-          (princ "<?xml version=\"1.0\"?>\n")
-          (xml-print
-           `((opml ((version . "2.0"))
-                   (head ()
-                         (title () "Elfeed Export")
-                         (dateCreated () ,(format-time-string "%c"))
-                         (ownerName () ,user-full-name)
-                         (ownerEmail () ,user-mail-address))
-                   (body ()
-                         ,@(cl-loop for url in (elfeed-feed-list)
-                                    for feed = (elfeed-db-get-feed url)
-                                    for title = (or (elfeed-feed-title feed) "")
-                                    for category = (elfeed-feed-autotags feed)
-                                    collect `(outline ((xmlUrl . ,url)
-                                                       (type . "rss")
-                                                       (text . ,title)
-                                                       (category
-                                                        . ,(string-join
-                                                            (mapcar
-                                                             #'prin1-to-string
-                                                             category)
-                                                            " "))))))))))))
+    <<elfeed-opml2>>
 
     (defun my-elfeed-use-browser ()
       "Make sure when you follow a link that it uses our preferred browser."
@@ -4107,6 +4054,69 @@ Read RSS feeds in Emacs
     (elfeed-show-mode . my-elfeed-use-browser)
     (elfeed-search-mode . elfeed-update)
     )
+
+#+END_SRC
+
+Handle reading and writing OPML2 files to store RSS feeds.
+#+NAME: elfeed-opml2
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-elfeed--parse-opml2 (xml)
+    "Parse XML (from `xml-parse-region') into `elfeed-feeds' list."
+    (cl-loop for (tag attr . content) in (cl-remove-if-not #'listp xml)
+             count tag into work-around-bug  ; bug#15326
+             when (assoc 'xmlUrl attr)
+             collect (append (list (cdr it))
+                             (mapcar #'intern
+                                     (string-split (alist-get 'category attr "")
+                                                   "[\s,]+" t "[ ./]+")))
+             else append (my-elfeed--parse-opml2 content)))
+
+  (defun my-elfeed--feed-equal (f1 f2)
+    "Compare F1 to F2.  In format of `(url-str tag...)'."
+    (and (string= (car f1) (car f2))
+         (eq (sort (cdr f1))
+             (sort (cdr f2)))))
+
+  (defun my-elfeed-load-opml2 (file)
+    "Load feeds from an OPML file into `elfeed-feeds'.
+  When called interactively, the changes to `elfeed-feeds' are
+  saved to your customization file."
+    (interactive "fOPML2 file: ")
+    (let* ((xml (xml-parse-file file))
+           (feeds (my-elfeed--parse-opml2 xml))
+           (full (append feeds elfeed-feeds)))
+      (prog1 (setf elfeed-feeds (cl-delete-duplicates full :test #'my-elfeed--feed-equal))
+        (when (called-interactively-p 'any)
+          (customize-save-variable 'elfeed-feeds elfeed-feeds)
+          (elfeed-log 'notice "%d feeds loaded from %s" (length feeds) file)))))
+
+  (defun my-elfeed-export-opml2 (file)
+    "Export the current feed listing to OPML-formatted FILE."
+    (interactive "FOutput OPML2 file: ")
+    (with-temp-file file
+      (let ((standard-output (current-buffer)))
+        (princ "<?xml version=\"1.0\"?>\n")
+        (xml-print
+         `((opml ((version . "2.0"))
+                 (head ()
+                       (title () "Elfeed Export")
+                       (dateCreated () ,(format-time-string "%c"))
+                       (ownerName () ,user-full-name)
+                       (ownerEmail () ,user-mail-address))
+                 (body ()
+                       ,@(cl-loop for url in (elfeed-feed-list)
+                                  for feed = (elfeed-db-get-feed url)
+                                  for title = (or (elfeed-feed-title feed) "")
+                                  for category = (elfeed-feed-autotags feed)
+                                  collect `(outline ((xmlUrl . ,url)
+                                                     (type . "rss")
+                                                     (text . ,title)
+                                                     (category
+                                                      . ,(string-join
+                                                          (mapcar
+                                                           #'prin1-to-string
+                                                           category)
+                                                          " "))))))))))))
 
 #+END_SRC
 
