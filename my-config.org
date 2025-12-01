@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Wed Nov 19 14:56:36 EST 2025>
+#+DATE: <Sun Nov 30 21:22:23 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -1430,6 +1430,9 @@ Locate files that you have touched recently.
 *** Compare buffer with file on disk
 #+BEGIN_SRC emacs-lisp
   (use-package emacs
+    :preface
+    (require 'misearch)
+
     :bind
     ([?\C-c ?=] . diff-buffer-with-file)
     )
@@ -1438,9 +1441,9 @@ Locate files that you have touched recently.
 
 *** Cancel =isearch= queries
 #+BEGIN_SRC emacs-lisp
-  (use-package emacs ;; isearch
+  (use-package isearch
     :bind ( :map isearch-mode-map
-            ([?\C-g] . isearch-cancel))
+            ([(control g)] . isearch-cancel))
     )
 
 #+END_SRC
@@ -1448,7 +1451,7 @@ Locate files that you have touched recently.
 *** Use =ibuffer=
 #+BEGIN_SRC emacs-lisp
   (use-package ibuffer
-    :bind ([remap list-buffers] . #'ibuffer)
+    :bind ([remap list-buffers] . ibuffer)
     )
 
 #+END_SRC

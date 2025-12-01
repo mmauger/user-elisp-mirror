@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Nov 19 17:31:57 EST 2025>
+#+DATE: <Wed Nov 26 00:35:01 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -503,24 +503,24 @@ repository checkout before it looks in the distribution tree.
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-    (eshell/export "PAGER=cat")
-    (eshell/export "TERM=eterm-color")
+  (eshell/export "PAGER=cat")
+  (eshell/export "TERM=eterm-color")
 
-    (my-eshell-alias "exit"     "save-buffers-kill-emacs")
-    (my-eshell-alias "ll"       "ls" "-la" "$*")
-    (my-eshell-alias "v"        "view-file" "$1")
-    (my-eshell-alias "e"        "find-file" "$1")
-    (my-eshell-alias "el"       "my-find-library" "$1")
-    (my-eshell-alias "elib"     "my-find-library" "$1")
-    (if-let* ((open-cmd (or (executable-find "xdg-open"))))
-        (my-eshell-alias "open" open-cmd "$*"))
-    (my-eshell-alias "less"     "view-file" "$1")
-    (my-eshell-alias "cal"      "calendar")
-    (my-eshell-alias "mkproj"   "my-make-project" "$1")
-    (my-eshell-alias ".."       "cd" "..")
-    (my-eshell-alias "..."      "cd" "../..")
-
-    (my-eshell-alias "today"    "(my-today)")
+  (my-eshell-alias "exit"     "save-buffers-kill-emacs")
+  (my-eshell-alias "ll"       "ls" "-la" "$*")
+  (my-eshell-alias "v"        "view-file" "$1")
+  (my-eshell-alias "e"        "find-file" "$1")
+  (my-eshell-alias "el"       "my-find-library" "$1")
+  (my-eshell-alias "elib"     "my-find-library" "$1")
+  (if-let* ((open-cmd (or (executable-find "xdg-open") "find-file")))
+      (my-eshell-alias "open" open-cmd "$*"))
+  (my-eshell-alias "less"     "view-file" "$1")
+  (my-eshell-alias "cal"      "calendar")
+  (my-eshell-alias "rss"      "elfeed")
+  (my-eshell-alias "mkproj"   "my-make-project" "$1")
+  ;; (my-eshell-alias ".."       "cd" "..")
+  ;; (my-eshell-alias "..."      "cd" "../..")
+  (my-eshell-alias "today"    "(my-today)")
 
 #+END_SRC
 
