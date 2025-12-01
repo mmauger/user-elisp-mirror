@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Wed Nov 19 15:02:19 EST 2025]
+#+DATE: [Mon Dec  1 02:03:20 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -519,68 +519,12 @@ Handled by ~org-modern~
 ** Org Presentation
 Use Org to drive a presentation; each section is a slide.
 
-When we start a presentation written using ~org-mode~, we have to hide
-distractions.
-#+BEGIN_SRC emacs-lisp
-  (defvar my-org-present-save nil
-    "Save configuration when `org-present' starts and restore at end.")
-
-  (defun my-org-present-start ()
-    "Turn off distracting editing modes and start the presentation."
-    (interactive)
-
-    (widen)
-    (goto-char (point-min))
-
-    (setq my-org-present-save
-          (list :show-paren show-paren-mode
-                :scroll-bar (get-scroll-bar-mode)
-                :hl-line hl-line-mode))
-
-    (show-paren-mode -1)
-    (scroll-bar-mode -1)
-    (hl-line-mode -1)
-
-    (org-display-inline-images)
-    (org-present-hide-cursor)
-    (org-present-read-only)
-
-    (when (fboundp 'hide-mode-line-mode)
-      (hide-mode-line-mode +1))
-
-    (setopt org-present-text-scale 4) ;; default is 5
-    (org-present))
-
-#+END_SRC
-
-On exit, restore the distractions.
-#+BEGIN_SRC emacs-lisp
-  (defun my-org-present-stop ()
-    "Restore editing modes on the way out."
-    (org-display-inline-images)
-    (org-present-hide-cursor)
-    (org-present-read-only)
-
-    (when (fboundp 'hide-mode-line-mode)
-      (hide-mode-line-mode -1))
-
-    (cl-flet ((restore (mode)
-                (if (plist-get my-org-present-save mode)
-                    +1
-                  -1)))
-      (hl-line-mode    (restore :hl-line))
-      (scroll-bar-mode (restore :scroll-bar))
-      (show-paren-mode (restore :show-paren))))
-
-#+END_SRC
-
 #+BEGIN_SRC emacs-lisp
   (use-package org-present
     :ensure
-    :init
-    (defvar-local my-org-present-paren-mode nil)
-    (defvar-local my-org-present-scroll-bar-mode nil)
-    (defvar-local my-org-present-hl-line-mode nil)
+    :preface
+    <<org-present-start>>
+    <<org-present-stop>>
 
     :hook
     (org-present-mode-quit . my-org-present-stop)
@@ -588,6 +532,85 @@ On exit, restore the distractions.
     :bind
     ( :map org-mode-map
       ([(control c) ?p] . my-org-present-start) ))
+
+#+END_SRC
+
+When we start a presentation written using ~org-mode~, we have to hide
+distractions.
+#+NAME: org-present-start
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defvar my-org-present-save nil
+    "Save configuration when `org-present' starts and restore at end.")
+
+  (defvar my-org-present-save-settings
+    '(show-paren-mode
+      (scroll-bar-mode . (get-scroll-bar-mode))
+      hl-line-mode)
+    "List of modes to save and disable.
+  The list entry is either a symbol which is a standard Emacs minor mode.
+  Or the entry is a cons cell made up of a function symbol to re-enable
+  the minor mode with an expression that returns the current value of the
+  minor mode.  If the current value is `t', then the value +1 is passed to
+  the re-enable function; `nil' is passed as -1, and everything else is
+  passed as is.  This satisfies the rules for any standard mode.")
+
+  (defun my-org-present-start ()
+    "Turn off distracting editing modes and start the presentation."
+    (interactive)
+    (widen)
+    (goto-char (point-min))
+    ;; Save minor mode state and reset them
+    (setq my-org-present-save
+          (mapcar (lambda (setting)
+                    (let (mode curr)
+                      (cond
+                       ((consp setting)
+                        (setq mode (car setting)
+                              curr (cdr setting)))
+                       (t
+                        (setq mode setting
+                              curr setting)))
+                      (condition-case nil
+                          (prog1
+                              (cons mode (eval curr))
+                            (funcall mode -1))
+                        (error
+                         nil))))
+                  my-org-present-save-settings))
+    ;; Configure the presentation
+    (org-display-inline-images)
+    (org-present-hide-cursor)
+    (org-present-read-only)
+    ;; hide the mode line
+    (when (fboundp 'hide-mode-line-mode)
+      (hide-mode-line-mode +1))
+    ;;Start the presentation
+    (setopt org-present-text-scale 4) ;; default is 5
+    (org-present))
+
+#+END_SRC
+
+On exit, restore the distractions.
+#+NAME: org-present-stop
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-org-present-stop ()
+    "Restore editing modes on the way out."
+    (org-display-inline-images)
+    (org-present-hide-cursor)
+    (org-present-read-only)
+    ;; display the mode-line again
+    (when (fboundp 'hide-mode-line-mode)
+      (hide-mode-line-mode -1))
+    ;; restore the minor modes
+    (while my-org-present-save
+      (when (car my-org-present-save)
+        (funcall
+         (caar my-org-present-save)
+         (pcase (cdar my-org-present-save)
+           ('t +1)
+           ('nil -1)
+           (setting setting))))
+      (setq my-org-present-save (cdr my-org-present-save))))
 
 #+END_SRC
 
