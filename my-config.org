@@ -4050,8 +4050,17 @@ Read RSS feeds in Emacs
       "Make sure when you follow a link that it uses our preferred browser."
       (setq-local browse-url-browser-function (my-websearch-choose-browser)))
 
+    (defvar my-elfeed-db-directories (list
+  				    (expand-file-name "elfeed" (xdg-data-home))
+  				    (expand-file-name "elfeed" (xdg-cache-home))
+  				    (expand-file-name "elfeed" user-emacs-directory)
+  				    "~/.elfeed")
+      "Possible elfeed database directory.")
+    (unless (cl-find-if #'file-directory-p my-elfeed-db-directories)
+      (make-directory (car my-elfeed-db-directories) t))
+
     :custom
-    (elfeed-search-filter "@2-week-ago +unread")
+    (elfeed-db-directory (cl-find-if #'file-directory-p my-elfeed-db-directories))
     (elfeed-feeds '(("https://sachachua.com/blog/feed" emacs sachachua)
                     ("https://emacs.tv/videos.rss" emacs emacs.tv)
                     ("https://planet.postgresql.org/rss20.xml" postgresql pg.org)

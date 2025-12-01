@@ -1,7 +1,7 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Nov 19 15:04:00 EST 2025>
+#+DATE: <Mon Dec  1 15:16:48 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -57,17 +57,24 @@ can switch between them with a prefix argument.
 Lets make sure we have our browsers available.
 #+BEGIN_SRC emacs-lisp
   (require 'url-util)
-  (use-package eww :defer t)
+  (use-package eww
+    :defer t)
 
   (use-package w3m
     :ensure
     :defer t
-    :if (executable-find "w3m"))
+    :if (executable-find "w3m")
+
+    :custom
+    (w3m-default-save-directory         (expand-file-name "w3m" user-emacs-directory))
+    (w3m-profile-directory              (expand-file-name "w3m" user-emacs-directory))
+    (w3m-external-view-temp-directory   w3m-profile-directory)
+    )
 
   (use-package browse-url
     :custom
-    (browse-url-firefox-program (or (executable-find "librewolf")
-                                    browse-url-firefox-program)))
+    (browse-url-firefox-program         (or (executable-find "librewolf")
+                                            browse-url-firefox-program)))
 
 #+END_SRC
 
