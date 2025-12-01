@@ -2711,6 +2711,14 @@ Detect errors in LISP code as you type.
 
 ** FlyMake and ~vale~
 #+BEGIN_SRC emacs-lisp
+  (use-package flymake
+    :hook
+    (prog-mode . flymake-mode))
+
+#+END_SRC
+
+Enable ~vale~ in appropriate buffers.
+#+BEGIN_SRC emacs-lisp
   (use-package flymake-vale
     :vc ( :url "https://github.com/tpeacock19/flymake-vale" )
 
