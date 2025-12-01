@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Nov 19 17:15:55 EST 2025>
+#+DATE: <Mon Dec  1 15:43:15 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -146,7 +146,10 @@ dedicated window on-demand.
         (widen)
         (goto-char (point-min))
         (line-move 2)
-        (when (re-search-forward (format "\\(?:^\\|\s\\)\\(%2d\\)\\(?:$\\|\s\\)" dd) nil t)
+        (when (re-search-forward (rx (or bol ?\s)
+                                     (group (literal (format "%2d" dd)))
+                                     (or eol ?\s))
+                                 nil t)
           (add-text-properties (match-beginning 1) (match-end 1)
                                '(font-lock-face calendar-today)))
         ;; Add some lines and return it
@@ -253,9 +256,8 @@ buffer.
                                      (concat "\n" (make-string cc ?\s)))))
               (insert ?\n))
             ;; Display the diary entry
-            (let ((this-entry (nth 1 entry)))
+            (let ((this-entry (string-trim (nth 1 entry))))
               (unless (string-empty-p this-entry)
-                ;; (insert (tod/-diary-format-time this-entry) ?\n)
                 (insert this-entry ?\n)
                 (incf nentries))))
           (when nentries
@@ -389,14 +391,14 @@ Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holiday
     :preface
     (defun my-post-thanksgiving-holiday (n holiday)
       "Add HOLIDAY to `my-holidays' for N days after Thanksgiving."
-      (let* ((displayed-month 11)
-             (displayed-year  (decoded-time-year (decode-time)))
-             (thanksgiving    (calendar-absolute-from-gregorian
-                               (caar (holiday-float 11 4 4 "Thanksgiving"))))
-             (holi-date       (calendar-gregorian-from-absolute (+ thanksgiving n)))
-             (mon             (calendar-extract-month holi-date))
-             (day             (calendar-extract-day holi-date)))
-        (holiday-fixed mon day holiday)))
+      (dlet ((displayed-month 11)
+             (displayed-year  (decoded-time-year (decode-time))))
+        (let* ((thanksgiving    (calendar-absolute-from-gregorian
+                                 (caar (holiday-float 11 4 4 "Thanksgiving"))))
+               (holi-date       (calendar-gregorian-from-absolute (+ thanksgiving n)))
+               (mon             (calendar-extract-month holi-date))
+               (day             (calendar-extract-day holi-date)))
+          (holiday-fixed mon day holiday))))
 
     <<my-holidays>>
 
@@ -772,16 +774,19 @@ demonstrate the tides.
   <<tides-format-text>>
   <<tides-format-graphical>>
 
-  (defun tod/tides (date name station-id)
-    "Format tide predictions for DATE from NOAA at STATION."
-    (let ((tide-data (tod/-tides-data date station-id))
-          (uv-data   (tod/-tides-uv-data date))
-          (chart (if (and (display-images-p)
-                          (image-type-available-p 'svg)
-                          (executable-find gnuplot-program))
-                     #'tod/-tides-format-gnuplot
-                   #'tod/-tides-format-text)))
-      (funcall chart date name station-id tide-data uv-data)))
+  (defun tod/tides (date)
+    "Format tide predictions for DATE from a NOAA station."
+    (when-let* ((station-id     (car my-location-noaa-station))
+                (station-name   (cdr my-location-noaa-station))
+                (chart          (if (and (display-images-p)
+                                         (image-type-available-p 'svg)
+                                         (executable-find gnuplot-program))
+                                    #'tod/-tides-format-gnuplot
+                                  #'tod/-tides-format-text)))
+      (funcall chart
+               date station-name station-id
+               (tod/-tides-data date station-id)
+               (tod/-tides-uv-data date))))
 
 #+END_SRC
 
