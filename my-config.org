@@ -2904,17 +2904,6 @@ simulate the embedded commas.
     <<emacs-lisp-prettify-symbols>>
     <<python-prettify-symbols>>
 
-    (define-advice prettify-symbols--make-keywords
-        (:around (orig &rest args) my-dummy)
-      (or (apply orig args)
-          (list regexp-unmatchable)))
-
-    (define-advice turn-on-prettify-symbols-mode
-        (:around (orig &rest args) my-force)
-      (unless (local-variable-p 'prettify-symbols-alist)
-        (setq-local prettify-symbols-alist nil))
-      (apply orig args))
-
     (defun my-add-prettify-symbols ()
       "Add `prettify-symbols-alist' for the current `major-mode'."
       (setq-local prettify-symbols-alist
