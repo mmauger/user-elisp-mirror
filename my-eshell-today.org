@@ -82,51 +82,29 @@ Display a summary of what's going on
            (today  (calendar-current-date))
            top-of-cal)
       (with-temp-buffer
+        ;; Do the Fiddler on the Roof bit: "Sunrise, Sunset, ..."
         (when have-location
           (insert
            (string-replace "Sunrise" "\N{Sun with Face}"
                            (string-replace "sunset" "\N{Crescent Moon}"
                                            (solar-sunrise-sunset-string today)))
            ?\n ?\n))
-        (setq top-of-cal (point))
-        ;; Add the current calendar
-        ;; (working around buffer confusion (Bug? in `with-temp-buffer'?))
-        ;; don't use `with-temp-buffer' in an `insert' parameter.
-        ;; Originally this was:
-        ;;     (insert (tod/calendar today))
-        ;; And the buffer for the insert was the eshell buffer and
-        ;; the Sunrise/Sunset line was overwritten
-        (let* ((buf (current-buffer))
-               (cal (tod/calendar today)))
-          (set-buffer buf)
-          (insert cal))
-        ;; Add the diary
-        (goto-char top-of-cal)
-        (move-end-of-line 1)
-        (insert "\s\s\s\s\s\s")
-        (insert-rectangle-text (tod/diary today))
-        (delete-trailing-whitespace)
-        ;; Add current weather
-        (goto-char (point-max))
-        (when have-location
-          (insert ?\n (tod/weather today))
-          ;; Add the tides (if available)
-          (when my-location-noaa-station
-            (let ((sta-id   (car my-location-noaa-station))
-                  (sta-name (cdr my-location-noaa-station)))
-              (goto-char (point-max))
-              (insert (tod/tides today sta-name sta-id)))))
-        ;; Wrap it up
-        (goto-char (point-max))
-        (unless (looking-back "\n")
-          (insert "\n"))
-        (insert (my-eshell--divider))
+        ;; Add this months calendar and a couple of days of diary entries
+        (my-insert-horiz-blocks 6
+          (tod/calendar today)
+          (tod/diary today))
+        ;; Add current weather and tide chart
+        (insert ?\n
+                (tod/weather today)
+                (tod/tides today)
+                ?\n
+                (my-eshell--divider))
         (buffer-string))))
 
 #+END_SRC
 
 This is a special command that renders an updated "Today" block in a
-dedicated window on demand.
+dedicated window on-demand.
 
 #+BEGIN_SRC emacs-lisp
   (defun my-today ()
@@ -748,10 +726,7 @@ exactly.
           ;; create the image file
           (if (zerop (call-process graphviz-dot-dot-program nil nil nil script "-Tsvg" "-o" out-file))
               (with-temp-buffer
-                (let ((img  (create-image out-file)))
-                  ;; (insert-sliced-image img nil nil (cdr (image-size img)) 1))
-                  (insert-image (create-image out-file)))
-                (goto-char (point-max))
+                (my-insert-image out-file t)
                 (buffer-string))
             ;; fallback on text display if there are GV problems
             (tod/-weather-format-text date weather-data))))))
@@ -1062,11 +1037,7 @@ GnuPlot and then generate the graphics.
       ;; create the image file
       (if (zerop (call-process gnuplot-program script))
           (with-temp-buffer
-            (let ((img  (create-image plot)))
-              ;; (insert-sliced-image img nil nil (cdr (image-size img)) 1))
-              (insert-image (create-image plot)))
-            (goto-char (point-max))
-            (insert "\n")
+            (my-insert-image plot t)
             (buffer-string))
         ;; fallback on text display if there are GV problems
         (tod/-tides-format-text date name station-id tide-data uv-data))))

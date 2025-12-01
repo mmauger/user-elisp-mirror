@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Nov 19 15:00:43 EST 2025>
+#+DATE: <Wed Nov 26 00:44:53 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -90,6 +90,50 @@ This function sorts lists of strings and treats ~nil~ as empty strings.
        (let ((yank-excluded-properties nil)
              (yank-handled-properties nil))
          (yank-rectangle))))
+
+#+END_SRC
+
+* Insert Horizontal Blocks
+#+BEGIN_SRC emacs-lisp
+  (defun my-insert-horiz-blocks (gap &rest blocks)
+    "Lay out blocks horizontally.
+  The GAP is the number of spaces between each of the BLOCKS."
+    (declare (indent 1))
+    (let* ((gap-str   (cond
+                       ((numberp gap) (make-string gap ?\s))
+                       ((stringp gap) gap)
+                       (t "\s\s\s\s")))
+           (buf        (current-buffer))
+           (beg        (point-marker))
+           (end        (point-marker)))
+      ;; pin BEG where it is; let END float forward
+      (set-marker-insertion-type beg nil)
+      (set-marker-insertion-type end t)
+      ;; insert each block
+      (dolist (blk blocks)
+        (when blk
+          (set-buffer buf)
+          (insert-rectangle-text blk)
+          ;; keep track of where we end
+          (when-let* ((old-end    (marker-position end))
+                      (new-end    (point))
+                      ( (< old-end new-end) ))
+            (set-marker end new-end))
+          ;; insert the gap
+          (goto-char beg)
+          (move-end-of-line 1)
+          (insert gap-str)))
+      ;; clean-up trailing whitespace
+      (set-buffer buf)
+      (narrow-to-region beg end)
+      (delete-trailing-whitespace)
+      (widen)
+      ;; make sure we end in a newline
+      (goto-char end)
+      (setq beg nil
+            end nil)
+      (unless (looking-back (rx ?\n) 1)
+        (insert ?\n))))
 
 #+END_SRC
 
@@ -213,7 +257,7 @@ selected one).
 * Insert a (sliced) image
 #+BEGIN_SRC emacs-lisp
   (defun my-insert-image (image &optional no-stripes)
-    "Insert image into buffer as line-sized strips.
+    "Insert IMAGE into buffer as line-sized strips.
   If NO-STRIPES in non-nil, insert it as a single image without strips."
     (condition-case i-err
         (let* ((img  (cond
@@ -227,8 +271,8 @@ selected one).
               (insert-image img)
             (let* ((lh      (line-pixel-height))
                    (ih      (cdr (image-size img t)))
-                   (rows    (/ ih lh)))
-              (insert-sliced-image img nil nil rows 1))))
+                   (rows    (/ (float ih) lh)))
+              (insert-sliced-image img "." nil rows 1))))
       (error
        (insert (propertize (format "Can't insert image: %s" i-err)
                            'face 'error)))))
