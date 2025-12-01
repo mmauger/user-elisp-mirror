@@ -4064,6 +4064,8 @@ Read RSS feeds in Emacs
 
     :custom
     (elfeed-db-directory (cl-find-if #'file-directory-p my-elfeed-db-directories))
+    (elfeed-search-filter "@1-week-ago +unread")
+    (elfeed-search-remain-on-entry t)
     (elfeed-feeds '(("https://sachachua.com/blog/feed" emacs sachachua)
                     ("https://emacs.tv/videos.rss" emacs emacs.tv)
                     ("https://planet.postgresql.org/rss20.xml" postgresql pg.org)
@@ -4074,6 +4076,7 @@ Read RSS feeds in Emacs
                     ("https://medium.com/tag/postgres" postgresql medium)
                     ("https://www.2ndquadrant.com/en/blog/feed/" postgresql 2ndq)
                     ("https://dev.to/feed" dev.to)
+                    ("https://lwn.net/headlines/features_full?key=99416e857f23f45a" lwn)
                     ("https://www.phoronix.com/rss.php" linux phoronix)
                     ("https://fedoramagazine.org/feed/" fedora mag)
                     ("http://communityblog.fedoraproject.org/?feed=rss2" fedora blog)
@@ -4094,6 +4097,7 @@ Read RSS feeds in Emacs
 
     :hook
     (elfeed-show-mode . my-elfeed-use-browser)
+    (elfeed-search-mode . elfeed-update)
     )
 
 #+END_SRC
