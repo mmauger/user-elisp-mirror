@@ -1,0 +1,320 @@
+#+TITLE: My Pomodoro Zone
+#+AUTHOR: Michael R. Mauger
+#+EMAIL: michael@mauger.com
+
+#+DATE: <Tue Dec  2 21:09:47 EST 2025>
+#+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
+
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil ^:{} num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Pomodoro/Zone Out
+Let's admit it---we are not always as dedicated and productive as we'd
+like to acknowledge.  Obviously, not me; you, others, somebody down
+the hall...
+
+But if we /do/ get called away from our computer, we can rest assured
+that the secrets to our brilliance will not be readily exposed to the
+prying eyes of jealous co-workers.  After a period of idle activity in
+Emacs, an active buffer will be selected and scrambled by zoning it
+out.
+
+And for times when you are chained to your computer, a Pomodoro timer,
+like ~pomo-cat~ can be used to make you take a break occasionally.
+Unfortunately, if you have stepped away from your machine so that it
+zones out for a few minutes and then you return to refresh the screen
+only to be presented with a Pomodoro break a minute later can be
+frustrating, so we've added hooks to delay the break when it has been
+zoning in the meantime.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+  ;; TDM-Reservation: 1
+  ;; TDM-Policy: <<git-repository()>>/my-tdm-policy.json
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is tangled from `<<input-file-name()>>' in this same directory.
+  ;; See the Git repository [<<git-repository()>>]
+
+  ;;; Code:
+
+#+END_SRC
+
+* Zone
+#+BEGIN_SRC emacs-lisp
+  (use-package zone
+    :preface
+    <<zone-suspend-pomo-work>>
+    <<zone-restore-pomo-work>>
+
+    :commands zone-when-idle
+
+    :custom
+    (zone-all-frames t)
+    (zone-delete-other-windows t)
+
+    :hook
+    (after-init . (lambda () (zone-when-idle (* 12 60))))
+    (zone-start . my-zone-suspend-pomo-cat)
+    (zone-finish . my-zone-resume-pomo-cat)
+    )
+
+  (use-package zone-rainbow
+    :after zone
+    :ensure
+    :vc ( :url "https://github.com/kawabata/zone-rainbow" )
+
+    :hook
+    (after-init . (lambda () (zone-add-program #'zone-pgm-rainbow)))
+    )
+
+#+END_SRC
+
+* Pomodoro
+#+BEGIN_SRC emacs-lisp
+  (use-package pomo-cat
+    :ensure
+    :vc t :load-path "~/Projects/pomo-cat"
+
+    :custom
+    (pomo-cat-display-method 'posframe)
+    (pomo-cat-work-duration-seconds       (* 60 55))
+    (pomo-cat-break-duration-seconds      (* 60 5))
+    (pomo-cat-long-break-duration-seconds (* 60 15))
+    (pomo-cat-cat-image-path              (expand-file-name "cat.png"
+                                                            (file-name-directory (locate-library "pomo-cat"))))
+
+    :bind
+    (([(super f12)] . pomo-cat-delay-break)
+     ([(control super f12)] . pomo-cat-stop-break))
+
+    :hook
+    (after-init . pomo-cat-start)
+
+    :config
+    ;; Fetch the "cat.png" file if not present
+    (when-let* ((pomo-cat-repo  (file-name-directory (locate-library "pomo-cat")))
+                (pomo-cat-file  (or pomo-cat-cat-image-path
+                                    (expand-file-name "cat.png" pomo-cat-repo))))
+      (unless (file-exists-p pomo-cat-file)
+        (with-temp-file pomo-cat-file
+          (erase-buffer)
+          (let* ((url       (url-generic-parse-url pomo-cat-repo))
+                 (host      (when (string= (url-host url) "github.com")
+                              "https://raw.githubusercontent.com"))
+                 (usrrepo   (url-filename url))
+                 (branch    "main")
+                 (file      (file-name-nondirectory pomo-cat-file)))
+            (insert-file-contents
+             (url-file-local-copy
+              (string-join
+               (list host usrrepo branch file)
+               "/")))))))
+    )
+
+#+END_SRC
+
+* Pomodoro and zoning
+When we start to zone, suspend the pomodoro timer if we are in a work
+period; If we are in a pomodoro break, then its cycle is not
+interrupted.
+
+** Suspend Pomodoro
+#+NAME: zone-suspend-pomo-work
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defvar my-zone-idle-time nil
+    "How much idle time have we spent when we start zoning?")
+
+  (defvar my-zone-pomo-next-stage nil
+    "What is the next `pomo-cat' stage?")
+
+  (defvar my-zone-pomo-remaining-time nil
+    "When is the next `pomo-cat' stage supposed to start?")
+
+  (defun my-zone-suspend-pomo-cat ()
+    "Suspend a `pomo-cat' break if one is scheduled.
+  We'll decide if we zoned enough to skip the break or just delay it
+  afterwards."
+    (setq my-zone-idle-time           (current-idle-time)
+          my-zone-pomo-next-stage     nil
+          my-zone-pomo-remaining-time nil)
+    ;; Get pomo-cat time info
+    (when-let* ((pomo-timer       (pomo-cat--state-get :timer))
+                (remaining-time   (time-subtract (timer--time pomo-timer) nil))
+                ( (not (pomo-cat--state-get :in-break)) ))
+      ;; Suspend current "work period"
+      (pomo-cat--cancel-timer)
+      (setq my-zone-pomo-next-stage     'break
+            my-zone-pomo-remaining-time remaining-time)))
+
+#+END_SRC
+
+** Restore Pomodoro
+#+NAME: zone-restore-pomo-work
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-zone-resume-pomo-cat ()
+    "Restore the `pomo-cat' schedule when we're done zoning.
+  If we zoned in the midst of a work period, postpone the end of the next
+  break accordingly.  If we zoned in the midst of a break, decide whether
+  to extend the break or start a work period."
+      (unless (pomo-cat--state-get :timer) ; pomo-cat is in process; zone has no impact
+        ;; If the start of the break has passed, assume we've waited enough
+        ;; TODO: Do we want to take the length of the zone out and the
+        ;; length of the break into account to adjust whether to
+        ;; initiate a break immediately. For example, if the zone was a
+        ;; minute, but we were due for a long break, should we just
+        ;; start a break?
+        (if (eq my-zone-pomo-next-stage 'break)
+            (if (time-less-p my-zone-pomo-remaining-time
+                             zone-time-elapsed-while-zoning)
+                ;; We are past the end of the break, so start working
+                (pomo-cat--start-work)
+              ;; Restart the work period and delay the break
+              (pomo-cat-delay-break (time-subtract
+                                     my-zone-pomo-remaining-time
+                                     zone-time-elapsed-while-zoning)))
+          ;; Nothing scheduled, and nothing had been, so start over
+          (pomo-cat-start))))
+
+#+END_SRC
+
+* Use random Pomodoro images
+#+BEGIN_SRC emacs-lisp
+  (use-package emacs
+    :preface
+    (my-require 'my-pexels)
+
+    (defvar my-pexels-image nil
+      "Name of an image file downloaded from Pexels.com.")
+    (defvar my-pexels-metadata nil
+      "Name of a metadata file downloaded from Pexels.com.")
+    (defvar my-pexels-pomo-cat-query "cats"
+      "What should we search for on Pexels.com?")
+
+    (defun my-pexels-pomo-cat-setup ()
+      "Set-up pexels interaction to configure `pomo-cat'."
+      (when (display-graphic-p)
+        (my-pexels-random-image)
+        (my-prepare-pexels-image-for-pomo-cat my-pexels-image my-pexels-metadata)))
+
+    (defun my-pexels-random-image ()
+      "Fetch and establish a random image for pomo-cat."
+      (when-let* ((pexels-metadata  (my-pexels-fetch-random-image
+                                     my-pexels-pomo-cat-query)))
+        (let-alist pexels-metadata
+          (when (and .my-image-file
+                     (file-exists-p .my-image-file))
+  	   (setq my-pexels-image    .my-image-file
+  	         my-pexels-metadata .my-metadata-file)))))
+
+    <<prepare-all-pexels-images-for-pomo-cat>>
+    <<prepare-pexels-image-for-pomo-cat>>
+
+    :hook
+    (after-init . (lambda () (run-with-idle-timer 30 nil #'my-pexels-pomo-cat-setup)))
+    )
+
+#+END_SRC
+
+** Prepare a Pexels image for ~pomo-cat~ use
+Take the Pexels image that was previosly resized down the a reasonable
+size and square it up and add a"Take a Break" message to the bottom of
+the image.
+
+#+NAME: prepare-pexels-image-for-pomo-cat
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-prepare-pexels-image-for-pomo-cat (image metad)
+    "Reformat the Pexels IMAGE and METAD for use in pomo-cat."
+    (let-alist (read (with-temp-buffer
+                       (insert-file-contents metad)
+                       (buffer-string)))
+      (let* ((id          .id)
+             (bgcolor     .avg_color)
+             (fgcolor     (if (color-dark-p (color-name-to-rgb bgcolor))
+                              (color-lighten-name bgcolor 40)
+                            (color-darken-name bgcolor 40)))
+             (copyr       (concat "\N{Copyright Sign} " .photographer " "))
+             (pomo-cat    (expand-file-name
+                           (format "pomo-cat-%d.%s" id (file-name-extension image))
+                           my-pexels-save-folder))
+             (size        (image-size (create-image image) :pixels))
+             (maxdim      (let ((disp-dim (display-size)))
+                            (max 512
+                                 (/ (min (car disp-dim)
+                                         (cdr disp-dim))
+                                    2))))
+             (magick-cmd  (list "magick" image
+                                ;; Make the image taller by adding band at the bottom
+                                "-background" bgcolor
+                                "-extent" (format "%dx%d" (car size) (+ 100 (cdr size)))
+                                ;; now make it square by expanding the sides and the top
+                                "-gravity" "south"
+                                "-extent" (format "%dx%d" maxdim maxdim)
+                                ;; add "Take a Break" text
+                                "-gravity" "south"
+                                "-fill" fgcolor
+                                "-pointsize" "75"
+                                "-font" "Liberation-Serif-Bold"
+                                "-draw" "text 0,10 \"Take a Break\""
+                                ;; add copyright to the photographer
+                                "-gravity" "southeast"
+                                "-pointsize" "15"
+                                "-font" "Liberation-Serif"
+                                "-draw" (format "text 0,0 \"%s\"" copyr)
+                                ;; save the image
+                                pomo-cat)))
+        (setq pomo-cat-cat-image-path
+              (if (zerop (apply #'call-process
+                                (car magick-cmd)
+                                nil nil nil
+                                (cdr magick-cmd)))
+                  pomo-cat
+                image)))))
+
+#+END_SRC
+
+Now, do it for all of the Pexel images that have been downloaded.
+#+NAME: prepare-all-pexels-images-for-pomo-cat
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-prepare-all-pexels-images-for-pomo-cat ()
+    "Prepare all Pexels images into pomo-cat images."
+    (let* ((default-directory my-pexels-save-folder))
+      (dolist (eld (directory-files "." t (rx ".eld" eos)))
+        (let-alist (read
+                    (with-temp-buffer
+                      (insert-file-contents eld)
+                      (buffer-string)))
+          (my-prepare-pexels-image-for-pomo-cat
+           .my-image-file
+           .my-metadata-file)))))
+
+#+END_SRC
+
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<output-file-name()>> ends here
+#+END_SRC
