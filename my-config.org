@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Sun Nov 30 21:22:23 EST 2025>
+#+DATE: <Tue Dec  2 20:45:39 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -1207,7 +1207,8 @@ type of file/mode.
 Implemented as an external file which includes option parsing using
 the external GNU ~getopt~ command to handle short and long options.
 #+BEGIN_SRC emacs-lisp
-  (define-auto-insert 'sh-mode "sh-mode.sh")
+  (mapc (##define-auto-insert %1 "sh-mode.sh")
+        '(sh-mode bash-mode bash-ts-mode))
 
 #+END_SRC
 
@@ -2401,18 +2402,6 @@ Yep, another one
 
 #+END_SRC
 
-# ** WS Butler
-# Clean up whitespace messed up in this editing session.
-# #+BEGIN_SRC emacs-lisp
-#   ;; (use-package ws-butler
-#   ;;   :init
-#   ;;   (defun my-prog-enable-butler ()
-#   ;;     (let ((f (buffer-file-name)))
-#   ;;       (when (and f (vc-registered f))
-#   ;;                  (ws-butler-mode +1))))
-#   ;;   (add-hook 'prog-mode-hook #'my-prog-enable-butler))
-# #+END_SRC
-
 ** COMMENT Annotate
 Leave ethereal notes in files.
 #+BEGIN_SRC emacs-lisp
@@ -2479,7 +2468,7 @@ Detect errors in LISP code as you type.
 
 #+END_SRC
 
-** FlyMake and ~vale~
+** FlyMake
 #+BEGIN_SRC emacs-lisp
   (use-package flymake
     :hook
@@ -2487,9 +2476,11 @@ Detect errors in LISP code as you type.
 
 #+END_SRC
 
-Enable ~vale~ in appropriate buffers.
+** Vale
+Enable ~vale~ in appropriate buffers to evaluate grammar and writing style.
 #+BEGIN_SRC emacs-lisp
   (use-package flymake-vale
+    :ensure
     :vc ( :url "https://github.com/tpeacock19/flymake-vale" )
 
     :preface
@@ -2540,24 +2531,25 @@ Highlight the cursor when you move it or refresh the screen.
 ** EDiff
 Organize the window reasonably for the current frame.
 #+BEGIN_SRC emacs-lisp
-  (defun my-ediff-split-window ()
-    "Choose to either split windows vertically of horizontally."
-    (let ((width  (frame-parameter nil 'width))
-          (height (frame-parameter nil 'height)))
-      (cond
-       ((>= height width)
-        (split-window-vertically))
-       ((>= width 120)
-        (split-window-horizontally))
-       (t
-        (split-window-vertically)))))
+  (use-package ediff
+    :preface
+    (defun my-ediff-split-window ()
+      "Choose to either split windows vertically of horizontally."
+      (let ((width  (frame-parameter nil 'width))
+            (height (frame-parameter nil 'height)))
+        (cond
+         ((>= height width)
+          (split-window-vertically))
+         ((>= width 120)
+          (split-window-horizontally))
+         (t
+          (split-window-vertically)))))
 
-  (with-eval-after-load 'ediff-wind
-    (setopt ediff-window-setup-function #'ediff-setup-windows-plain
-            ediff-split-window-function #'my-ediff-split-window))
-
-  (with-eval-after-load 'ediff-init
-    (setopt ediff-keep-variants nil))
+    :custom
+    (ediff-window-setup-function #'ediff-setup-windows-plain)
+    (ediff-split-window-function #'my-ediff-split-window)
+    (ediff-keep-variants nil)
+    )
 
 #+END_SRC
 
@@ -2568,11 +2560,14 @@ Organize the window reasonably for the current frame.
     :preface
     (require 'diff)
 
+    :init
+    (global-diff-hl-mode +1)
+
     :config
     (set-face-attribute 'diff-hl-insert nil :inherit 'diff-added)
     (set-face-attribute 'diff-hl-delete nil :inherit 'diff-removed)
     (set-face-attribute 'diff-hl-change nil :inherit 'diff-changed-unspecified)
-    (global-diff-hl-mode +1) )
+    )
 
 #+END_SRC
 
@@ -2615,9 +2610,13 @@ KLUDGE)
     (fic-highlighted-words '("FIXME" "TODO" "BUG" "KLUDGE"))
 
     :config
-    (my-copy-face 'warning 'fic-face)
+    (progn
+      (my-clear-face-attributes 'fic-face)
+      (set-face-attribute 'fic-face nil :inverse-video t)
+      (set-face-attribute 'fic-face nil :inherit '(warning)))
 
-    :hook (prog-mode))
+    :hook (prog-mode)
+    )
 
 #+END_SRC
 
@@ -2634,6 +2633,7 @@ simulate the embedded commas.
   (use-package num3-mode
     :ensure
     :delight
+
     :preface
     (defun my-num3-set-face (frame)
       "Set up num3 face color."
@@ -2643,6 +2643,7 @@ simulate the embedded commas.
 
     :config
     (my-frame-configuration #'my-num3-set-face)
+
     :hook (comint-mode prog-mode)
     )
 
