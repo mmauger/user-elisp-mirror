@@ -1,0 +1,641 @@
+#+TITLE: My Calendar Diary
+#+AUTHOR: Michael R. Mauger
+#+EMAIL: michael@mauger.com
+
+#+DATE: [Wed Dec 10 02:07:07 EST 2025]
+#+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
+
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil ^:{} num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* Calendars, Holidays, and Diary
+This document describes the customization of the ~calendar~ and ~diary~
+facilities in Emacs.  It also includes the merging of the local diary,
+my personal cloud calendar (when I'm at home), and the Boston Red Sox
+schedule.  Loading external sources of diary entries is the source for
+most of this complexity.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+  ;; TDM-Reservation: 1
+  ;; TDM-Policy: <<git-repository()>>/my-tdm-policy.json
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
+
+  ;;; Code:
+
+#+END_SRC
+
+Get library functions and important packages loaded
+#+BEGIN_SRC emacs-lisp
+  (my-require 'my-lib)
+
+  (require 'rx)
+
+#+END_SRC
+
+** Where are we?
+If we have location data loaded, let the calendar know where we are
+at.
+#+BEGIN_SRC emacs-lisp
+  (defun my-calendar-refresh-location ()
+    "Set the `calendar' variables related to physical location."
+    (when my-location
+      (setopt calendar-latitude         my-location-latitude
+              calendar-longitude        my-location-longitude
+              calendar-location-name    (my--location-name my-location-city
+                                                           my-location-state))))
+
+#+END_SRC
+
+* Calendar
+#+BEGIN_SRC emacs-lisp
+  (use-package calendar
+    :preface
+    (require 'solar)
+    <<external-diaries>>
+
+    :custom
+    (diary-show-holidays-flag   t)
+    (calendar-mark-holidays     t)
+    (calendar-view-diary-initially-flag t)
+
+    :hook
+    (calendar-mode          . my-refresh-external-diaries)
+    (calendar-mode          . my-calendar-refresh-location)
+    (calendar-today-visible . calendar-mark-today)
+    (calendar-move          . (lambda () (diary-view-entries 1)))
+    )
+
+#+END_SRC
+
+#+NAME: external-diaries
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<import-icalendar>>
+  <<import-mlb-schedule>>
+
+  (defvar my-external-diaries nil
+    "An alist of external diaries.
+
+  The key is the name of the external source.  The value is a list of the
+  type of calendar and the location to fetch it from.")
+
+  (defun my-add-external-diary (name type url &rest params)
+    "Add NAME as an external TYPE diary located at URL with PARAMS."
+    (add-to-list 'my-external-diaries (cons name (cons type (apply #'concat url params)))))
+
+  (defun my-refresh-external-diaries (&optional diary)
+    "Fetch cloud calendar diary entries from DIARY.
+  If DIARY is nil, fetch all calendars."
+    (interactive)
+    (dolist (d (cond
+                ((stringp diary)  (list diary))
+                ((consp diary)    diary)
+                ((not diary)      (mapcar #'car my-external-diaries))))
+      (if-let* ((ext-diary        (alist-get d my-external-diaries nil nil #'equal))
+                (type             (car ext-diary))
+                (url              (cdr ext-diary))
+                (new-diary-file   (concat d ".diary"))
+                (new-diary-path   (expand-file-name new-diary-file
+                                                    (file-name-directory diary-file)))
+                (new-diary-moddt  (or (file-attribute-modification-time
+                                       (file-attributes new-diary-path))
+                                      (parse-time-string "2004-10-27T00:00:00Z")))
+                ;; file was fetched over a day ago
+                ( (<= (+ (time-convert new-diary-moddt 'integer) (* 24 60 60))
+                     (time-convert nil 'integer)) )
+                (diary-src-file   (let ((url-show-status nil))
+                                    (url-file-local-copy url)))
+                (importer         (cl-case type
+                                    (icalendar     #'my-import-icalendar)
+                                    (mlb-schedule  #'my-import-mlb-schedule)))
+                ( (funcall importer d new-diary-file diary-src-file) ))
+            (with-temp-file diary-file
+              (let* ((include (format "#include \"%s\"" new-diary-file)))
+                (save-excursion
+                  (save-restriction
+                    (widen)
+                    (goto-char (point-min))
+                    (unless (re-search-forward (rx bol (literal include) eol) nil t 1)
+                      (goto-char (point-min))
+                      (insert include ?\n))))))
+        (message "my-refresh-external-diaries: External %s diary was not fetched" d))))
+
+#+END_SRC
+
+** External ~icalendar~
+#+BEGIN_SRC emacs-lisp
+  (require 'icalendar)
+
+  <<adjust-anniversary>>
+  <<anniversary-years>>
+
+  (defun my-import-icalendar (diary-name new-diary-file src-file)
+    "Import SRC-FILE into a NEW-DIARY-FILE file as the external DIARY-NAME."
+    (message "Fetching the %s calendar..." diary-name)
+      (with-temp-file new-diary-file
+        (erase-buffer))
+      (with-temp-buffer
+        (insert-file-contents src-file)
+        (if (icalendar-import-buffer new-diary-file t)
+            (with-current-buffer (find-file new-diary-file)
+              (my-calendar-adjust-anniversary-dates)
+              (my-calendar-add-anniversary-years "\N{Birthday Cake}" "b." "%dyo")
+              (my-calendar-add-anniversary-years "\N{Party Popper}" "m." "%d%s anniv")
+              (my-calendar-add-anniversary-years "\N{Party Popper}\N{No Entry Sign}" "" "%d%s")
+              (my-calendar-add-anniversary-years "\N{Headstone}" "d." "%dyrs ago")
+              (save-buffer)
+              (kill-buffer))
+          (pop-to-buffer "*icalendar-errors*" t)
+          (setq new-diary-file nil)))
+      (message "Fetching the %s calendar...done" diary-name)
+      new-diary-file)
+
+#+END_SRC
+
+*** Clean-up ~icalendar~ imports
+There are a couple of challenges related to external calendar sources
+that need to be cleaned-up for proper display and use by Emacs.  This
+includes updating anniversary/birthday/wedding years based on the
+actual year being present in the description text, and adding
+formatting to description text to include the calculated elapsed time.
+
+**** Adjust anniversary year
+For =diary-anniversary= entries imported from a cloud service, the cloud
+service may artificially limit the start year in its own calendar
+(i.e., to the Unix epoch).  For those entries, if the description
+contains the year within parenthesis at the end of the description,
+that year is used to update the anniversary year.
+
+We have also seen that the anniversary start year loaded into the
+diary is a year prior to the year in the cloud calendar value.  These
+are corrected as well.
+
+#+NAME: adjust-anniversary
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-calendar-adjust-anniversary-dates ()
+    "Adjust year component of `diary-anniversary' entries, if we need to."
+    (goto-char (point-min))
+    (let ((anniv-re (rx bol
+                        "%%"
+                        "(diary-anniversary"
+                        (1+ space) (** 1 2 digit)
+                        (1+ space) (** 1 2 digit)
+                        (1+ space) (group-n 1 (= 4 digit))
+                        ")"
+                        (1+ nonl)
+                        "(" (group-n 2 (= 4 digit)) ")"
+                        eol)))
+      (while (re-search-forward anniv-re nil t)
+        (let ((cloud-year (string-to-number (match-string 1)))
+              (anniv-year (string-to-number (match-string 2))))
+          (unless (= cloud-year anniv-year)
+            (replace-match (number-to-string anniv-year) t t nil 1))))))
+
+#+END_SRC
+
+**** Compute anniversary date in years
+The Emacs diary has a feature where =%d= and =%d%s= in the description
+text of anniversaries can be replaced by the number of years since the
+start of the anniversary (along with the correct ordinal in the second
+case).
+
+#+NAME: anniversary-years
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-calendar-add-anniversary-years (flag prefix yr-text)
+    "Add PREFIX and YR-TEXT to anniversary entries containing FLAG."
+    (goto-char (point-min))
+    (let ((anniv-re (rx bol
+                        "%%"
+                        "(diary-anniversary" (1+ nonl) ")"
+                        (1+ nonl)
+                        "\s" (literal flag) "\s"
+                        "(" (group-n 1 (= 4 digit)) ")"
+                        eol)))
+      (while (re-search-forward anniv-re nil t)
+        (replace-match (concat prefix (match-string 1) ":\s" yr-text) t t nil 1))))
+
+#+END_SRC
+
+
+** External MLB Schedules
+Major League Baseball provides a =webcal:= icalendar download (although
+also available via =https:=) and a CSV file via
+=https:=.  The =webcal:= download includes infromation that should be
+filtered out like links and advertisements to MLB services and the
+ECAL supplier.  As a result, we will use the CSV file and processes
+its content into a diary file.  It appears that both downloads are
+updated with game scores, scheduling changes, and postponement and
+rain dates as they happen.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-import-mlb-schedule (diary-name new-diary-file src-file)
+    "Import SRC-FILE into a NEW-DIARY-FILE file as the external DIARY-NAME.
+  The SRC-FILE is assumed to be in CSV format defined by the MLB."
+    (message "Fetching the %s calendar..." diary-name)
+    (with-temp-buffer
+      (let (schedule header row)
+        (cl-flet* ((parse ()
+                     (string-split
+                      (buffer-substring-no-properties (pos-bol) (pos-eol))
+                      "," nil "\""))
+                   (make-row ()
+                     (seq-mapn #'cons header (parse)))
+                   (f (field)
+                     (alist-get field row))
+                   (to-time (tmstr)
+                     (when tmstr
+                       (string-replace "\s" "" tmstr))))
+          (insert-file-contents src-file)
+          (goto-char (point-min))
+          (setq header (parse))
+          (forward-line)
+          (while (not (eobp))
+            (setq row (make-row))
+            (push
+             (let ((dat (f "START DATE"))
+                   (beg (to-time (f "START TIME")))
+                   (end (to-time (f "END TIME")))
+                   (sub (f "SUBJECT"))
+                   (loc (f "LOCATION")))
+               (concat dat
+                       beg (when end (concat "-" end))
+                       "  \N{Baseball}"
+                       (when sub (concat " " sub "\n"))
+                       (when loc (concat " " loc "\n"))))
+             schedule)
+            (forward-line))
+          ;; write the schedule to a diary file
+          (with-temp-file new-diary-file
+            (dolist (s schedule)
+              (insert s)))
+          (message "Fetching the %s calendar...done" diary-name)
+          new-diary-file))))
+
+#+END_SRC
+
+
+* Diary
+We have a local diary file which has some old historical entries and
+=#include= lines for externally managed diaries from my calendar
+scheduling provider and other sources of generally interesting dates.
+These get refreshed when the calendar is invoked.  This section
+formats diary entries when they are displayed.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package diary-lib
+    :preface
+    (set-face-attribute 'diary nil
+                        :inherit '(variable-pitch)
+                        :weight 'bold
+                        :underline t
+                        :extend t)
+
+    <<cleanup-fancy-display>>
+    <<fancy-diary-display>>
+    <<fancy-diary-display-entry>>
+
+    :hook
+    (diary-fancy-display-mode   . my-cleanup-diary-fancy-display)
+    (diary-list-entries         . diary-include-other-diary-files)
+
+    :init
+    (add-hook 'diary-list-entries-hook #'diary-sort-entries t)
+
+    :custom
+    (diary-display-function #'my-fancy-diary-display)
+
+    :config
+    (setq diary-modify-entry-list-string-function #'my-fancy-diary-display-entry)
+    )
+
+#+END_SRC
+
+** Clean-up fancy display
+When the ~diary-fancy-display~ is used, it creates a line of equal signs
+to act as an underline. This routine is called after the fancy display
+has been generated and removes the lines of all equal signs because
+they are ugly.
+
+We end up using our own version of the fancy routine that does not
+generate the equal sign underlining.
+
+#+NAME: cleanup-fancy-display
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-cleanup-diary-fancy-display ()
+    "This function makes lines of = signs invisible in `diary-fancy-display'."
+    (save-excursion
+      (save-restriction
+        (let ((inhibit-read-only t))
+          (goto-char (point-min))
+          (while (search-forward-regexp (rx bol (1+ ?=) eol) nil t)
+            (replace-match "")
+            (when (looking-at-p "\n")
+              (delete-char 1)))))))
+
+#+END_SRC
+
+** Format diary entry list
+Format a list of diary entries similar to the fancy format with some
+minor changes.  Includes holidays, lunar cycles, and all diary entries
+from whatever external sources we choose to use.
+
+#+NAME: fancy-diary-display
+#+BEGIN_SRC emacs-lisp :tangle: no
+  <<lunar-cycle>>
+
+  (defun my-fancy-diary-display ()
+    "Prepare a diary buffer with relevant entries in a fancy, noneditable form.
+  Based on `diary-fancy-display'."
+    (let ((date (list 0 0 0))
+          (nentries nil)
+          holiday-list)
+      (dolist (entry diary-entries-list)
+        ;; if the date has changed
+        (unless (calendar-date-equal date (car entry))
+          ;; the last date we handled was empty
+          (when nentries
+            (when (zerop nentries)
+              (insert (propertize "(nothing scheduled)"
+                                  'font-lock-face '(:slant italic))
+                      ?\n)))
+          ;; Start the new date
+          (setq date (car entry)
+                nentries 0
+                holiday-list (calendar-check-holidays date))
+          ;; Add lunar cycle to list of holidays
+          (when-let* ((lunar (my-diary-lunar-cycle date)))
+            (if holiday-list
+                (let ((first-holiday (pop holiday-list)))
+                  (push (concat lunar " " first-holiday) holiday-list))
+              (push lunar holiday-list)))
+          ;; Display the date
+          (insert (if (bobp) "" ?\n)
+                  (propertize (calendar-date-string date)
+                              'font-lock-face 'diary))
+          ;; Display the holidays
+          (when holiday-list
+            (insert ":  ")
+            (let ((cc (current-column)))
+              (insert (string-join holiday-list
+                                   (concat "\n" (make-string cc ?\s))))))
+          (insert ?\n))
+        ;; Display the diary entry
+        (let ((this-entry (string-trim (nth 1 entry))))
+          (unless (string-empty-p this-entry)
+            (insert this-entry ?\n)
+            (incf nentries))))
+      ;; Handle (empty) last date
+      (when nentries
+        (when (zerop nentries)
+          (insert (propertize "(nothing scheduled)"
+                              'font-lock-face '(:slant italic))
+                  ?\n)))))
+
+#+END_SRC
+
+*** Lunar Cycle
+Get the Lunar phase to display along with holidays.
+#+NAME: lunar-cycle
+#+BEGIN_SRC emacs-lisp :tangle no
+  (require 'lunar)
+
+  (defun my-diary-lunar-cycle (date)
+    "Return string describing the lunar cycle of DATE or nil."
+    (when-let* ((yyyy  (calendar-extract-year date))
+                (mm    (calendar-extract-month date))
+                (dd    (calendar-extract-day date))
+                ;; (lunar-phase-names '("\N{New Moon with Face}"
+                ;;                      "\N{First Quarter Moon with Face}"
+                ;;                      "\N{Full Moon with Face}"
+                ;;                      "\N{Last Quarter Moon with Face}"))
+                (lunar-phase-names '("\N{New Moon Symbol}"
+                                     "\N{First Quarter Moon Symbol}"
+                                     "\N{Full Moon Symbol}"
+                                     "\N{Last Quarter Moon Symbol}"))
+                (lunar (assoc date (lunar-phase-list mm yyyy))))
+      (string-trim
+       (concat
+        (lunar-phase-name (nth 2 lunar))
+        " [" (nth 1 lunar) "]"
+        "    "
+        (nth 3 lunar)))))
+
+#+END_SRC
+
+
+** Diary Format Time
+Within each entry we reformat one or two time fields into the format
+configured by =calendar-time-display-form=.
+
+#+NAME: fancy-diary-display-entry
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defun my-fancy-diary-display-entry (entry)
+    "Format ENTRY to use the time format in `calendar-time-display-form'."
+    (cl-flet ((display-time (tm)
+                (let* ((hhmm (diary-entry-time tm))
+                       (hh   (/ hhmm 100))
+                       (mm   (% hhmm 100)))
+                  (if (= hhmm diary-unknown-time)
+                      tm
+                    (solar-time-string (+ hh (/ mm 60.0)) nil)))))
+      (if (string-match
+           (rx bos
+               (* space)
+               (group-n 10 (regexp diary-time-regexp))
+               (? "-" (group-n 20 (regexp diary-time-regexp)))
+               ?\s (group-n 30 (+ anychar))
+               eos)
+           entry)
+          (let ((stime (match-string 10 entry))
+                (etime (match-string 20 entry))
+                (desc  (match-string 30 entry)))
+            (concat (propertize (concat (display-time stime)
+                                        (when etime
+                                          (concat "-" (display-time etime))))
+                                'font-lock-face 'diary-time)
+                    " " desc))
+        entry)))
+
+#+END_SRC
+
+
+* Holidays
+The list of holidays are separate from diaries and
+calendars.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package holidays
+    :demand
+    :preface
+    <<my-holidays>>
+
+    :config
+    <<indigenous-peoples-day>>
+    <<install-my-holidays>>
+    )
+
+#+END_SRC
+
+** Install our holidays
+Merge our list with the official list from Emacs; eliminate the
+duplicates.
+
+#+NAME: install-my-holidays
+#+BEGIN_SRC emacs-lisp :tangle no
+  (let* ((displayed-year  (decoded-time-year (decode-time)))
+         (holiday-names   (mapcar (##cadr %1)
+                                  (holiday-in-range (calendar-absolute-from-gregorian
+                                                     (list  1  1 displayed-year))
+                                                    (calendar-absolute-from-gregorian
+                                                     (list 12 31 displayed-year))))))
+    ;; Add unique holiday entries for holidays we don't already know about
+    (setopt holiday-other-holidays
+            (seq-uniq
+             (append holiday-other-holidays
+                     (seq-filter
+                      (##let ((name (car (last %1))))
+                        (not (member-ignore-case name holiday-names)))
+                      my-holidays)))))
+
+#+END_SRC
+
+** Informal Holidays
+Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holidays_in_the_United_States#Other_traditional_and_informal_holidays][Wikipedia]]
+#+NAME: my-holidays
+#+BEGIN_SRC emacs-lisp :tangle no
+  <<red-sox-holidays>>
+
+  (defvar my-holidays
+    (append
+     my-redsox-holidays
+     '( (holiday-fixed 2  2 "Groundhog Day")
+        (holiday-fixed 2  14 "Valentine's Day")
+        (holiday-fixed 3  17 "Saint Patrick's Day")
+        (holiday-fixed 4  1 "April Fool's Day")
+        (holiday-fixed 4  19 "Battle of Lexington/Concord")
+        (holiday-float 4  1 3 "Patriots' Day / Marathon Monday")
+        (holiday-fixed 4  22 "Earth Day")
+        (holiday-float 4  5 -1 "Arbor Day")
+        (holiday-fixed 5  1 "May Day")
+        (holiday-fixed 5  5 "Cinco de Mayo")
+        (holiday-float 5  0 2 "Mother's Day") ;
+        (holiday-fixed 6  14 "Flag Day")      ;
+        (holiday-fixed 6  27 "Helen Keller Day")
+        (holiday-fixed 6  19 "Juneteenth")
+        (holiday-float 6  0 3 "Father's Day")
+        (holiday-fixed 7  24 "Pioneer Day")
+        (holiday-fixed 8  26 "Women's Equality Day")
+        (holiday-fixed 9  11 "Patriot Day")
+        (holiday-fixed 9  17 "Constitution Day and Citizenship Day")
+        (holiday-fixed 10 1 "World Vegetarian Day")
+        (holiday-fixed 10 31 "Halloween")
+        (holiday-fixed 11 (calendar-extract-day ;; Tue after 1st Mon in Nov
+                          (calendar-gregorian-from-absolute
+                           (1+ (calendar-dayname-on-or-before
+                                1 (+ 6 (calendar-absolute-from-gregorian
+                                        (list 11 1 displayed-year)))))))
+                      "Election Day / Democracy Day")
+        (holiday-float 11 4 4 "Thanksgiving")
+        (my-post-thanksgiving-holiday 1 "Black Friday")
+        (my-post-thanksgiving-holiday 2 "Small Business Saturday")
+        (my-post-thanksgiving-holiday 4 "Cyber Monday")
+        (my-post-thanksgiving-holiday 5 "Giving Tuesday")
+        (holiday-fixed 12 7 "Pearl Harbor Remembrance Day")
+        (holiday-fixed 12 31 "New Year's Eve")
+        ))
+    "My list of holidays.
+  Official US and Massachusetts holidays.  Also some important, unofficial
+  days worth noting."
+    )
+
+  (defun my-post-thanksgiving-holiday (n holiday)
+    "Add HOLIDAY to `my-holidays' for N days after Thanksgiving."
+    (dlet ((displayed-month 11)
+           (displayed-year  (decoded-time-year (decode-time))))
+      (let* ((thanksgiving    (calendar-absolute-from-gregorian
+                               (caar (holiday-float 11 4 4 "Thanksgiving"))))
+             (holi-date       (calendar-gregorian-from-absolute (+ thanksgiving n)))
+             (mon             (calendar-extract-month holi-date))
+             (day             (calendar-extract-day holi-date)))
+        (holiday-fixed mon day holiday))))
+
+#+END_SRC
+
+*** Red Sox Critical Dates
+In addition to any schedule diary entries that might have been
+loaded, we have vitally important Red Sox related dates that are
+unofficial holidays on our calendar.
+#+NAME: red-sox-holidays
+#+BEGIN_SRC emacs-lisp
+  (defvar my-redsox-holidays
+    '((my-redsox-event "Truck Day"
+                       '((2  3 2025) (2  2 2026))
+                       '(2  1 1) "1st Monday of February")
+      (my-redsox-event "Pitcher and Catchers Report"
+                       '((2 12 2025) (2 11 2026))
+                       '(2  3 2) "2nd Wednesday of February")
+      (my-redsox-event "Position Players Report"
+                       '((2 17 2025) (2 16 2026))
+                       '(2  1 3) "3rd Monday of February")
+      (my-redsox-event "Grapefruit League Opens"
+                       '((2 21 2025) (2 20 2026))
+                       '(2  4 3) "3rd Thursday of February")
+      (my-redsox-event "Opening Day"
+                       '((3 27 2025) (3 26 2026))
+                       '(3  4 4) "4th Thursday of March")
+      (my-redsox-event "Home Opener"
+                       '((4  4 2025) (4  3 2026))
+                       '(4  5 1) "1st Friday of April")
+      )
+    "Critical Red Sox dates.")
+
+  (defun my-redsox-event (event-name prior-event-list float-params event-sched)
+    "Return a holiday expression appropriate for the `displayed-year'.
+  If the year is among the PRIOR-EVENT-LIST entries, then return
+  `holiday-fixed' with the EVENT-NAME for that date.  If not, then
+  evaluate `holiday-float' with the FLOAT-PARAMS and the EVENT-SCHED."
+    (if-let* ((prior  (cl-find-if
+                       (lambda (e) (= (nth 2 e) displayed-year))
+                       prior-event-list)))
+        (holiday-fixed (nth 0 prior) (nth 1 prior) (concat "\N{Baseball} " event-name))
+      (apply #'holiday-float `(,@float-parms ,(format "\N{Baseball} %s (%s??)" event-name event-sched)))))
+
+#+END_SRC
+
+
+** Correct Indigenous Peoples' Day
+We rename "Columbus Day" to "Indigenous Peoples' Day"
+#+NAME: indigenous-peoples-day
+#+BEGIN_SRC emacs-lisp :tangle no
+  ;; Rename Columbus Day to Indigenous Peoples' Day
+  (mapc
+   (lambda (h)
+     (when (string= "Columbus Day" (nth 4 h))
+       (setcar (nthcdr 4 h) "Indigenous Peoples' Day")))
+   holiday-general-holidays)
+
+#+END_SRC

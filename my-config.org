@@ -517,11 +517,6 @@ Lookup a location and set appropriate globals to reflect the setting.
             my-location-longitude     (plist-get locinfo :longitude)
             my-location-noaa-station  (plist-get locinfo :noaa-station))
 
-      (setq calendar-latitude         my-location-latitude
-            calendar-longitude        my-location-longitude
-            calendar-location-name    (my--location-name my-location-city
-                                                         my-location-state))
-
     (when (called-interactively-p)
       (message "Welcome to %s" my-location-descr))
     my-location))
@@ -3734,6 +3729,34 @@ Is this the buffer we are looking for?
 
 #+END_SRC
 
+** Calendar and Diary
+#+BEGIN_SRC emacs-lisp
+  (my-require 'my-calendar-diary)
+
+  ;; Also icalendar: https://ics.ecal.com/ecal-sub/6936642655a5a700088b0b34/MLB%20.ics
+  (my-add-external-diary "RedSox" 'mlb-schedule
+                         "https://www.ticketing-client.com/ticketing-client/csv/GameTicketPromotionPrice.tiksrv"
+  		       "?team_id=111"
+                         (let* ((year  (+ (decoded-time-year (decode-time))
+  					(if (> (decoded-time-month (decode-time)) 11) 1 0))))
+                           (format "&year=%04d&begin_date=%04d0201" year year))
+  		       "&display_in=singlegame"
+  		       "&ticket_category=Tickets"
+  		       "&site_section=Default%E2%8A%82category=Default"
+  		       "&leave_empty_games=true"
+  		       "&event_type=T")
+  (my-add-external-diary "US-Awareness" 'icalendar
+                         "https://www.webcal.guru/en-US/download_calendar"
+                         "?calendar_instance_id=12")
+  (my-add-external-diary "UN-Observances" 'icalendar
+                         "https://www.webcal.guru/en-US/download_calendar"
+                         "?calendar_instance_id=899")
+  (my-add-external-diary "Pastafarian" 'icalendar
+                         "https://www.webcal.guru/en-US/download_calendar"
+                         "?calendar_instance_id=220")
+
+#+END_SRC
+
 ** Eshell
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-eshell)
@@ -3954,146 +3977,6 @@ Liquibase uses SQL scripts to apply changes to a database.
            ""))
        "  endDelimiter:\"\""))
     (liquibase-changeset-body-template '(?\n _ ?\n ?\n "--")))
-
-#+END_SRC
-
-** Calendar and Diary
-*** Calendar
-#+BEGIN_SRC emacs-lisp
-  (use-package diary-lib
-    :preface
-    (set-face-attribute 'diary nil
-                        :inherit '(variable-pitch)
-                        :weight 'bold
-                        :underline t
-                        :extend t)
-
-    (defun my-cleanup-diary-fancy-display ()
-      "This function makes lines of = signs invisible in fancy-display."
-      (save-excursion
-        (save-restriction
-          (let ((inhibit-read-only t))
-            (goto-char (point-min))
-            (while (search-forward-regexp "^[=]+$" nil t)
-              (replace-match "")
-              (when (looking-at-p "\n")
-                (delete-char 1)))))))
-    :config
-    (add-hook 'diary-fancy-display-mode-hook #'my-cleanup-diary-fancy-display)
-
-    (add-hook 'diary-list-entries-hook #'diary-include-other-diary-files)
-    (add-hook 'diary-list-entries-hook #'diary-sort-entries t))
-
-#+END_SRC
-
-*** Diary
-#+BEGIN_SRC emacs-lisp
-  (use-package calendar
-    :custom
-    (diary-show-holidays-flag t)
-    (diary-list-include-blanks t)
-    (calendar-view-diary-initially-flag t)
-    (diary-number-of-entries [2 2 2 2 2 4 2])
-    (diary-display-function #'diary-fancy-display)
-
-    :hook
-    (calendar-today-visible . calendar-mark-today)
-    (calendar-move          . (lambda () (diary-view-entries 1)))
-    )
-
-#+END_SRC
-
-*** Cloud calendar
-#+BEGIN_SRC emacs-lisp
-  (require 'icalendar)
-
-  (defun my-import-calendar (diary-name cloud-ics &rest params)
-    "Import CLOUD-ICS into a diary file."
-    (message "Fetching the %s calendar..." diary-name)
-    (let* ((new-diary-file-name (concat diary-name ".diary"))
-           (new-diary-file (file-name-concat (file-name-directory diary-file)
-                                             new-diary-file-name))
-           (inhibit-message t))
-      (with-current-buffer (find-file new-diary-file)
-        (erase-buffer)
-        (save-buffer 0)
-        (kill-buffer))
-      (with-temp-buffer
-        (insert-file-contents
-         (let ((url-show-status nil))
-           (url-file-local-copy (apply #'concat cloud-ics params))))
-        (if (icalendar-import-buffer new-diary-file t)
-            (with-current-buffer (find-file new-diary-file)
-              (my-calendar-adjust-anniversary-dates)
-              (my-calendar-add-anniversary-years "\N{Birthday Cake}" "b." "%dyo")
-              (my-calendar-add-anniversary-years "\N{Party Popper}" "m." "%d%s anniv")
-              (my-calendar-add-anniversary-years "\N{Party Popper}\N{No Entry Sign}" "" "%d%s")
-              (my-calendar-add-anniversary-years "\N{Headstone}" "d." "%dyrs ago")
-              (save-buffer)
-              (bury-buffer))
-          (pop-to-buffer "*icalendar-errors*" t))))
-    (message "Fetching the %s calendar...done" diary-name))
-
-#+END_SRC
-
-#+BEGIN_SRC emacs-lisp
-  (defun my-refresh-calendar-diary ()
-      "Fetch cloud calendar diary entries."
-      (interactive)
-      (mapc (lambda (c) (apply #'my-import-calendar c)) my-cloud-calendars))
-
-  (add-hook 'calendar-mode-hook #'my-refresh-calendar-diary)
-
-#+END_SRC
-
-**** Adjust anniversary year
-For =diary-anniversary= entries imported from a cloud service, the cloud
-service may artificially limit the start year in its own calendar
-(i.e., to the Unix epoch).  For those entries, if the description
-contains the year within parenthesis at the end of the description,
-that year is used to update the anniversary year.
-
-#+BEGIN_SRC emacs-lisp
-  (defun my-calendar-adjust-anniversary-dates ()
-    "Adjust year component of `diary-anniversary' entries, if we can."
-    (goto-char (point-min))
-    (let ((anniv-re (rx bol
-                        "%%"
-                        "(diary-anniversary"
-                        (1+ space) (** 1 2 digit)
-                        (1+ space) (** 1 2 digit)
-                        (1+ space) (group-n 1 (= 4 digit))
-                        ")"
-                        (1+ nonl)
-                        "(" (group-n 2 (= 4 digit)) ")"
-                        eol)))
-      (while (re-search-forward anniv-re nil t)
-        (let ((cloud-year (string-to-number (match-string 1)))
-              (anniv-year (string-to-number (match-string 2))))
-          (unless (= cloud-year anniv-year)
-            (replace-match (number-to-string anniv-year) t t nil 1))))))
-
-#+END_SRC
-
-**** Compute anniversary date in years
-The Emacs diary has a feature where =%d= and =%d%s= in the description
-text of anniversaries can be replaced by the number of years since the
-start of the anniversary (along with the correct ordinal in the second
-case).
-
-#+BEGIN_SRC emacs-lisp
-  (defun my-calendar-add-anniversary-years (flag prefix yr-text)
-    "Add PREFIX and YR-TEXT to anniversary entries containing FLAG."
-    (goto-char (point-min))
-    (let ((anniv-re (rx bol
-                        "%%"
-                        "(diary-anniversary" (1+ nonl) ")"
-                        (1+ nonl)
-                        "\s" (literal flag) "\s"
-                        "(" (group-n 1 (= 4 digit)) ")"
-                        eol)))
-      (while (re-search-forward anniv-re nil t)
-        (replace-match (concat prefix (match-string 1) ":\s" yr-text) t t nil 1))))
 
 #+END_SRC
 
