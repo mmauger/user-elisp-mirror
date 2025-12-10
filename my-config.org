@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Dec  2 20:45:39 EST 2025>
+#+DATE: <Mon Dec  8 04:00:47 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -1321,7 +1321,6 @@ In ~*​scratch*~ buffer:
             ([remap suspend-frame] . #'ignore) ;; Disable CTRL/Z
             ([f5] . (lambda () (interactive) (revert-buffer nil t t)))
             ([(control f5)] . #'normal-mode)
-            ([f3]  . #'rgrep)
             ;; swap keys
             ([?\C-x ?\C-a] . #'find-alternate-file)
             ([?\C-x ?\C-v] . #'view-file) )
@@ -1575,14 +1574,28 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 *** Grep/Find settings
 #+BEGIN_SRC emacs-lisp
   (use-package grep
-    :config
-    (mapc
-     (##cl-pushnew %1 grep-files-aliases :test #'equal)
-     '( ("org" . "*.org")
-        ("sql" . "*.sql")
-        ("scm" . "*.scm") ))
     :custom
-    (grep-use-headings t))
+    (grep-use-headings t)
+
+    :config
+    (setopt grep-files-aliases
+            (let ((aliases grep-files-aliases))
+              (dolist (ext
+                       '( ("org" . "*.org")
+                          ("sql" . "*.sql")
+                          ("scm" . "*.scm") ))
+                (cl-pushnew ext aliases :test #'equal))
+              aliases)
+            grep-find-ignored-directories
+            (let ((ignored grep-find-ignored-directories))
+              (dolist (dir
+                       '("xx*" "yy*" "zz*" "my-config"))
+                (cl-pushnew dir ignored :test #'string-equal))
+              ignored))
+
+    :bind
+    ([f3] . rgrep)
+    )
 
 #+END_SRC
 
@@ -1600,12 +1613,13 @@ Use new =cycle-spacing= and =cycle-spacing-actions=.
 #+END_SRC
 
 *** Enable debugging
-Enabling ~debug-on-error~ and ~debug-on-quit~ are flags I often set. This
-section defines a pseudo-minor mode. It is always active but the
-lighter demonstrates the settings of these two flags. The "toggling" of
-the minor mode results in the two flags being cycled through the four
-possible states. Every time the mode is toggled the lighter is
-recalculated to reflect the current state.
+I often set the flags ~debug-on-error~ and ~debug-on-quit~ to help debug
+errors or places where I've quit in the middle. This section defines a
+pseudo-minor mode. It is always active but the lighter demonstrates
+the settings of these two flags. The "toggling" of the minor mode
+results in the two flags cycles them through the four possible
+states. Every time the mode is toggled the lighter is recalculated to
+reflect the current state.
 
 #+BEGIN_SRC emacs-lisp
   (use-package show-debug-mode
@@ -2039,6 +2053,8 @@ Display help information about functions while you program.
     :custom
     ; (which-key-lighter "")
     (which-key-sort-order 'which-key-description-order)
+    (which-key-dont-use-unicode nil)
+    (which-key-compute-remaps t)
 
     :hook
     (after-init . which-key-mode)
@@ -2049,16 +2065,17 @@ Display help information about functions while you program.
 Use a posframe if available
 #+BEGIN_SRC emacs-lisp
   (use-package which-key-posframe
-    :delight
     :after (which-key posframe)
     :ensure
 
+    :delight
+
     :custom
     (which-key-posframe-poshandler my-posframe-poshandler)
-    (which-key-posframe-parameters my-posframe-parameters)
+    ;; (which-key-posframe-parameters my-posframe-parameters)
 
     :hook
-    (after-init . which-key-posframe-mode)
+    (which-key-mode . which-key-posframe-mode)
     )
 
 #+END_SRC
