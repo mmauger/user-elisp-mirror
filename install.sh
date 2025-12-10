@@ -74,6 +74,10 @@ tangle-core () { # myorg
           "${ORG}" \
           --eval "(org-babel-tangle nil \"${EL}\" "'"\\`\\(?:e\\(?:\\(?:macs-\\)?lisp\\)\\)\\'"'\")"
     echo
+    emacs --batch \
+          "${EL}" \
+          --eval "(check-parens)"
+    echo
 }
 
 # Batch compile our personal packages
