@@ -1669,77 +1669,11 @@ Select a theme based on our prefernce for =dark= or =light=.
 
 #+END_SRC
 
-*** COMMENT N A N O  Theme
-Base theme
-#+BEGIN_SRC emacs-lisp
-  (use-package nano-theme
-    :ensure
-
-    :vc ( :url "https://github.com/rougier/nano-theme" )
-
-    :init
-    (load-theme (my-dark-or-light 'nano-dark 'nano-light) t)
-    )
-
-#+END_SRC
-
-Modeline theme
-#+BEGIN_SRC emacs-lisp
-  (use-package svg-lib)
-
-  (use-package nano-modeline
-    :ensure
-    :vc ( :url "https://github.com/rougier/nano-modeline" )
-
-    :custom
-    (nano-modeline-position 'nano-modeline-footer)
-
-    :hook
-    (prog-mode . nano-modeline-prog-mode)
-    (text-mode . nano-modeline-text-mode)
-    (org-mode  . nano-modeline-org-mode)
-    ;; (pdf-view-mode        . nano-modeline-pdf-mode)
-    ;; (mu4e-headers-mode    . nano-modeline-mu4e-headers-mode)
-    ;; (mu4e-view-mode       . nano-modeline-mu4e-message-mode)
-    ;; (mu4e-compose-mode    . nano-modeline-mu4e-compose-mode)
-    ;; (elfeed-show-mode     . nano-modeline-elfeed-entry-mode)
-    ;; (elfeed-search-mode   . nano-modeline-elfeed-search-mode)
-    ;; (elpher-mode          . nano-modeline-elpher-mode)
-    ;; (term-mode            . nano-modeline-term-mode)
-    ;; (eat-mode             . nano-modeline-eat-mode)
-    ;; (xwidget-webkit-mode  . nano-modeline-xwidget-mode)
-    ;; (messages-buffer-mode . nano-modeline-message-mode)
-    ;; (org-capture-mode     . nano-modeline-org-capture-mode)
-    ;; (org-agenda-mode      . nano-modeline-org-agenda-mode)
-    )
-
-#+END_SRC
-
-Tab bar theme
-#+BEGIN_SRC emacs-lisp
-  (use-package modern-tab-bar
-    :ensure
-    :vc ( :url "https://github.com/aaronjensen/emacs-modern-tab-bar" )
-
-    :custom
-    ; (tab-bar-new-button nil)
-    (tab-bar-close-button-show 'selected)
-    (tab-bar-auto-width nil)
-    ;; =tab-bar-format=: Set modern-tab-bar-format instead
-    ;; =tab-bar-separator=: Set modern-tab-bar-separator instead
-    ;; =tab-bar-tab-name-format-function=:
-    ;;     Set modern-tab-bar-tab-name-format-function instead
-
-    :hook
-    (after-init . modern-tab-bar-mode)
-    )
-
-#+END_SRC
-
 *** Display colors
 #+BEGIN_SRC emacs-lisp
   (use-package colorful-mode
     :ensure
+
     :preface
     (defun my-remove-colorful-in-region ()
       "Delete colorful overlay on active mark."
@@ -1995,101 +1929,6 @@ characters; This and the =fixed-font= should be compatible.
 Configure each frame
 #+BEGIN_SRC emacs-lisp
   (my-frame-configuration #'my-set-faces)
-
-#+END_SRC
-
-** COMMENT Casual
-Transient based UI to existing Emacs features.
-
-*** Global Casual Settings
-#+BEGIN_SRC emacs-lisp
-  (setq-default casual-lib-use-unicode t
-                casual-lib-hide-navigation t)
-
-#+END_SRC
-
-*** Casual Calc
-#+BEGIN_SRC emacs-lisp
-  (use-package calc
-    :defer t)
-
-  (use-package casual-calc
-    :ensure
-    ;; :vc ( :url "https://github.com/kickingvegas/casual-calc" )
-    :bind ( :map calc-mode-map
-            ("<f2>" . casual-calc-tmenu)
-            :map calc-alg-map
-            ("<f2>" . casual-calc-tmenu))
-    :after (calc))
-
-#+END_SRC
-
-*** Casual Dired
-#+BEGIN_SRC emacs-lisp
-  (use-package casual-dired
-    :ensure
-    ;; :vc ( :url "https://github.com/kickingvegas/casual-dired" )
-    :bind ( :map dired-mode-map
-            ("<f2>" . casual-dired-tmenu)
-            ("s" . casual-dired-sort-by-tmenu)))
-
-#+END_SRC
-
-*** Casual ISearch
-#+BEGIN_SRC emacs-lisp
-  (use-package casual-isearch
-    :ensure
-    ;; :vc ( :url "https://github.com/kickingvegas/casual-isearch" )
-    :bind ( :map isearch-mode-map
-            ("C-o" . casual-isearch-tmenu)))
-
-#+END_SRC
-
-*** Casual Info
-#+BEGIN_SRC emacs-lisp
-  (use-package casual-info
-    :ensure
-    ;; :vc ( :url "https://github.com/kickingvegas/casual-info" )
-    :bind ( :map Info-mode-map
-            ("<f2>" . casual-info-tmenu)))
-
-#+END_SRC
-
-*** Casual IBuffer
-#+BEGIN_SRC emacs-lisp
-  (use-package ibuffer
-    :hook
-    (ibuffer-mode . ibuffer-auto-mode)
-    )
-
-  (use-package casual-ibuffer
-    :ensure
-    ;; :vc ( :url "https://github.com/kickingvegas/casual-ibuffer" )
-
-    :bind ( :map ibuffer-mode-map
-            ("<f2>" . casual-ibuffer-tmenu)
-            ("F" . casual-ibuffer-filter-tmenu)
-            ("s" . casual-ibuffer-sortby-tmenu))
-
-    :after (ibuffer))
-
-#+END_SRC
-
-*** Casual Bookmarks
-#+BEGIN_SRC emacs-lisp
-  (use-package bookmark
-    :defer t)
-
-  (use-package casual-bookmarks
-    :ensure
-    ;; :vc ( :url "https://github.com/kickingvegas/casual-bookmarks" )
-
-    :bind ( :map bookmark-bmenu-mode-map
-            ("<f2>" . casual-bookmarks-tmenu)
-            ("S" . casual-bookmarks-sortby-tmenu)
-            ("J" . bookmark-jump) )
-
-    :after (bookmark))
 
 #+END_SRC
 
