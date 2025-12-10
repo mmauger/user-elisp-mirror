@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Mon Dec  1 02:03:20 EST 2025]
+#+DATE: [Mon Dec  8 17:13:12 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -632,10 +632,23 @@ On exit, restore the distractions.
       "#+SPDX-License-Identifier: " "GPL-3.0-or-later" ?\n
       "#+SPDX-FileCopyrightText: " "Copyright " (format-time-string "%Y") "  " (user-full-name) " <" user-mail-address ">" ?\n
       ?\n
+      (when-let* ((tdm-policy "my-tdm-policy.json")
+                  (           (file-exists-p tdm-policy) )
+                  (repo       (vc-git-repository-url default-directory))
+                  (           (string-match
+                               (rx bos (1+ (not (or ?\s ?@)))
+                                   ?@  (group (1+ (not (or ?\s ?:))))
+                                   ?:  (group (1+ (not ?\s)))
+                                   ".git" eol)
+                               repo) )
+                  (host       (match-string 1 repo))
+                  (path       (match-string 2 repo)))
+        (concat
+         "#+TDM-Reservation: 1" "\n"
+         "#+TDM-Policy: https://" host "/" path "/" tdm-policy "\n"
+         "\n"))
       "#+STARTUP: showeverything inlineimages" ?\n
-      "#+OPTIONS: toc:nil" ?\n
-      "#+OPTIONS: ^:{}" ?\n
-      "#+OPTIONS: num:nil" ?\n
+      "#+OPTIONS: toc:nil ^:{} num:nil" ?\n
       ?\n
       "* " _))
 
