@@ -367,53 +367,57 @@ from whatever external sources we choose to use.
 #+BEGIN_SRC emacs-lisp :tangle: no
   <<lunar-cycle>>
 
+  (defvar my-fancy-diary-buffer nil
+    "Buffer to render `my-fancy-diary-display' into.")
+
   (defun my-fancy-diary-display ()
     "Prepare a diary buffer with relevant entries in a fancy, noneditable form.
   Based on `diary-fancy-display'."
     (let ((date (list 0 0 0))
           (nentries nil)
           holiday-list)
-      (dolist (entry diary-entries-list)
-        ;; if the date has changed
-        (unless (calendar-date-equal date (car entry))
-          ;; the last date we handled was empty
-          (when nentries
-            (when (zerop nentries)
-              (insert (propertize "(nothing scheduled)"
-                                  'font-lock-face '(:slant italic))
-                      ?\n)))
-          ;; Start the new date
-          (setq date (car entry)
-                nentries 0
-                holiday-list (calendar-check-holidays date))
-          ;; Add lunar cycle to list of holidays
-          (when-let* ((lunar (my-diary-lunar-cycle date)))
-            (if holiday-list
-                (let ((first-holiday (pop holiday-list)))
-                  (push (concat lunar " " first-holiday) holiday-list))
-              (push lunar holiday-list)))
-          ;; Display the date
-          (insert (if (bobp) "" ?\n)
-                  (propertize (calendar-date-string date)
-                              'font-lock-face 'diary))
-          ;; Display the holidays
-          (when holiday-list
-            (insert ":  ")
-            (let ((cc (current-column)))
-              (insert (string-join holiday-list
-                                   (concat "\n" (make-string cc ?\s))))))
-          (insert ?\n))
-        ;; Display the diary entry
-        (let ((this-entry (string-trim (nth 1 entry))))
-          (unless (string-empty-p this-entry)
-            (insert this-entry ?\n)
-            (incf nentries))))
-      ;; Handle (empty) last date
-      (when nentries
-        (when (zerop nentries)
-          (insert (propertize "(nothing scheduled)"
-                              'font-lock-face '(:slant italic))
-                  ?\n)))))
+      (with-current-buffer my-fancy-diary-buffer
+        (dolist (entry diary-entries-list)
+          ;; if the date has changed
+          (unless (calendar-date-equal date (car entry))
+            ;; the last date we handled was empty
+            (when nentries
+              (when (zerop nentries)
+                (insert (propertize "(nothing scheduled)"
+                                    'font-lock-face '(:slant italic))
+                        ?\n)))
+            ;; Start the new date
+            (setq date (car entry)
+                  nentries 0
+                  holiday-list (calendar-check-holidays date))
+            ;; Add lunar cycle to list of holidays
+            (when-let* ((lunar (my-diary-lunar-cycle date)))
+              (push lunar holiday-list))
+            ;; Display the date
+            (insert (if (bobp) "" ?\n)
+                    (propertize (calendar-date-string date)
+                                'font-lock-face 'diary))
+            ;; Display the holidays
+            (when holiday-list
+              (insert ":  ")
+              (let ((cc (current-column)))
+                ;; Set allign to for the last character
+                (add-display-text-property (1- (point)) (point)
+                                           :align-to (list (pixel-fill-width cc)))
+                (insert (string-join holiday-list
+                                     (concat "\n" (make-string cc ?\s))))))
+            (insert ?\n))
+          ;; Display the diary entry
+          (let ((this-entry (string-trim (nth 1 entry))))
+            (unless (string-empty-p this-entry)
+              (insert this-entry ?\n)
+              (incf nentries))))
+        ;; Handle (empty) last date
+        (when nentries
+          (when (zerop nentries)
+            (insert (propertize "(nothing scheduled)"
+                                'font-lock-face '(:slant italic))
+                    ?\n))))))
 
 #+END_SRC
 

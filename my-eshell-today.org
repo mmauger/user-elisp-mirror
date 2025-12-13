@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Dec  9 20:32:41 EST 2025>
+#+DATE: <Wed Dec 10 12:25:48 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -171,8 +171,9 @@ anticipate life…
       (run-hooks 'calendar-mode-hook)
       (let ((original-date date)
             (diary-show-holidays-flag  t)
+            (diary-list-include-blanks t)
             (diary-display-function    #'my-fancy-diary-display)
-            (diary-list-include-blanks t))
+            (my-fancy-diary-buffer     (current-buffer)))
         (diary-list-entries original-date 2))
       (font-lock-ensure)
       (buffer-string)))
