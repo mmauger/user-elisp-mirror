@@ -652,11 +652,16 @@ window like the fringe, margins, or mode line.
                               (mapcar
                                (lambda (w)
                                  (with-selected-window w
-                                   (truncate
-                                    (- (window-size nil t t)
-                                       (window-header-line-height)
-                                       (window-mode-line-height))
-                                    (line-pixel-height))))
+                                   (let ((line-h  (save-excursion
+                                                    (goto-char (point-min))
+                                                    (line-pixel-height))))
+                                     (if (zerop (or line-h 0))
+                                         most-positive-fixnum
+                                       (truncate
+                                        (- (window-size nil t t)
+                                           (window-header-line-height)
+                                           (window-mode-line-height))
+                                        line-h)))))
                                (get-buffer-window-list)))))
           (setq-local scroll-margin
                       (max 2 (min 6 (truncate height 6)))))))
@@ -1782,9 +1787,13 @@ Format a family and size into a GNOME style font name.
                    (= ch1 chn))
               (setq spec (substring spec 1 (1- len))))
 
-            (if (string-match (rx bos (group (1+ nonl)) ?\s (group (1+ (in digit ?.))) eos) spec)
+            (if (string-match (rx bos (group (1+ nonl))
+                                  ?\s (group (1+ (in digit ?.)))
+                                  eos)
+                              spec)
                 (cons (match-string 1 spec)
-                      (- (string-to-number (match-string 2 spec)) 2)) ; Adjust GNOME UI size to useful Emacs size
+                      ;; (- (string-to-number (match-string 2 spec)) 1)) ; Adjust GNOME UI size to useful Emacs size
+                      (string-to-number (match-string 2 spec)))
               (cons spec nil)))
         (error nil))))
 
