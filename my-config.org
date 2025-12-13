@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Dec  8 04:00:47 EST 2025>
+#+DATE: <Thu Dec 11 15:51:14 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -3551,6 +3551,7 @@ Is this the buffer we are looking for?
 #+BEGIN_SRC emacs-lisp
   (my-require 'my-calendar-diary)
 
+  ;; Red Sox Season calendar
   ;; Also icalendar: https://ics.ecal.com/ecal-sub/6936642655a5a700088b0b34/MLB%20.ics
   (my-add-external-diary "RedSox" 'mlb-schedule
                          "https://www.ticketing-client.com/ticketing-client/csv/GameTicketPromotionPrice.tiksrv"
@@ -3563,15 +3564,19 @@ Is this the buffer we are looking for?
   		       "&site_section=Default%E2%8A%82category=Default"
   		       "&leave_empty_games=true"
   		       "&event_type=T")
-  (my-add-external-diary "US-Awareness" 'icalendar
-                         "https://www.webcal.guru/en-US/download_calendar"
-                         "?calendar_instance_id=12")
-  (my-add-external-diary "UN-Observances" 'icalendar
-                         "https://www.webcal.guru/en-US/download_calendar"
-                         "?calendar_instance_id=899")
-  (my-add-external-diary "Pastafarian" 'icalendar
-                         "https://www.webcal.guru/en-US/download_calendar"
-                         "?calendar_instance_id=220")
+
+  ;; US Awareness Days (holidays)
+  (my-add-external-holiday "US-Awareness" 'icalendar-as-holiday
+                           "https://www.webcal.guru/en-US/download_calendar"
+                           "?calendar_instance_id=12")
+  ;; UN Observances Days (holidays)
+  (my-add-external-holiday "UN-Observances" 'icalendar-as-holiday
+                           "https://www.webcal.guru/en-US/download_calendar"
+                           "?calendar_instance_id=899")
+  ;; Pastafarian Days (holidays)
+  (my-add-external-holiday "Pastafarian" 'icalendar-as-holiday
+                           "https://www.webcal.guru/en-US/download_calendar"
+                           "?calendar_instance_id=220")
 
 #+END_SRC
 
