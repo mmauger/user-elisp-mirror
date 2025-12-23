@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Thu Dec 11 15:51:14 EST 2025>
+#+DATE: <Mon Dec 22 09:43:47 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -2501,6 +2501,9 @@ simulate the embedded commas.
         (prettify-symbols-mode -1))
       (prettify-symbols-mode +1))
 
+    :autoload
+    my-add-prettify-symbols
+
     :custom
     (prettify-symbols-unprettify-at-point 'right-edge)
 
@@ -2634,6 +2637,10 @@ simulate the embedded commas.
       (interactive)
       (let* ((file (dired-get-filename nil t)))
         (call-process my-external-open nil 0 nil file)))
+
+    :custom
+    (dired-listing-switches "-alhG --group-directories-first --file-type")
+    (dired-ls-F-marks-symlinks t)
 
     :bind ( :map dired-mode-map
             ("\C-m" . my-dired-find-file)
@@ -3211,21 +3218,26 @@ naming convention.
 
 #+BEGIN_SRC emacs-lisp
   (defun my-generate-mode-buffer-name (mode &optional bufname is-project)
-    "Create name with MODE and current project/directory."
-    (let ((prefix-alist   '(("project" . "\N{Mathematical Script Capital P}\s")
-                            ("shell"   . "\N{Mathematical Script Capital S}\s")
-                            ("eshell"  . "\N{Mathematical Bold Small Lamda}\s")
-                            ("sql"     . "\N{Oil Drum}\s")))
-          (buf-root       (downcase
+    "Create name with MODE (override with IS-PROJECT) and BUFNAME."
+    (let* ((prefix-alist  '(("project" . ?\N{Mathematical Script Capital P})
+                            ("shell"   . ?\N{Mathematical Script Capital S})
+                            ("eshell"  . ?\N{Mathematical Bold Small Lamda})
+                            ("sql"     . ?\N{Oil Drum})))
+           (prefix-char   (alist-get (if is-project "project" mode)
+                                     prefix-alist))
+           (prefix        (if prefix-char
+                              (string prefix-char ?\s)
+                            ""))
+           (buf-root      (downcase
                            (or bufname
                                (file-name-nondirectory
                                 (directory-file-name default-directory))))))
       (concat "*"
               (capitalize mode)
               ": "
-              (or (alist-get mode prefix-alist ""))
+              prefix
               bufname
-            "*")))
+              "*")))
 
 #+END_SRC
 
@@ -3564,19 +3576,6 @@ Is this the buffer we are looking for?
   		       "&site_section=Default%E2%8A%82category=Default"
   		       "&leave_empty_games=true"
   		       "&event_type=T")
-
-  ;; US Awareness Days (holidays)
-  (my-add-external-holiday "US-Awareness" 'icalendar-as-holiday
-                           "https://www.webcal.guru/en-US/download_calendar"
-                           "?calendar_instance_id=12")
-  ;; UN Observances Days (holidays)
-  (my-add-external-holiday "UN-Observances" 'icalendar-as-holiday
-                           "https://www.webcal.guru/en-US/download_calendar"
-                           "?calendar_instance_id=899")
-  ;; Pastafarian Days (holidays)
-  (my-add-external-holiday "Pastafarian" 'icalendar-as-holiday
-                           "https://www.webcal.guru/en-US/download_calendar"
-                           "?calendar_instance_id=220")
 
 #+END_SRC
 
