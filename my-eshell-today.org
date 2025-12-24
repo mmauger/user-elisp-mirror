@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Dec 10 12:25:48 EST 2025>
+#+DATE: <Tue Dec 23 18:15:21 EST 2025>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -631,7 +631,7 @@ location data. We get the UV Index and a UV Alert flag.
                      (list
                       :n n
                       :time time
-                      :time-str (format-time-string "%Y-%m-%dT%H:%M" time)
+                      :time-str (format-time-string "%FT%R" time)
                       :uv-index uv-index)
                      uvi)))))))))
 
@@ -762,7 +762,9 @@ that resembles a sine curve.
 
 To format the tide data, clean up the NOAA data, format a script for
 GnuPlot and then generate the graphics.
-#+BEGIN_SRC emacs-lisp
+
+#+NAME: tides-format-graphical
+#+BEGIN_SRC emacs-lisp :tangle no
   <<tides-clean-data>>
   <<tides-sunrise-sunset>>
   <<tides-plot-tide-data>>
@@ -785,6 +787,7 @@ GnuPlot and then generate the graphics.
                                                 '(0)))))
            ;; files
            (script    (make-temp-file "tides" nil ".gp"))
+           (err-buf   (get-buffer-create " *gnuplot-tides-error*"))
            (plot      (expand-file-name
                        (format "today/tides-%04d-%02d-%02d-%d.svg" yyyy mm dd station-id)
                        my-init-dir-name)))
@@ -805,19 +808,30 @@ GnuPlot and then generate the graphics.
                   (tod/-sunrise-sunset-gnuplot date ffam)
                   (tod/-tides-plot-tide-gnuplot date tides)
                   (tod/-tides-plot-uv-gnuplot date uv-data)
-                  "plot $UV    using 1:2 smooth csplines axes x1y2 linecolor rgb '" uvfg "' notitle \\\n"
-                  "   , ''     using 1:3:3 with labels center textcolor rgb '" fg "' font '" ffam ",8' notitle \\\n"
-                  "   , $TIDES using 1:2 smooth csplines linecolor rgb '" hfg "' notitle \\\n"
+                  "plot "
+                  (if (>= (length uv-data) 3) ; csplines require at least 3 data points
+                      (concat "$UV    using 1:2 smooth csplines axes x1y2 linecolor rgb '" uvfg "' notitle \\\n"
+                              "   , ''     using 1:3:3 with labels center textcolor rgb '" fg "' font '" ffam ",8' notitle \\\n"
+                              "   , ")
+                    "")
+                  "$TIDES using 1:2 smooth csplines linecolor rgb '" hfg "' notitle \\\n"
                   "   , ''     using 1:2:(stringcolumn(3) eq 'H' ? column(4) : '') with labels center offset 0,-0.75 textcolor rgb '" hfg "' notitle \\\n"
                   "   , ''     using 1:2:(stringcolumn(3) eq 'L' ? column(4) : '') with labels center offset 0,0.75 textcolor rgb '" hfg "' notitle\n")))
       ;; create the image file
-      (if (zerop (call-process gnuplot-program script))
-          (with-temp-buffer
-            (my-insert-image plot t)
-            (buffer-string))
-        ;; fallback on text display if there are GV problems
-        (message "my-eshell-today-tides: GNUPlot failed; generating text version")
-        (tod/-tides-format-text date name station-id tide-data uv-data))))
+      (with-current-buffer err-buf (erase-buffer))
+      (prog1
+          (if (zerop (call-process gnuplot-program script (buffer-name err-buf)))
+              (with-temp-buffer
+                (my-insert-image plot t)
+                (buffer-string))
+            ;; fallback on text display if there are GV problems
+            (message "my-eshell-today-tides: GNUPlot failed; generating text version%s"
+                     (with-current-buffer err-buf
+                       (if (> (point-max) (point-min))
+                           (concat "\n> " (buffer-string))
+                         " (no details)")))
+            (tod/-tides-format-text date name station-id tide-data uv-data))
+        (kill-buffer err-buf))))
 
 #+END_SRC
 
