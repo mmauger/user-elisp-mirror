@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Mon Dec 22 21:52:27 EST 2025]
+#+DATE: [Tue Dec 23 16:19:52 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
 
@@ -502,25 +502,41 @@ indicate the source,
 #+BEGIN_SRC emacs-lisp :tangle no
   <<classify-holidays>>
 
-  (defun my-holiday-source-suffix (sym)
-    "Format SYM for output list."
-    (if sym
-        (propertize (format "\s(%s)" (if (stringp sym) sym (string sym)))
-                    'font '((t (:height 0.75)))
-                    'fontified t)
-      ""))
-
   (defun my-holidays-for-date (holidays-list-var date)
     "Return a list of decorated holidays in HOLIDAYS-LIST-VAR on DATE."
     (let ((calendar-holidays (symbol-value holidays-list-var)))
       (mapcar
-       (lambda (hol)
-         (if-let* ((case-fold-search t)
-                   (sym (alist-get hol my-decorated-holidays nil nil #'string-prefix-p)))
-             (concat (if (stringp sym) sym (string sym))
-                     "\s" hol)
-           hol))
+       (lambda (holiday)
+         (concat
+          (when-let* ((case-fold-search t)
+                      (sym (alist-get holiday my-decorated-holidays nil nil
+                                      #'string-prefix-p)))
+            (concat (cond
+                     ((stringp sym)      sym)
+                     ((characterp sym)   (string sym))
+                     (t                  (prin1-to-string sym)))
+                    "\s"))
+          holiday))
        (calendar-check-holidays date))))
+
+  (defface my-holiday-source-suffix '((t (:height 0.75)))
+    "Face for source suffix on holidays.")
+
+  (defun my-holiday-add-source-suffix (holiday src-sym)
+    "Add SRC-SYM to HOLIDAY for output list."
+    (let ((suffix (if src-sym
+                      (propertize
+                       (format "\s(%s)"
+                               (cond
+                                ((stringp src-sym)    src-sym)
+                                ((characterp src-sym) (string src-sym))
+                                (t                    (prin1-to-string src-sym))))
+                       'face 'my-holiday-source-suffix
+                       'fontified t)
+                    "")))
+      (if (string-suffix-p suffix holiday)
+          holiday
+        (concat holiday suffix))))
 
   (defun my-calendar-check-holidays (date)
     "Return list of holidays on DATE.
@@ -528,12 +544,9 @@ indicate the source,
   their source."
     (let (holiday-list)
       (dolist (lst my-religous-holiday-lists)
-        (let ((sym (my-holiday-source-suffix (cdr lst))))
-          (dolist (hol (my-holidays-for-date (car lst) date))
-            (push (if (string-suffix-p sym hol)
-                      hol
-                    (concat hol sym))
-                  holiday-list))))
+        (dolist (hol (my-holidays-for-date (car lst) date))
+          (push (my-holiday-add-source-suffix hol (cdr lst))
+                holiday-list)))
       (apply #'append
              (nreverse holiday-list)
              (mapcar (##my-holidays-for-date %1 date)
@@ -808,16 +821,10 @@ Refresh external holidays and install all of my holidays.
         (when-let* ((buf (find-buffer-visiting diary-file)))
           (kill-buffer buf)))))
 
-  (defun my-import-icalendar-as-holiday (holiday-name src-file ind)
+  (defun my-import-icalendar-as-holiday (holiday-name src-file src-sym)
     "Returns a holiday list from SRC-FILE as the external HOLIDAY-NAME with IND."
     (message "Fetching the %s calendar..." holiday-name)
-    (let ((ind-str        (if ind
-                              (propertize
-                               (format "\s(%s)" ind)
-                               'face '((t (:height 0.75)))
-                               'fontified t)
-                            ""))
-          (holiday-diary  (make-temp-file "ical-holiday"))
+    (let ((holiday-diary  (make-temp-file "ical-holiday"))
           diary-nongregorian-listing-hook
           diary-list-entries-hook
           diary-hook
@@ -831,7 +838,8 @@ Refresh external holidays and install all of my holidays.
                      (hol     (cadr h))
                      (hol-1st (string-trim-right (substring hol 0 (string-search "\n" hol)))))
                 (push
-                 (list 'holiday-fixed mm dd (concat hol-1st ind-str))
+                 (list 'holiday-fixed mm dd
+                       (my-holiday-add-source-suffix hol-1st src-sym))
                  holiday-list)))
           (pop-to-buffer "*icalendar-errors*" t)))
       (message "Fetching the %s calendar...done" holiday-name)
