@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Tue Dec 23 16:19:52 EST 2025]
+#+DATE: [Thu Dec 25 17:42:25 EST 2025]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
 
@@ -458,11 +458,11 @@ indicate the source,
 #+NAME: classify-holidays
 #+BEGIN_SRC emacs-lisp :tangle no
   (defvar my-religous-holiday-lists
-    '( (holiday-christian-holidays     . ?\N{White Latin Cross})
-       (holiday-hebrew-holidays        . ?\N{Star Of David})
-       (holiday-islamic-holidays       . ?\N{Star and Crescent})
+    '( (holiday-christian-holidays     . "\N{Latin Cross}\N{Variation Selector-16}")
+       (holiday-hebrew-holidays        . "\N{Star Of David}\N{Variation Selector-16}")
+       (holiday-islamic-holidays       . "\N{Star and Crescent}\N{Variation Selector-16}")
        (holiday-bahai-holidays         . ?\N{Nine Pointed White Star})
-       (holiday-oriental-holidays      . ?🉠) )
+       (holiday-oriental-holidays      . ?\N{Rounded Symbol For Fu}) )
     "List of built-in holiday list variables associated with a religion.
   The holiday list will be suffixed by the symbol that indicates the religious
   holiday source.")
@@ -836,7 +836,7 @@ Refresh external holidays and install all of my holidays.
               (let* ((mm      (calendar-extract-month (car h)))
                      (dd      (calendar-extract-day (car h)))
                      (hol     (cadr h))
-                     (hol-1st (string-trim-right (substring hol 0 (string-search "\n" hol)))))
+                     (hol-1st (string-trim (substring hol 0 (string-search "\n" hol)))))
                 (push
                  (list 'holiday-fixed mm dd
                        (my-holiday-add-source-suffix hol-1st src-sym))
