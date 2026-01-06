@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Mon Dec 22 09:43:47 EST 2025>
+#+DATE: <Mon Jan  5 19:17:16 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -1639,6 +1639,7 @@ reflect the current state.
 
 #+END_SRC
 
+
 ** Display Effects
 Keep track of our preference for dark/light.
 #+BEGIN_SRC emacs-lisp
@@ -1757,8 +1758,79 @@ Add tilde in the fringe for all lines after the last line of a buffer.
 
 #+END_SRC
 
-** Font selection
+*** Mode Line indicators
+**** Emacs Client
+#+BEGIN_SRC emacs-lisp
+  (setq-default mode-line-client
+                '(:eval
+                  (if (frame-parameter nil 'client)
+                      (propertize "\s\N{Lightning Mood}"
+                                  'help-echo "emacsclient frame"))))
 
+#+END_SRC
+
+**** Default Directory
+#+BEGIN_SRC emacs-lisp
+  (defun my-mode-line-remote ()
+    "Mode-line item indicating what `default-directory' is."
+    (let* ((buf  (current-buffer))
+           (ddir (abbreviate-file-name (buffer-local-value 'default-directory buf)))
+           (fil  (buffer-file-name buf))
+           (none (not (stringp ddir)))
+           (remt (file-remote-p ddir))
+           (locl (not (or none remt)))
+           (ind  (cond (none "-")
+                       (remt "\s\N{Three Networked Computers}\s")
+                       (locl "\s\N{Folder}\s")))
+           (dired `(lambda (_event)
+                     (interactive "e")
+                     (dired ,(if none "~" ddir)))))
+      (when fil
+        (propertize ind
+                    'mouse-face 'mode-line-highlight
+                    'local-map  (make-mode-line-mouse-map 'mouse-1 dired)
+                    'help-echo  (format "Current directory is %s\nmouse-1: Dired"
+                                        (cond (none "not set")
+                                              (remt (concat "remote: " ddir))
+                                              (locl (concat "local: " ddir))))))))
+
+  (setq-default mode-line-remote '(:eval (my-mode-line-remote)))
+
+#+END_SRC
+
+**** Read-only/Modified
+#+BEGIN_SRC emacs-lisp
+  (defun my-mode-line-modified ()
+    "Mode-line string to indicate whether the buffer is read-only or modified."
+    (let* ((buf (current-buffer))
+           (ro  (buffer-local-value 'buffer-read-only buf))
+           (mod (buffer-modified-p buf))
+           (off (+ (if mod 0 1) (if ro 0 2)))
+           (sym '("\N{Circled Bullet}" ; ro/mod
+                  "\N{Circled Dash}"  ; ro/-
+                  "\N{Black Circle}"  ; -/mod
+                  "\N{White Circle}"  ; -/-
+                  ))
+           (col '(err
+                  warning
+                  info
+                  info))
+           (ind (nth off sym))
+           (fac `( :foreground ,(modus-themes-get-color-value (nth off col)) ))
+           (hlp  (if ro #'mode-line-read-only-help-echo #'mode-line-modified-help-echo))
+           (tog (if ro #'mode-line-toggle-read-only    #'mode-line-toggle-modified)))
+      (propertize (concat "\s" ind)
+                  'face       fac
+                  'help-echo  hlp
+                  'local-map  (make-mode-line-mouse-map 'mouse-1 tog)
+                  'mouse-face 'mode-line-highlight)))
+
+  (setq-default mode-line-modified '(:eval (my-mode-line-modified)))
+
+#+END_SRC
+
+
+** Font selection
 *** Select Font Family
 First we need to simplify selecting an available font family.
 #+BEGIN_SRC emacs-lisp
@@ -1954,6 +2026,7 @@ Configure each frame
   (my-frame-configuration #'my-set-faces)
 
 #+END_SRC
+
 
 ** Tree Sitter
 Tree Sitter is an important feature for Emacs starting with
