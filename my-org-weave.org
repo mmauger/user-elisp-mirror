@@ -1,0 +1,228 @@
+#+TITLE: My Org Weave
+#+AUTHOR: Michael R. Mauger
+#+EMAIL: michael@mauger.com
+
+#+DATE: [Fri Jan  9 17:45:46 EST 2026]
+#+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
+
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* My Org Weave
+When ~org-mode~ is a Literate Programming engine, there are tweaks
+needed to generate properly formatted documents.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+  ;; TDM-Reservation: 1
+  ;; TDM-Policy: <<git-repository()>>/my-tdm-policy.json
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
+
+  ;;; Code:
+
+  (my-require 'my-lib)
+
+#+END_SRC
+
+** Baseline configuration
+To support ~org~ and ~org-babel~ configuration, we add block templates and
+support for evaluating SRC blocks in different languages.
+#+BEGIN_SRC emacs-lisp
+  (with-eval-after-load 'org
+    <<org-babel-load-libraries>>
+    <<org-structure-template-alist>>
+    )
+
+#+END_SRC
+
+*** Enable Org Babel support
+Enable all languages that ~org-babel~ supports by looking at the
+languages defined by the ~custom-type~ of ~org-babel-load-languages~.
+
+#+NAME: org-babel-load-libraries
+#+BEGIN_SRC emacs-lisp :tangle no
+  ;; Enable Babel languages
+  (setopt org-babel-load-languages
+          (mapcar
+           (lambda (lang) (cons lang t))
+           (mapcar
+            (lambda (babel)
+              (when (eq (car babel) 'const)
+                (setq babel (cdr babel))
+                (while (keywordp (car babel))
+                  (setq babel (cddr babel)))
+                (unless (cdr babel)
+                  (car babel))))
+            (cdr (plist-get
+                  (cdr (plist-get
+                        (symbol-plist 'org-babel-load-languages)
+                        'custom-type))
+                  :key-type)))))
+
+#+END_SRC
+
+*** Add useful options to the block addition menu
+#+NAME: org-structure-template-alist
+#+BEGIN_SRC emacs-lisp :tangle no
+  (mapc
+   (lambda (entry)
+     (let ((e (assoc (car entry) org-structure-template-alist)))
+       (if e
+           (setcdr e (cdr entry))
+         (add-to-list 'org-structure-template-alist entry))))
+   '(("S" . "SRC")
+     ("E" . "SRC emacs-lisp")
+     ("x" . "export")))
+
+#+END_SRC
+
+
+** Format LaTex output
+Adjust margins, and use ~minted~ to format source blocks.
+
+There may be a need to install `minted' because it might not be part of
+the TeX/texlive system package.  In Fedora, install it with the
+~texlive-minted~ package.
+#+BEGIN_SRC emacs-lisp
+  (use-package ox-latex
+    :after (org)
+
+    :custom
+    (org-latex-src-block-backend 'minted)
+    (org-latex-minted-options '(("frame" "lines")
+                                ("fontsize" "\\footnotesize")
+                                ("baselinestretch" "1.0")))
+
+
+    :config
+    (mapc (apply-partially #'add-to-list 'org-latex-packages-alist)
+          '(("newfloat" "minted")
+            ("margin=1in" "geometry")))
+    (setopt org-latex-pdf-process
+            (mapcar  ; insert `-shell-escape' into latex commands
+             (lambda (proc)
+               (if (string-match " " proc)
+                   (replace-match " -shell-escape " t t proc)
+                 proc))
+             org-latex-pdf-process))
+    )
+
+#+END_SRC
+
+** COMMENT HTMLize the export
+To property export code blocks with font-lock styling, the =htlmize=
+package is needed.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package htmlize
+    :preface
+    (defvar org-html-head)
+    (defun my-org-html-style (exporter)
+      "Set the export HTML colors."
+      (when (eq exporter 'html)
+        (let ((pre-bg (color-name-to-rgb (face-background 'default)))
+              (pre-fg (color-name-to-rgb (face-foreground 'default)))
+              (ccs-pre.src-begin "<style type=\"text/css\"> pre.src { ")
+              (ccs-pre.src-end "} </style>\n")
+              (ccs-bg-color "background-color: %s; ")
+              (ccs-fg-color "color: %s; "))
+
+          (when (and org-html-head
+                     (not (string-empty-p org-html-head)))
+            (while (string-match (rx (literal ccs-pre.src-begin)
+                                     (1+ (not "}"))
+                                     (literal ccs-pre.src-end))
+                                 org-html-head)
+              (setq org-html-head (replace-match "" t t org-html-head))))
+
+          (when (or pre-bg pre-fg)
+            (cl-flet ((to-ccs-color (rgb-list)
+                        (apply #'color-rgb-to-hex
+                               (append rgb-list '(2)))))
+              (setq org-html-head
+                    (concat (or org-html-head "")
+                            ccs-pre.src-begin
+                            (when pre-bg
+                              (format ccs-bg-color (to-ccs-color pre-bg)))
+                            (when pre-fg
+                              (format ccs-fg-color (to-ccs-color pre-fg)))
+                            ccs-pre.src-end)))))))
+
+    :hook
+    (org-export-before-processing . my-org-html-style)
+    )
+
+#+END_SRC
+
+** Publish PDF weave
+Sometimes, we just want pretty documentation as literate programming
+implies, to complement the tangled programming code.  The weaved
+document is generated as a PDF file (through LaTex and ~minted~ for
+source code coloring).  Although weaving is invoked with =C-c C-e= to
+invoke the ~Publish/Export~ panel, doing so programmatically is a bit
+more complex.
+
+#+BEGIN_SRC emacs-lisp
+  (defun my-org-publish-to-pdf (org-file &optional pub-dir)
+    "Publish ORG-FILE as a PDF file into PUB-DIR."
+    (let* ((org-buf  (find-buffer-visiting org-file))
+           (out-base (expand-file-name (file-name-sans-extension org-file)))
+           (tex-file (concat out-base ".tex"))
+           (pdf-file (concat out-base ".pdf"))
+           (pub-file (expand-file-name
+                      (file-name-concat pub-dir (file-name-nondirectory pdf-file))
+                      (file-name-directory org-file))))
+      (cl-flet ((org-export-output-file-name (extension &optional _subtreep _pub-dir)
+                  (concat out-base extension)))
+        (with-current-buffer (find-file-noselect org-file)
+          (org-latex-export-to-pdf)
+          (unless (eq org-buf (current-buffer))
+            (kill-buffer)))
+        (when (and pub-dir (file-exists-p pdf-file))
+          (make-directory (file-name-directory pub-file) t)
+          (rename-file pdf-file pub-file t))
+        (when (file-exists-p tex-file)
+          (delete-file tex-file))
+        (when (file-exists-p pub-file)
+          pub-file))))
+
+#+END_SRC
+
+
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<output-file-name()>> ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

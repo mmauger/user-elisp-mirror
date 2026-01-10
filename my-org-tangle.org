@@ -1,0 +1,106 @@
+#+TITLE: My Org Tangle
+#+AUTHOR: Michael R. Mauger
+#+EMAIL: michael@mauger.com
+
+#+DATE: [Fri Jan  9 19:33:59 EST 2026]
+#+SPDX-License-Identifier: GPL-3.0-or-later
+#+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
+
+#+TDM-Reservation: 1
+#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
+#+STARTUP: showeverything inlineimages
+#+OPTIONS: toc:nil
+#+OPTIONS: ^:{}
+#+OPTIONS: num:nil
+
+#+PROPERTY: header-args :tangle yes
+#+PROPERTY: header-args :noweb no-export
+
+* My Org Tangle
+When ~org-mode~ is a Literate Programming engine, there are tweaks
+needed to generate source code.
+
+#+BEGIN_SRC emacs-lisp
+  ;;; <<output-file-name()>> --- <<config("title")>>     -*- lexical-binding: t; -*-
+
+  ;; Copyright (C) <<copyright-years()>> <<config("author")>>
+
+  ;; Author: <<config("author")>> <<config("email","<%s>")>>
+  ;; Keywords: initialization, literate-programming
+
+  ;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
+  ;; SPDX-License-Identifier: GPL-3.0-or-later
+  ;; SPDX-FileCopyrightText: Copyright <<copyright-years()>>  <<config("author")>> <<config("email","<%s>")>>
+
+  ;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+  ;; TDM-Reservation: 1
+  ;; TDM-Policy: <<git-repository()>>/my-tdm-policy.json
+
+  ;; <<license>>
+
+  ;;; Commentary:
+
+  ;; This file is Org-Babel-Tangle'd from `<<input-file-name()>>' found
+  ;; in the Git repository [<<git-repository()>>].
+
+  ;;; Code:
+
+  (my-require 'my-lib)
+
+#+END_SRC
+
+** Emacs Lisp is Lexical
+#+BEGIN_SRC emacs-lisp
+  (with-eval-after-load 'org
+    (setopt org-babel-default-header-args:emacs-lisp '((:lexical . "yes"))))
+
+#+END_SRC
+
+** Suppress Babel Error Output if there is no error
+#+BEGIN_SRC emacs-lisp
+  (use-package ob-eval
+    :config
+    (define-advice org-babel-eval-error-notify
+        (:around (orig &rest args) my-suppress-unless-error)
+      "Only display error buffer if there is no error."
+      (let* ((winconf (current-window-configuration))
+             (exit-code (car args))
+             (result (apply orig args)))
+        (if (zerop (or exit-code 0))
+            (set-window-configuration winconf t t))))
+    )
+
+#+END_SRC
+
+** Auto Tangle
+When an ~org-mode~ header line like:
+#+begin_example
+  ,#+AUTO_TANGLE: true
+#+end_example
+it is tangled whenever the file is saved.
+
+#+BEGIN_SRC emacs-lisp
+  (use-package org-auto-tangle
+    :ensure
+    :delight
+
+    :custom
+    (org-auto-tangle-default nil)
+
+    :hook (org-mode . org-auto-tangle-mode)
+    )
+
+#+END_SRC
+
+
+* The End
+#+BEGIN_SRC emacs-lisp
+
+  (provide '<<base-name()>>)
+  ;;; <<output-file-name()>> ends here
+#+END_SRC
+
+# Local Variables:
+# mode: org
+# End:

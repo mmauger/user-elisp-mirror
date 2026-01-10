@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Fri Dec 12 21:34:07 EST 2025]
+#+DATE: [Fri Jan  9 19:35:37 EST 2026]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -60,7 +60,6 @@ literate code for processing.
     (org-use-sub-superscripts nil)
     (org-fontify-quote-and-verse-blocks t)
     (org-ellipsis " \N{Horizontal Ellipsis}")
-    (org-latex-packages-alist '(("margin=1in" "geometry" nil)))
 
     ;; editing config
     (org-tags-column 0)
@@ -68,87 +67,10 @@ literate code for processing.
     (org-special-ctrl-a/e t)
     (org-insert-heading-respect-content t)
 
-    ;; SRC editting
-    (org-babel-default-header-args:emacs-lisp '((:lexical . "yes")))
-
     :hook
     (org-mode . auto-fill-mode)
     (org-mode . flyspell-mode)
-
-    :config
-    <<org-babel-load-libraries>>
-    <<org-structure-template-alist>>
     )
-
-#+END_SRC
-
-*** Enable Org Babel support
-#+NAME: org-babel-load-libraries
-#+BEGIN_SRC emacs-lisp :tangle no
-  ;; Enable Babel languages
-  (setopt org-babel-load-languages
-          (mapcar
-           (lambda (lang) (cons lang t))
-           (mapcar
-            (lambda (babel)
-              (when (eq (car babel) 'const)
-                (setq babel (cdr babel))
-                (while (keywordp (car babel))
-                  (setq babel (cddr babel)))
-                (unless (cdr babel)
-                  (car babel))))
-            (cdr (plist-get
-                  (cdr (plist-get
-                        (symbol-plist 'org-babel-load-languages)
-                        'custom-type))
-                  :key-type)))))
-
-#+END_SRC
-
-*** Format LaTex output
-Adjust margins, and use `minted' to format source blocks.
-
-There may be a need to install `minted' because it may noy be part of
-the TeX/texlive system package.  In Fedora, it is installed by the
-`texlive-minted' package.
-#+BEGIN_SRC emacs-lisp
-  (use-package ox-latex
-    :after (org)
-
-    :custom
-    (org-latex-src-block-backend 'minted)
-    (org-latex-minted-options '(("frame" "lines")
-                                ("fontsize" "\\footnotesize")
-                                ("baselinestretch" "1.0")))
-
-
-    :config
-    (mapc (apply-partially #'add-to-list 'org-latex-packages-alist)
-          '(("newfloat" "minted")
-            ("margin=1in" "geometry")))
-    (setopt org-latex-pdf-process
-            (mapcar  ; insert `-shell-escape' into latex commands
-             (lambda (proc)
-               (if (string-match " " proc)
-                   (replace-match " -shell-escape " t t proc)
-                 proc))
-             org-latex-pdf-process))
-    )
-
-#+END_SRC
-
-*** Add useful options to the block addition menu
-#+NAME: org-structure-template-alist
-#+BEGIN_SRC emacs-lisp :tangle no
-  (mapc
-   (lambda (entry)
-     (let ((e (assoc (car entry) org-structure-template-alist)))
-       (if e
-           (setcdr e (cdr entry))
-         (add-to-list 'org-structure-template-alist entry))))
-   '(("S" . "SRC")
-     ("E" . "SRC emacs-lisp")
-     ("x" . "export")))
 
 #+END_SRC
 
@@ -329,86 +251,19 @@ Encase blocks with properly indented line graphics.
 
 #+END_SRC
 
-** Suppress Babel Error Output if there is no error
+** Literate Programming
+*** Weave
 #+BEGIN_SRC emacs-lisp
-  (use-package ob-eval
-    :config
-    (define-advice org-babel-eval-error-notify
-        (:around (orig &rest args) my-suppress-unless-error)
-      "Only display error buffer if there is no error."
-      (let* ((winconf (current-window-configuration))
-             (exit-code (car args))
-             (result (apply orig args)))
-        (if (zerop (or exit-code 0))
-            (set-window-configuration winconf t t))))
-    )
+  (my-require 'my-org-weave)
 
 #+END_SRC
 
-** COMMENT HTMLize the export
-To property export code blocks with font-lock styling, the =htlmize=
-package is needed.
-
+*** Tangle
 #+BEGIN_SRC emacs-lisp
-  (use-package htmlize
-    :preface
-    (defvar org-html-head)
-    (defun my-org-html-style (exporter)
-      "Set the export HTML colors."
-      (when (eq exporter 'html)
-        (let ((pre-bg (color-name-to-rgb (face-background 'default)))
-              (pre-fg (color-name-to-rgb (face-foreground 'default)))
-              (ccs-pre.src-begin "<style type=\"text/css\"> pre.src { ")
-              (ccs-pre.src-end "} </style>\n")
-              (ccs-bg-color "background-color: %s; ")
-              (ccs-fg-color "color: %s; "))
-
-          (when (and org-html-head
-                     (not (string-empty-p org-html-head)))
-            (while (string-match (rx (literal ccs-pre.src-begin)
-                                     (1+ (not "}"))
-                                     (literal ccs-pre.src-end))
-                                 org-html-head)
-              (setq org-html-head (replace-match "" t t org-html-head))))
-
-          (when (or pre-bg pre-fg)
-            (cl-flet ((to-ccs-color (rgb-list)
-                        (apply #'color-rgb-to-hex
-                               (append rgb-list '(2)))))
-              (setq org-html-head
-                    (concat (or org-html-head "")
-                            ccs-pre.src-begin
-                            (when pre-bg
-                              (format ccs-bg-color (to-ccs-color pre-bg)))
-                            (when pre-fg
-                              (format ccs-fg-color (to-ccs-color pre-fg)))
-                            ccs-pre.src-end)))))))
-
-    :hook
-    (org-export-before-processing . my-org-html-style)
-    )
+  (my-require 'my-org-tangle)
 
 #+END_SRC
 
-** Auto Tangle
-When an ~org-mode~ header line like:
-#+begin_example
-  ,#+AUTO_TANGLE: true
-#+end_example
-it is tangled whenever the file is saved.
-
-#+BEGIN_SRC emacs-lisp
-  (use-package org-auto-tangle
-    :ensure
-    :delight
-
-    :custom
-    (org-auto-tangle-default nil)
-
-    :hook (org-mode . org-auto-tangle-mode)
-    )
-
-#+END_SRC
 
 ** Keyboard
 Org Mode likes to steal key bindings for it's own use that are either
