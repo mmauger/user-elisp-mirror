@@ -2,8 +2,9 @@
 \#*\#
 *~
 *.elc
-
 my-*.el
 zz*
-today
-pexels
+today/
+pexels/
+_minted-*/
+*.tex
