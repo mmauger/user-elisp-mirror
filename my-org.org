@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Fri Jan  9 19:35:37 EST 2026]
+#+DATE: [Tue Jan 13 20:31:24 EST 2026]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -71,6 +71,16 @@ literate code for processing.
     (org-mode . auto-fill-mode)
     (org-mode . flyspell-mode)
     )
+
+#+END_SRC
+
+Remove ~org-shift*~ functions from =C-c <direction>= keys in the
+~org-mode-map~.
+#+BEGIN_SRC emacs-lisp
+  (with-eval-after-load 'org-keys
+    (dolist (arrow '(up down left right))
+      (let ((key (format "C-c <%s>" arrow)))
+        (keymap-unset org-mode-map key t))))
 
 #+END_SRC
 
