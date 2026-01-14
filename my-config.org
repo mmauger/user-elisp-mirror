@@ -2644,12 +2644,25 @@ simulate the embedded commas.
 #+BEGIN_SRC emacs-lisp
   (use-package magit
     :ensure :demand
-    :bind (([?\C-x ?g] . magit-status))
+
+    :preface
+    (defun my-magit-mode-quit-window (_kill-buffer)
+      "Kill all Magit buffers if the current buffer is a magit-status buffer."
+      (if (derived-mode-p 'magit-status-mode)
+          (magit-mode-bury-buffer 16)
+        (magit-mode-quit-window nil)))
+
+    :bind
+    (([?\C-x ?g] . magit-status))
+
     :custom
-    (magit-format-file-function #'magit-format-file-all-the-icons))
+    (magit-format-file-function #'magit-format-file-all-the-icons)
+    (magit-bury-buffer-function #'my-magit-mode-quit-window)
+    )
 
   (use-package forge
     :ensure :demand
+
     :after magit
     ;; see https://practical.li/spacemacs/source-control/magit/forge/
     )
