@@ -36,6 +36,7 @@ PROG="$( basename "$0" )"
 PDIR="$( cd "$( dirname "$0" )" && pwd )"
 
 DO_FORCE=false
+DO_DOCS=false
 if (( $# > 0 )) && [[ $1 == --help || $1 == -h ]]; then
     cat >&2 <<-ENDHELP
 	usage: ${PROG} [-f | --force]
@@ -44,11 +45,15 @@ if (( $# > 0 )) && [[ $1 == --help || $1 == -h ]]; then
 	    -f or --force:
 	        Link installed files to their source regardless of whether they exist
 	        or not.
+	    -d or --docs:
+	        Generate PDF documentation of ORG files.
 	ENDHELP
     exit 2
 elif (( $# == 1 )); then
     if [[ $1 == --force || $1 == -f ]]; then
         DO_FORCE=true
+    elif [[ $1 == --docs || $1 == -d ]]; then
+        DO_DOCS=true
     else
         echo >&2 "${PROG}: Unrecognized option -- $*"
         exit 1
@@ -66,11 +71,12 @@ tangle-core () { # myorg
     EL="${ORG//.org/.el}"
     echo; echo '===[' "${ORG##*/}" ']==='
     emacs --batch \
+          --directory ../user-elisp/ \
           --load org \
           --load ob-lob \
           --eval '(setq org-src-preserve-indentation nil)' \
           --eval '(setq org-confirm-babel-evaluate nil)' \
-          --eval '(org-babel-lob-ingest "../user-elisp/my-library-of-babel.org")' \
+          --eval '(org-babel-lob-ingest (locate-library "my-library-of-babel.org"))' \
           "${ORG}" \
           --eval "(org-babel-tangle nil \"${EL}\" "'"\\`\\(?:e\\(?:\\(?:macs-\\)?lisp\\)\\)\\'"'\")"
     echo
@@ -80,42 +86,22 @@ tangle-core () { # myorg
     echo
 }
 
-# Batch compile our personal packages
+document-core () { # myorg
+    local ORG=$1
 
-compile-package () { # pkg
-    local P=$1
-    local PKGEL="${P}/${P}.el"
-
-    echo; echo '===[' "${P}" ']==='
-
-    # Remove previous artifacts
-    [[ -e ${P}/${P}-autoloads.el ]] && rm -f "${P}/${P}-autoloads.el" || :
-    [[ -e ${P}/${P}-pkg.el ]]       && rm -f "${P}/${P}-pkg.el" || :
-    [[ -e ${P}/${P}.elc ]]          && rm -f "${P}/${P}.elc" || :
-
-    # Byte Compile the package
+    echo; echo '===[' "${ORG##*/}" ']==='
     emacs --batch \
-          --eval "(setq package-directory-list (list \"${PKGEL}\") \
-                        package-activated-list nil \
-                        load-prefer-newer t \
-                        package-user-dir \"${PWD}\")" \
-          --directory "${P}/" \
-          --funcall batch-byte-compile \
-          "${PKGEL}"
-
-    # Generate autoloads
-    emacs --batch \
-          --load admin.el \
-          --funcall batch-generate-autoloads \
-          "${PKGEL}"
-
-    # Generate package declaration
-    emacs --batch \
-          --load admin.el \
-          --funcall batch-generate-description-file \
-          "${PKGEL}"
-
-    ls -laF "${P}"
+          --directory ../user-elisp/ \
+          --load org \
+          --load ob-lob \
+          --eval "(defalias 'my-require 'require)" \
+          --load my-org-weave \
+          --eval '(setq org-src-preserve-indentation nil)' \
+          --eval '(setq org-confirm-babel-evaluate nil)' \
+          --eval '(org-babel-lob-ingest (locate-library "my-library-of-babel.org"))' \
+          "${ORG}" \
+          --eval "(my-org-publish-to-pdf \"${ORG}\" \"docs\")"
+    echo
 }
 
 # Link elisp init files to EMACS_CONFIG folder
@@ -176,6 +162,14 @@ if type -p emacs &>/dev/null; then
 	if [[ ${MYORG} != 'my-library-of-babel.org' ]]; then
             tangle-core "${MYORG}"
 	fi
+    done
+fi
+
+## Document .org files
+if ${DO_DOCS} && type -p emacs &>/dev/null; then
+    cd "${PDIR}"
+    for ORG in *.org; do
+        document-core "${ORG}"
     done
 fi
 
