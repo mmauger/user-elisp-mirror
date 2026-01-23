@@ -1,7 +1,7 @@
 #+TITLE: My Completions
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Tue Nov 18 01:41:27 EST 2025>
+#+DATE: <Thu Jan 22 21:36:40 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -58,6 +58,7 @@ us ~treemacs~ icons as well, but can't yet settle on one set.
   (use-package all-the-icons
     :ensure
 
+    :autoload all-the-icons-dir-is-submodule
     :init
     (when (and (executable-find "fc-list")
                (not (zerop (call-process "fc-list" nil nil nil "--quiet" "all\\-the\\-icons"))))
