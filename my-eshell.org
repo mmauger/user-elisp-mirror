@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Wed Nov 26 00:35:01 EST 2025>
+#+DATE: <Thu Jan 22 14:02:26 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2025  Michael R. Mauger <michael@mauger.com>
 
@@ -332,21 +332,21 @@ up the =eshell= buffer, bind the delete and yank keys to ignore the
 
 #+BEGIN_SRC emacs-lisp
   (defun my-eshell-delete (n)
-    "Delete ignoring the read-only prompt property."
+    "Delete N characters forward ignoring the read-only prompt property."
     (interactive "p")
     (let ((inhibit-read-only t))
-      (call-interactively #'delete-forward-char)))
+      (delete-char n)))
 
   (defun my-eshell-kill (beg end)
-    "Kill ignoring the read-only prompt property."
+    "Kill ignoring the read-only prompt property between BEG and END."
     (interactive "r")
     (let ((inhibit-read-only t))
-      (call-interactively #'kill-region)))
+      (delete-region beg end)))
 
-  (with-eval-after-load "em-prompt"
+  (with-eval-after-load 'em-prompt
     (let ((map eshell-prompt-mode-map))
-      (keymap-set map "<remap> <delete-forward-char>" #'my-eshell-delete)
-      (keymap-set map "<remap> <kill-region>" #'my-eshell-kill)))
+      (keymap-set map (key-description [remap delete-forward-char]) #'my-eshell-delete)
+      (keymap-set map (key-description [remap kill-region]) #'my-eshell-kill)))
 
 #+END_SRC
 
