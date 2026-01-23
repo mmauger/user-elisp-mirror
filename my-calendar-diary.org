@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Thu Dec 25 17:42:25 EST 2025]
+#+DATE: [Thu Jan 22 13:31:48 EST 2026]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
 
@@ -701,14 +701,14 @@ unofficial holidays on our calendar.
 #+BEGIN_SRC emacs-lisp
   (defvar my-redsox-holidays
     '((my-redsox-event "Truck Day"
-                       '((2  3 2025))
+                       '((2  3 2025) (2  2 2026))
                        '(2  1 1) "1st Monday of February")
       (my-redsox-event "Pitcher and Catchers Report"
-                       '((2 12 2025))
-                       '(2  3 2) "2nd Wednesday of February")
+                       '((2 12 2025) (2 10 2026))
+                       '(2  2 2) "2nd Tuesday of February")
       (my-redsox-event "Position Players Report"
-                       '((2 17 2025))
-                       '(2  1 3) "3rd Monday of February")
+                       '((2 17 2025) (2 10 2026))
+                       '(2  0 3) "3rd Sunday of February")
       (my-redsox-event "Grapefruit League Opens"
                        '((2 21 2025) (2 20 2026))
                        '(2  4 3) "3rd Thursday of February")
