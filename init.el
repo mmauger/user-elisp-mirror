@@ -9,6 +9,10 @@
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 ;; SPDX-FileCopyrightText: Copyright 2017-2026  Michael R. Mauger <michael@mauger.com>
 
+;; Text and Data Mining Reservation Protocol (TDMRep) -- https://www.w3.org/2022/tdmrep/
+;; TDM-Reservation: 1
+;; TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
 ;; the Free Software Foundation, either version 3 of the License, or
