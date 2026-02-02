@@ -3003,8 +3003,13 @@ Make prompt read only
       (let ((inhibit-read-only t))
         (funcall-interactively #'delete-forward-char n killflag)))
 
-    :init
-    (setopt comint-prompt-read-only t)
+    <<comint-command-running>>
+
+    :hook
+    (comint-mode . my-comint-command-running-hook)
+
+    :custom
+    (comint-prompt-read-only t)
 
     :bind
     ( :map comint-mode-map
@@ -3013,6 +3018,50 @@ Make prompt read only
       ([remap delete-forward-char] . my-comint-delete-forward-char)
       )
     )
+
+#+END_SRC
+
+#+NAME: comint-command-running
+#+BEGIN_SRC emacs-lisp :tangle no
+  (defvar-local my-comint-command-running-string  "--"
+    "Is there something running?")
+
+  (defun my-comint-command-running-start ()
+    "Set `my-comint-command-running-string'."
+    (unless (string-equal my-comint-command-running-string "**")
+      (setq-local my-comint-command-running-string "**")
+      (force-mode-line-update)))
+  (defvar-local my-comint--command-awaiting-prompt nil
+    "Track whether the prompt is expected next.")
+  (defun my-comint-command-running-end (string)
+    "Reset `my-comint-command-running-string' if STRING is empty."
+    (unless (string-equal my-comint-command-running-string "--")
+      (if (string-empty-p string)
+          (setq-local my-comint--command-awaiting-prompt t)
+        (when my-comint--command-awaiting-prompt
+          (setq-local my-comint-command-running-string "--"
+                      my-comint--command-awaiting-prompt nil)
+          (force-mode-line-update)))))
+
+  (defvar-local my-comint-original-input-sender nil
+    "The base input sender that we wrap.")
+  (defun my-comint-input-sender (proc string)
+    "Indicate a running command and send STRING to PROC."
+    (my-comint-command-running-start)
+    (funcall my-comint-original-input-sender proc string))
+
+  (defun my-comint-command-running-hook ()
+    "Change `mode-line-format' to display when a command is running."
+    (when (listp mode-line-format)
+      (let ((fmt (copy-sequence mode-line-format)))
+        (setq-local mode-line-format fmt))
+      (let ((mode-line-elt (cdr (memq 'mode-line-front-space mode-line-format))))
+        (when mode-line-elt
+          (setcar mode-line-elt '("" my-comint-command-running-string mode-line-remote))))
+      (setq-local my-comint-original-input-sender (or comint-input-sender #'comint-simple-send)
+                  comint-input-sender             #'my-comint-input-sender)
+      (add-hook 'comint-output-filter-functions
+                #'my-comint-command-running-end nil t)))
 
 #+END_SRC
 
