@@ -1,9 +1,9 @@
 #+TITLE: My Websearch
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Dec  1 15:16:48 EST 2025>
+#+DATE: <Thu Jan 29 23:31:48 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
-#+SPDX-FileCopyrightText: Copyright 2024-2025  Michael R. Mauger <michael@mauger.com>
+#+SPDX-FileCopyrightText: Copyright 2024-2026  Michael R. Mauger <michael@mauger.com>
 
 #+TDM-Reservation: 1
 #+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json

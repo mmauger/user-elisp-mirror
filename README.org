@@ -2,9 +2,9 @@
 #+SUBTITLE: User-Elisp
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: [Sun Oct 19 17:34:39 EDT 2025]
+#+DATE: [Thu Jan 29 23:26:30 EST 2026]
 #+SPDX-License-Identifier: GPL-3.0-or-later
-#+SPDX-FileCopyrightText: Copyright 2024-2025 Michael R. Mauger <michael@mauger.com>
+#+SPDX-FileCopyrightText: Copyright 2024-2026 Michael R. Mauger <michael@mauger.com>
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil

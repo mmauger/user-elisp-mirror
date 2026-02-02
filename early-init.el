@@ -1,12 +1,13 @@
 ;;; early-init.el --- Michael Mauger's Emacs early init  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2025  Michael R. Mauger
+;; Copyright (C) 2025-2026  Michael R. Mauger
 
 ;; Author: Michael R. Mauger <michael@mauger.com>
 ;; Keywords: local
 
+;; System Package Data Exchange (SPDX) -- https://spdx.github.io/spdx-spec/
 ;; SPDX-License-Identifier: GPL-3.0-or-later
-;; SPDX-FileCopyrightText: Copyright 2025  Michael R. Mauger <michael@mauger.com>
+;; SPDX-FileCopyrightText: Copyright 2025-2026  Michael R. Mauger <michael@mauger.com>
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
