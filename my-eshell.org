@@ -144,7 +144,7 @@ Make eshell the only window in a maximized frame.
 Start in =eshell= on a GUI; in =*scratch*= on a TUI.
 #+BEGIN_SRC emacs-lisp
   (defun my-eshell-or-scratch (&optional frame)
-    "Open Eshell in a graphic frame."
+    "Open Eshell in a graphic FRAME, or open scratch."
     (interactive)
     (let ((this-frame (or frame (selected-frame))))
       (if (display-graphic-p this-frame)

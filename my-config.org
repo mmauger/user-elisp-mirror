@@ -3,7 +3,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Fri Jan 30 14:37:27 EST 2026>
+#+DATE: <Mon Feb  2 18:48:48 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2026  Michael R. Mauger <michael@mauger.com>
 
@@ -179,7 +179,7 @@ personal package archives.
 #+END_SRC
 
 ** Enable =use-package=
-*** COMMENT Load ~use-package~ and ensure packages are installed
+*** Load ~use-package~ and ensure packages are installed
 See =early-init.el= for how we force packages to be explicitly invoked
 within the configuration rather than just refreshing what was
 previously loaded.
@@ -1082,7 +1082,7 @@ then restore any protected trailing whitespace.
       :type 'boolean)
 
     (defun my-needs-cleanup ()
-      "Set `my-cleanup-type' iff the buffer is a file in need of cleaning."
+      "Set `my-cleanup-needed' iff the buffer is a file in need of cleaning."
       (let* ((buf-name (buffer-name))
              (fil-name (buffer-file-name))
              (is-vc    (vc-registered fil-name)))
@@ -2400,7 +2400,7 @@ Detect errors in LISP code as you type.
 
 #+END_SRC
 
-** Vale
+** COMMENT Vale
 Enable ~vale~ in appropriate buffers to evaluate grammar and writing style.
 #+BEGIN_SRC emacs-lisp
   (use-package flymake-vale
@@ -2681,7 +2681,7 @@ simulate the embedded commas.
 ** Magit
 #+BEGIN_SRC emacs-lisp
   (use-package magit
-    :ensure :demand
+    :ensure
 
     :preface
     (defun my-magit-mode-quit-window (_kill-buffer)
@@ -2699,7 +2699,7 @@ simulate the embedded commas.
     )
 
   (use-package forge
-    :ensure :demand
+    :ensure
 
     :after magit
     ;; see https://practical.li/spacemacs/source-control/magit/forge/
@@ -3030,7 +3030,8 @@ Keeping track of parenthesis is vital in programming.
 #+END_SRC
 
 ** Comint
-Make prompt read only
+Make prompt read only and allow killing of read-only text (like prior
+prompt strings)
 #+BEGIN_SRC emacs-lisp
   (use-package comint
     :preface
