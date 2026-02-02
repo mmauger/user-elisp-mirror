@@ -164,9 +164,13 @@ formats diary entries when they are displayed.
                 ;; file was fetched over a couple of hours ago (avoids DOSing the remote)
                 ( (<= (+ (time-convert new-diary-moddt 'integer) (* 2 60 60))
                      (time-convert nil 'integer)) )
-                (diary-src-path   (let ((url-show-status nil))
-                                    (url-file-local-copy url)))
-                (importer         (cl-case type
+                (diary-src-path   (condition-case e
+                                      (let ((url-show-status nil))
+                                        (url-file-local-copy url))
+                                    (t
+                                     (message "%s: %s" url e)
+                                     nil)))
+                (importer         (cl-ecase type
                                     (icalendar     #'my-import-icalendar)
                                     (mlb-schedule  #'my-import-mlb-schedule)))
                 ( (funcall importer d new-diary-path diary-src-path) ))
@@ -205,7 +209,7 @@ formats diary entries when they are displayed.
               (my-calendar-adjust-anniversary-dates)
               (my-calendar-add-anniversary-years "\N{Birthday Cake}" "b." "%dyo")
               (my-calendar-add-anniversary-years "\N{Party Popper}" "m." "%d%s anniv")
-              (my-calendar-add-anniversary-years "\N{Party Popper}\N{No Entry Sign}" "" "%d%s")
+              (my-calendar-add-anniversary-years "\N{No Entry Sign}" "" "%d%s")
               (my-calendar-add-anniversary-years "\N{Headstone}" "d." "%dyrs ago")
               (save-buffer)
               (kill-buffer))
@@ -776,9 +780,18 @@ unofficial holidays on our calendar.
 
   (defun my-external-holiday-list ()
     "Return a list of holidays from all of the external sources."
-    (seq-uniq
-     (apply #'append
-            (mapcar #'cdr my-external-holiday-alist))))
+    (let (ext-holidays-list)
+      (dolist (h my-external-holidays)
+        (let ((name (car h))
+              (ind  (caddr h)))
+          (dolist (hol (alist-get name my-external-holiday-alist
+                                  nil nil #'string-equal-ignore-case))
+            (let ((sched (butlast hol))
+                  (name  (car (last hol))))
+              (push
+               (append sched (list (my-holiday-add-source-suffix name ind)))
+               ext-holidays-list)))))
+      (seq-uniq (nreverse ext-holidays-list))))
 
 #+END_SRC
 
@@ -799,12 +812,35 @@ Refresh external holidays and install all of my holidays.
                 (type               (car ext-holiday))
                 (ind                (cadr ext-holiday))
                 (url                (cddr ext-holiday))
-                (holiday-src-path   (let ((url-show-status nil))
-                                      (url-file-local-copy url)))
-                (importer           (cl-case type
-                                      (icalendar-as-holiday #'my-import-icalendar-as-holiday))))
-          (setf (alist-get h my-external-holiday-alist nil t #'string-equal-ignore-case)
-                (funcall importer h holiday-src-path ind))))
+                (new-holiday-file   (concat h ".eld"))
+                (new-holiday-path   (expand-file-name new-holiday-file
+                                                      (file-name-directory diary-file)))
+                (new-holiday-moddt  (or (file-attribute-modification-time
+                                         (file-attributes new-holiday-path))
+                                        (parse-time-string "2000-01-01T00:00:00Z")))
+                ;; file was fetched over a couple of days ago (avoids DOSing the remote)
+                ( (<= (+ (time-convert new-holiday-moddt 'integer) (* 2 24 60 60))
+                     (time-convert nil 'integer)) )
+                (holiday-src-path   (condition-case e
+                                        (let ((url-show-status nil))
+                                          (url-file-local-copy url))
+                                      (t
+                                       (message "%s: %s" url e)
+                                       nil)))
+                (importer           (cl-ecase type
+                                      (icalendar-as-holiday #'my-import-icalendar-as-holiday)))
+                (holiday-data       (funcall importer h holiday-src-path)))
+          (progn
+            (setf (alist-get h my-external-holiday-alist nil t #'string-equal-ignore-case)
+                  holiday-data)
+            (with-temp-file new-holiday-path
+              (insert ";;; " h "    -*- lisp-data -*-\n")
+              (insert (pp-to-string holiday-data))))
+        (message "my-refresh-external-holidays: External %s holidays were not fetched" h)
+        (setf (alist-get h my-external-holiday-alist nil t #'string-equal-ignore-case)
+              (read (with-temp-buffer
+                      (insert-file-contents new-holiday-path)
+                      (buffer-string))))))
     (my-install-holidays))
 
 #+END_SRC
@@ -821,9 +857,9 @@ Refresh external holidays and install all of my holidays.
         (when-let* ((buf (find-buffer-visiting diary-file)))
           (kill-buffer buf)))))
 
-  (defun my-import-icalendar-as-holiday (holiday-name src-file src-sym)
-    "Returns a holiday list from SRC-FILE as the external HOLIDAY-NAME with IND."
-    (message "Fetching the %s calendar..." holiday-name)
+  (defun my-import-icalendar-as-holiday (holiday-name src-file)
+    "Returns a holiday list from SRC-FILE as the external HOLIDAY-NAME."
+    (message "Fetching the %s holidays..." holiday-name)
     (let ((holiday-diary  (make-temp-file "ical-holiday"))
           diary-nongregorian-listing-hook
           diary-list-entries-hook
@@ -838,11 +874,10 @@ Refresh external holidays and install all of my holidays.
                      (hol     (cadr h))
                      (hol-1st (string-trim (substring hol 0 (string-search "\n" hol)))))
                 (push
-                 (list 'holiday-fixed mm dd
-                       (my-holiday-add-source-suffix hol-1st src-sym))
+                 (list 'holiday-fixed mm dd hol-1st)
                  holiday-list)))
           (pop-to-buffer "*icalendar-errors*" t)))
-      (message "Fetching the %s calendar...done" holiday-name)
+      (message "Fetching the %s holidays...done" holiday-name)
       (nreverse holiday-list)))
 
 #+END_SRC
