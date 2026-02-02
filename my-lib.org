@@ -217,7 +217,8 @@ use by =let-alist=.
         (condition-case e
             (insert-file-contents (url-file-local-copy url))
           (t (insert (json-encode (list e)))))
-        (when-let* ((proc (get-process (url-host urlobj))))
+        (when-let* ((pname (url-host urlobj))
+                    (proc (get-process pname)))
           (delete-process proc)))
       (goto-char (point-min))
       (condition-case e
