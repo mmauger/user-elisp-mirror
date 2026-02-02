@@ -104,14 +104,13 @@ languages defined by the ~custom-type~ of ~org-babel-load-languages~.
 
 
 ** Format LaTex output
-Adjust margins, and use ~minted~ to format source blocks.
-
-There may be a need to install `minted' because it might not be part of
-the TeX/texlive system package.  In Fedora, install it with the
-~texlive-minted~ package.
+Make sure TeXLive packages have been installed and a PDF generator
+that can handle Unicode characters (=XeLaTeX=).  And then adjust
+margins, and use ~minted~ to format source blocks.
 #+BEGIN_SRC emacs-lisp
   (use-package ox-latex
     :after (org)
+    ;; :ensure-system-package (xetex texlive-scheme-full)
 
     :custom
     (org-latex-src-block-backend 'minted)

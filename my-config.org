@@ -194,6 +194,18 @@ previously loaded.
 
 #+END_SRC
 
+*** Enable system packages
+#+BEGIN_SRC emacs-lisp
+  (use-package system-packages
+    :ensure
+    :custom
+    (system-packages-use-sudo t)
+    )
+
+  (use-package use-package-ensure-system-package)
+
+#+END_SRC
+
 *** COMMENT Simplify ~:hook after-init~ invocations
 Turn On and Turn Off mode on hook
 #+BEGIN_SRC emacs-lisp
@@ -2936,7 +2948,8 @@ Narrow dired to match filter
 #+END_SRC
 
 ** Listen to Music Library
-Requires VLC or MVP; MVP has more features and maintains the library,
+Requires VLC or MVP; MVP has more features and maintains the library.
+
 #+BEGIN_SRC bash :tangle no
   sudo dnf install vlc
   sudo dnf install mvp mvp-mpris
@@ -2944,7 +2957,12 @@ Requires VLC or MVP; MVP has more features and maintains the library,
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp
-  (use-package listen)
+  (use-package listen
+    ;; :ensure-system-package
+    ;; (mvp . "%p install mvp mvp-mpris")
+    ;; vlc
+    ;; mpd
+    )
 
 #+END_SRC
 
