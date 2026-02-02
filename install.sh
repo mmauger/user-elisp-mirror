@@ -36,30 +36,64 @@ PROG="$( basename "$0" )"
 PDIR="$( cd "$( dirname "$0" )" && pwd )"
 
 DO_FORCE=false
-DO_DOCS=false
-if (( $# > 0 )) && [[ $1 == --help || $1 == -h ]]; then
-    cat >&2 <<-ENDHELP
-	usage: ${PROG} [-f | --force]
-	    Installs init files in this repository
-	options:
-	    -f or --force:
-	        Link installed files to their source regardless of whether they exist
-	        or not.
-	    -d or --docs:
-	        Generate PDF documentation of ORG files.
-	ENDHELP
-    exit 2
-elif (( $# == 1 )); then
-    if [[ $1 == --force || $1 == -f ]]; then
-        DO_FORCE=true
-    elif [[ $1 == --docs || $1 == -d ]]; then
-        DO_DOCS=true
-    else
-        echo >&2 "${PROG}: Unrecognized option -- $*"
-        exit 1
-    fi
-elif (( $# > 1 )); then
-    echo >&2 "${PROG}: Only one option can be specified -- $*"
+DO_TANGLE=true
+DO_WEAVE=false
+
+if type -p emacs &>/dev/null; then
+    HAS_EMACS=true
+else
+    HAS_EMACS=false
+fi
+
+while (( $# > 0 )) && [[ $1 == -*  ]] ; do
+    case $1 in
+        --force | -f)
+            DO_RESTART=true
+            shift
+            ;;
+        --tangle | -t)
+            DO_TANGLE=true
+            shift
+            ;;
+        --no-tangle | +t)
+            DO_TANGLE=false
+            shift
+            ;;
+        --weave | -w)
+            DO_WEAVE=true
+            shift
+            ;;
+        --no-weave | +w)
+            DO_WEAVE=false
+            shift
+            ;;
+	--help | -h)
+	    cat >&2 <<-ENDHELP
+		usage: ${PROG} [OPTIONS]
+		    Installs init files in this repository
+		options:
+		    -f or --force:
+		        Link installed files to their source regardless of whether they exist
+		        or not.
+		    -t or --tangle (default)
+		        Generate Elisp code from ORG files.
+		    +t or --no-tangle
+		        Do not generate Elisp code from ORG files.
+		    -w or --weave:
+		        Generate PDF documentation of ORG files.
+		    +w or --no-weave: (default)
+		        Do not generate PDF documentation of ORG files.
+		ENDHELP
+	    exit 2
+	    ;;
+        *)
+            echo >&2 "${PROG}: unrecognized option \"$1\""
+            exit 1
+            ;;
+    esac
+done
+if (( $# > 0 )); then
+    echo >&2 "${PROG}: unrecognized argument(s) \"$@\""
     exit 1
 fi
 
@@ -86,10 +120,11 @@ tangle-core () { # myorg
     echo
 }
 
-document-core () { # myorg
+weave-core () { # myorg
     local ORG=$1
 
-    echo; echo '===[' "${ORG##*/}" ']==='
+    PDF="${ORG//.org/.pdf}"
+    echo; echo '===[' "${PDF##*/}" ']==='
     emacs --batch \
           --directory ../user-elisp/ \
           --load org \
@@ -156,20 +191,22 @@ function link-file { # path/name [dst-root]
 ## ########################################
 
 ## Tangle .org files
-if type -p emacs &>/dev/null; then
+if ${HAS_EMACS} && ${DO_TANGLE}; then
+    echo; echo '###[' 'Tangle' ']###'
     cd "${PDIR}"
     for MYORG in my-*.org; do
-	if [[ ${MYORG} != 'my-library-of-babel.org' ]]; then
+        if [[ ${MYORG} != 'my-library-of-babel.org' ]]; then
             tangle-core "${MYORG}"
-	fi
+        fi
     done
 fi
 
-## Document .org files
-if ${DO_DOCS} && type -p emacs &>/dev/null; then
+## Weave .org files
+if ${HAS_EMACS} && ${DO_WEAVE}; then
+    echo; echo '###[' 'Weave' ']###'
     cd "${PDIR}"
     for ORG in *.org; do
-        document-core "${ORG}"
+        weave-core "${ORG}"
     done
 fi
 
