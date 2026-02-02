@@ -1683,10 +1683,6 @@ Select a theme based on our prefernce for =dark= or =light=.
     :config
     (load-theme (my-dark-or-light 'modus-vivendi 'modus-operandi) t)
     ; (set-face-attribute 'modus-themes-fixed-pitch nil :inherit 'fixed-pitch)
-    (setq mode-line-end-spaces
-          '(:eval (if (display-graphic-p)
-                      (propertize " " 'face '( :height 1.5 ))
-                    "-%-")))
     (set-face-attribute 'tab-bar-tab nil :height 1.2)
     (set-face-attribute 'tab-bar-tab-inactive nil :height 1.1))
 
@@ -1779,11 +1775,11 @@ delimiter.
 
 **** Emacs Client
 #+BEGIN_SRC emacs-lisp
-  (setq-default mode-line-client
-                '(:eval
-                  (if (frame-parameter nil 'client)
-                      (propertize "\s\N{Lightning Mood}"
-                                  'help-echo "emacsclient frame"))))
+  (setopt mode-line-client
+          '(:eval
+            (if (frame-parameter nil 'client)
+                (propertize "\s\N{Lightning Mood}"
+                            'help-echo "emacsclient frame"))))
 
 #+END_SRC
 
@@ -1794,6 +1790,7 @@ delimiter.
     (let* ((buf  (current-buffer))
            (ddir (abbreviate-file-name (buffer-local-value 'default-directory buf)))
            (fil  (buffer-file-name buf))
+           (cint (derived-mode-p 'comint-mode))
            (none (not (stringp ddir)))
            (remt (file-remote-p ddir))
            (locl (not (or none remt)))
@@ -1803,7 +1800,7 @@ delimiter.
            (dired `(lambda (_event)
                      (interactive "e")
                      (dired ,(if none "~" ddir)))))
-      (when fil
+      (when (or fil (and cint remt))
         (propertize ind
                     'mouse-face 'mode-line-highlight
                     'local-map  (make-mode-line-mouse-map 'mouse-1 dired)
@@ -1812,7 +1809,7 @@ delimiter.
                                               (remt (concat "remote: " ddir))
                                               (locl (concat "local: " ddir))))))))
 
-  (setq-default mode-line-remote '(:eval (my-mode-line-remote)))
+  (setopt mode-line-remote '(:eval (my-mode-line-remote)))
 
 #+END_SRC
 
@@ -1835,15 +1832,35 @@ delimiter.
                   info))
            (ind (nth off sym))
            (fac `( :foreground ,(modus-themes-get-color-value (nth off col)) ))
-           (hlp  (if ro #'mode-line-read-only-help-echo #'mode-line-modified-help-echo))
+           (hlp (if ro #'mode-line-read-only-help-echo #'mode-line-modified-help-echo))
            (tog (if ro #'mode-line-toggle-read-only    #'mode-line-toggle-modified)))
-      (propertize (concat "\s" ind)
-                  'face       fac
-                  'help-echo  hlp
-                  'local-map  (make-mode-line-mouse-map 'mouse-1 tog)
-                  'mouse-face 'mode-line-highlight)))
+      (when (or (buffer-file-name) (not ro))
+        (propertize (concat "\s" ind)
+                    'face       fac
+                    'help-echo  hlp
+                    'local-map  (make-mode-line-mouse-map 'mouse-1 tog)
+                    'mouse-face 'mode-line-highlight))))
 
-  (setq-default mode-line-modified '(:eval (my-mode-line-modified)))
+  (setopt mode-line-modified '(:eval (my-mode-line-modified)))
+
+#+END_SRC
+
+*** Mode-Line height
+Replicate ~mode-line-front-space~ definition, but add ~display~ attribute
+on GUIs to set the line height and raise the text to center it on the line.
+#+BEGIN_SRC emacs-lisp
+  (setopt mode-line-front-space
+          (let* ((line-incr 0.5)
+                 (height    (+ 1.0 line-incr))
+                 (raise     (- (/ line-incr 3.0))))
+            `(:eval (if (display-graphic-p)
+                        (concat
+                         (propertize "\s"
+                                     'display  '( (height ,height)
+                                                  (raise  ,raise) )
+                                     'rear-nonsticky t)
+                         "\s")
+                      "-"))))
 
 #+END_SRC
 
