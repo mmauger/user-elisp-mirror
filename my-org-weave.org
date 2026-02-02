@@ -50,6 +50,38 @@ needed to generate properly formatted documents.
 
 #+END_SRC
 
+** Install packages we might need
+If we are invoking this package to just weave the PDF documentation,
+then make sure pieces we need are available.
+#+BEGIN_SRC emacs-lisp
+  (unless (featurep 'package)
+    (require 'package)
+
+    (unless package--initialized
+      ;; control package loading and limit to what we ask for
+      (setopt package-selected-packages nil
+              package-vc-selected-packages nil)
+
+      (package-initialize))
+
+    ;; Make sure use-package is available
+    (unless (package-installed-p 'use-package)
+      (package-install 'use-package))
+
+    (require 'use-package)
+    (setopt use-package-always-defer t
+            use-package-vc-prefer-newest t)
+
+    (use-package system-packages
+      :ensure
+      :custom
+      (system-packages-use-sudo t)
+      )
+
+    (use-package use-package-ensure-system-package
+      :ensure))
+#+END_SRC
+
 ** Baseline configuration
 To support ~org~ and ~org-babel~ configuration, we add block templates and
 support for evaluating SRC blocks in different languages.
@@ -57,6 +89,13 @@ support for evaluating SRC blocks in different languages.
   (with-eval-after-load 'org
     <<org-babel-load-libraries>>
     <<org-structure-template-alist>>
+    )
+
+  (use-package ox
+    :after (org)
+
+    :custom
+    (org-export-with-broken-links t)
     )
 
 #+END_SRC
@@ -113,11 +152,17 @@ margins, and use ~minted~ to format source blocks.
     ;; :ensure-system-package (xetex texlive-scheme-full)
 
     :custom
-    (org-latex-src-block-backend 'minted)
-    (org-latex-minted-options '(("frame" "lines")
-                                ("fontsize" "\\footnotesize")
-                                ("baselinestretch" "1.0")))
-
+    (org-latex-src-block-backend  'minted)
+    (org-latex-minted-options     '(("frame" "lines")
+                                    ("fontsize" "\\footnotesize")
+                                    ("baselinestretch" "1.0")))
+    (org-latex-compiler           (cl-find-if #'executable-find
+                                              (append
+                                               (seq-filter
+                                                (lambda (c)
+                                                  (not (string-equal c "pdflatex")))
+                                                org-latex-compilers)
+                                               '("pdflatex"))))
 
     :config
     (mapc (apply-partially #'add-to-list 'org-latex-packages-alist)
