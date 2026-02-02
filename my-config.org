@@ -732,25 +732,6 @@ line.
 
 #+END_SRC
 
-*** EOL indicators
-Display the line endings with Unicode graphics for the end of line
-delimiter.
-#+BEGIN_SRC emacs-lisp
-  (use-package emacs
-    :hook
-    (after-init
-     . (lambda ()
-         (dolist (eol '((eol-mnemonic-dos          . "\N{SYMBOL FOR CARRIAGE RETURN}\N{SYMBOL FOR LINE FEED}") ; CR LF
-                        (eol-mnemonic-mac          . "\N{SYMBOL FOR CARRIAGE RETURN}") ; CR
-                        ;; (eol-mnemonic-unix         . "\N{SYMBOL FOR LINE FEED}") ; LF
-                        (eol-mnemonic-unix         . "\N{SYMBOL FOR NEWLINE}") ; NL
-                        (eol-mnemonic-undecided    . "\N{INTERROBANG}"))) ; Question-Exclamation
-           (let ((sp " ")) ; "\N{THIN SPACE}"
-             (set (car eol) (concat sp (cdr eol) sp))))))
-    )
-
-#+END_SRC
-
 *** Text cursor color and shape
 Based on the buffer state and current cursor location, display the
 text cursor in a way that identifies the state for the user.
@@ -1769,6 +1750,21 @@ Add tilde in the fringe for all lines after the last line of a buffer.
 #+END_SRC
 
 *** Mode Line indicators
+**** EOL indicators
+Display the line endings with Unicode graphics for the end of line
+delimiter.
+#+BEGIN_SRC emacs-lisp
+  (use-package emacs
+    :custom
+    (eol-mnemonic-dos          "\s\N{Symbol For Carriage Return}\N{Symbol For Line Feed}") ; CR LF
+    (eol-mnemonic-mac          "\s\N{Symbol For Carriage Return}") ; CR
+    ; (eol-mnemonic-unix         "\s\N{Symbol For Line Feed}") ; LF
+    (eol-mnemonic-unix         "\s\N{Symbol For Newline}") ; NL
+    (eol-mnemonic-undecided    "\s\N{Interrobang}")
+    )
+
+#+END_SRC
+
 **** Emacs Client
 #+BEGIN_SRC emacs-lisp
   (setq-default mode-line-client
