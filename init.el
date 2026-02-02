@@ -78,6 +78,8 @@ configures Emacs for the \"XYZ\" environment.")
    (expand-file-name "my-library-of-babel.org" my-init-dir-name)))
 
 ;; load one of my init files
+(setq load-prefer-newer t)
+
 (defun my-load-file (load-name &optional load-dir noerror)
   "Load LOAD-NAME in LOAD-DIR, a tangled ORG fle or an EL file.
 If NOERROR is non-nil then an error is not reported if ther file does
