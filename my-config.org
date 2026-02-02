@@ -938,11 +938,14 @@ tramp auto saves there as well.
 #+BEGIN_SRC emacs-lisp
   (use-package autorevert
     :custom
-    (auto-revert-remote-files     nil     "TRAMP and auto-revert conflict")
-    (auto-revert-use-notify       (not (eq system-type 'darwin))
-                                        "Not on MacOS?")
+    (auto-revert-remote-files             nil     "TRAMP and auto-revert conflict")
+    (auto-revert-use-notify               (not (eq system-type 'darwin))
+                                          "Not on MacOS?")
+    (global-auto-revert-non-file-buffers  t  "Revert Dired, et al. as well")
+
     :config
-    (global-auto-revert-mode t))
+    (global-auto-revert-mode +1)
+    )
 
 #+END_SRC
 
