@@ -36,18 +36,56 @@
 ;;; Code:
 
 ;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Enable initialization profiling
+(defvar my-emacs-timestamp-messages (not (not
+                                          (member-ignore-case
+                                           (or (getenv "MY_EMACS_TIMESTAMP_MESSAGES") "")
+                                           '( "t" "true" "y" "yes" "1" ))))
+  "Should we mark lines in *Messages* with a timestamp?")
+
+(when my-emacs-timestamp-messages
+  ;; Based on https://emacs.stackexchange.com/questions/32150/how-to-add-a-timestamp-to-each-entry-in-emacs-messages-buffer
+  ;; and https://emacs.stackexchange.com/questions/19233/how-to-manipulate-argument-list-in-nadvice-el
+  ;; but rewritten to use :filter-args to reduce recalculation and follow Stefan's recommendation
+  (defvar my-last-message-string ""
+    "The last message text.")
+
+  (defvar my-last-message-timestamp ""
+    "The last message timestamp.")
+
+  (defun my-message-add-timestamp (orig-message &optional format-string &rest args)
+    "Prepend timestamp to each message in message buffer.
+
+FORMAT-STRING and ARGS are used to generate the message text.  If this
+is a new message, prepend the timestamp."
+    (if (or (not format-string)
+            (string-empty-p format-string))
+        (apply orig-message format-string args)
+      (let ((curr-message-string (apply #'format format-string args)))
+        (unless (string-equal curr-message-string my-last-message-string)
+          (setq my-last-message-string      curr-message-string
+                ;; my-last-message-timestamp   (format-time-string "[%b%d %-I:%M:%S.%3N%#p] ")
+                my-last-message-timestamp   (format-time-string "[%F %T.%3N] ")
+                ))
+        (funcall orig-message "%s%s" my-last-message-timestamp my-last-message-string))))
+  (advice-add 'message :around 'my-message-add-timestamp)
+
+  (message "\N{Clock Face Ten Oclock} Timestamp Messages")
+  ;; (advice-remove 'message 'my-message-add-timestamp)
+  )
+
+;; ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enable debugging during boot if requested
-(when-let* ((my-emacs-debug-init (getenv "MY_EMACS_DEBUG_INIT")))
-  (if (not (member-ignore-case my-emacs-debug-init
-                               '("t" "true" "y" "yes" "1")))
-      (message "\N{Eyes} Debug-Init Disabled")
-    (setq-default debug-on-error t
-                  debug-on-quit t
-                  backtrace-on-redisplay-error t
-                  use-package-verbose t
-                  use-package-expand-minimally nil
-                  use-package-compute-statistics t)
-    (message "\N{Eyes} Debug-Init Enabled")))
+(when-let* ((my-emacs-debug-init (getenv "MY_EMACS_DEBUG_INIT"))
+            ( (member-ignore-case my-emacs-debug-init
+                                  '("t" "true" "y" "yes" "1")) ))
+  (setq-default debug-on-error t
+                debug-on-quit t
+                backtrace-on-redisplay-error t
+                use-package-verbose t
+                use-package-expand-minimally nil
+                use-package-compute-statistics t)
+  (message "\N{Eyes} Debug-Init Enabled"))
 
 ;; Make sure we don't loose any messages
 (setopt messages-buffer-max-lines t
