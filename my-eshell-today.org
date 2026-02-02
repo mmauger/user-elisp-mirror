@@ -1,7 +1,7 @@
 #+TITLE: My Eshell Today
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Mon Feb  2 17:59:13 EST 2026>
+#+DATE: <Mon Feb  2 18:50:24 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2026  Michael R. Mauger <michael@mauger.com>
 
@@ -151,7 +151,9 @@ dedicated window on-demand.
                                      (or eol ?\s))
                                  nil t)
           (add-text-properties (match-beginning 1) (match-end 1)
-                               '(font-lock-face calendar-today)))
+                               '( font-lock-face calendar-today
+                                  ;; face           calendar-today
+                                  fontified      t )))
         ;; Add some lines and return it
         (goto-char (point-max))
         (insert "\n\n")
@@ -197,13 +199,17 @@ There are two sets of data that must be assembled as part of this:
 
     (defun tod/weather (date)
       "Format weather conditions for DATE."
-      (let ((data  (tod/-weather-data date))
-            (chart (if (and (display-images-p)
-                            (image-type-available-p 'png)
-                            (executable-find graphviz-dot-dot-program))
-                       #'tod/-weather-format-graphviz
-                     #'tod/-weather-format-text)))
-        (funcall chart date data)))
+      (if-let* ((data   (tod/-weather-data date))
+                (chart  (if (and (display-images-p)
+                                 (image-type-available-p 'png)
+                                 (executable-find graphviz-dot-dot-program))
+                            #'tod/-weather-format-graphviz
+                          #'tod/-weather-format-text)))
+          (funcall chart date data)
+        (cond
+         ((not data)    (propertize "Unable to get Weather data"
+                                    'font-lock-face 'error))
+         (t ""))))
 
 #+END_SRC
 
@@ -547,17 +553,20 @@ demonstrate the tides.
 
   (defun tod/tides (date)
     "Format tide predictions for DATE from a NOAA station."
-    (when-let* ((station-id     (car my-location-noaa-station))
-                (station-name   (cdr my-location-noaa-station))
-                (chart          (if (and (display-images-p)
-                                         (image-type-available-p 'svg)
-                                         (executable-find gnuplot-program))
-                                    #'tod/-tides-format-gnuplot
-                                  #'tod/-tides-format-text)))
-      (funcall chart
-               date station-name station-id
-               (tod/-tides-data date station-id)
-               (tod/-tides-uv-data date))))
+    (if-let* ((station-id     (car my-location-noaa-station))
+              (station-name   (cdr my-location-noaa-station))
+              (chart          (if (and (display-images-p)
+                                       (image-type-available-p 'svg)
+                                       (executable-find gnuplot-program))
+                                  #'tod/-tides-format-gnuplot
+                                #'tod/-tides-format-text))
+              (tides-data     (tod/-tides-data date station-id)))
+        (let ((uv-data        (tod/-tides-uv-data date)))
+          (funcall chart date station-name station-id tides-data uv-data))
+      (cond
+       ((not tides-data)      (propertize "Unable to fetch Tidal data"
+                                          'font-lock-face 'error))
+       (t ""))))
 
 #+END_SRC
 
@@ -675,7 +684,7 @@ Once we have the data, format it for the diagram.
               (let-alist tide
                 (let* ((type    .type)
                        (tm      .t)
-                       (tm-str  (downcase (format-time-string "%l:%M%p" (date-to-time tm))))
+                       (tm-str  (format-time-string "%l:%M%#p" (date-to-time tm)))
                        (ht      (string-to-number .v))
                        (ht-str  (format "%.1f'" ht))
                        (f1-str  (make-string (length tm-str) ?\s))
@@ -721,7 +730,7 @@ Once we have the data, format it for the diagram.
               (let-alist last-tide
                 (let* ((type    .type)
                        (tm      .t)
-                       (tm-str  (downcase (format-time-string "%l:%M%p" (date-to-time tm))))
+                       (tm-str  (format-time-string "%l:%M%#p" (date-to-time tm)))
                        (now-ind (string-lessp tm now))
                        (sep-str (separator now-ind nil)))
                   (push (if now-ind "   " " ") dt)
@@ -800,7 +809,7 @@ GnuPlot and then generate the graphics.
                   "  font '" ffam ":Bold,14' textcolor '" hfg "'\n"
                   "set xdata time\n"
                   "set timefmt '%Y-%m-%dT%H:%M'\n"
-                  "set xtics textcolor rgb '" fg "' format '%l:%M%p'\n"
+                  "set xtics textcolor rgb '" fg "' format '%l:%M%#p'\n"
                   "set format y ''\n"
                   "set tics scale 0\n"
                   "set border 0\n"
