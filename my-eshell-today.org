@@ -250,7 +250,7 @@ then fetching the most recent forecast and observations.
     (when (and my-location-longitude my-location-latitude)
       (cl-flet
           (
-           ;; Parse temperature structure to ℃
+           ;; Parse temperature structure to Celsius
            (as-celsius (temp)
              (let-alist temp
                (when .value
@@ -258,7 +258,7 @@ then fetching the most recent forecast and observations.
                    ("wmoUnit:degC" .value)
                    ("wmoUnit:degF" (/ (* (- .value 32) 5.) 9.))
                    (_ nil)))))
-           ;; Parse temperature structure to ℉
+           ;; Parse temperature structure to Farenheit
            (as-fahrenheit (temp)
              (let-alist temp
                (when .value
@@ -414,15 +414,15 @@ exactly.
           (concat
            (propertize (concat (w :weather)
                                (when (w :temperature-f)
-                                 (format " %.0f℉" (w :weather))))
+                                 (format " %.0f\N{Degree Fahrenheit}" (w :weather))))
                        'font-lock-face 'diary)
            ?\n
            (let ((chill (w :wind-chill-f))
                  (heat  (w :heat-index-f)))
              (cond
-              ((and chill heat) (format "  %.0f℉/%.0f℉\n" chill heat))
-              (chill (format " Chill: %.0f℉\n" chill))
-              (heat  (format " Heat: %.0f℉\n" heat))
+              ((and chill heat) (format "  %.0f\N{Degree Fahrenheit}/%.0f\N{Degree Fahrenheit}\n" chill heat))
+              (chill (format " Chill: %.0f\N{Degree Fahrenheit}\n" chill))
+              (heat  (format " Heat: %.0f\N{Degree Fahrenheit}\n" heat))
               (t nil)))
            (if (w :uv-index)
                (concat (format " UV Index: %d" (w :uv-index))
@@ -469,7 +469,7 @@ exactly.
                     "</td>\n"
                     " <td bgcolor='" (w :temperature-color bg) "' align='center'><font point-size='36'><b>"
                     (if (w :temperature-f)
-                        (format "%.0f℉" (w :temperature-f))
+                        (format "%.0f\N{Degree Fahrenheit}" (w :temperature-f))
                       "??")
                     "</b></font></td>\n"
                     " </tr>\n"
@@ -478,9 +478,9 @@ exactly.
                     (let ((chill (w :wind-chill-f))
                           (heat  (w :heat-index-f)))
                       (cond
-                       ((and chill heat) (format "%.0f℉/%.0f℉" chill heat))
-                       (chill (format "Chill: %.0f℉" chill))
-                       (heat  (format "Heat: %.0f℉" heat))
+                       ((and chill heat) (format "%.0f\N{Degree Fahrenheit}/%.0f\N{Degree Fahrenheit}" chill heat))
+                       (chill (format "Chill: %.0f\N{Degree Fahrenheit}" chill))
+                       (heat  (format "Heat: %.0f\N{Degree Fahrenheit}" heat))
                        (t "")))
                     "</td></tr>\n"
 
@@ -918,7 +918,7 @@ saving time.
        (append
         (list "set arrow from '" sunrise "', graph 0 to '" sunrise "', graph .9"
               "  nohead linecolor rgb 'orange' dashtype '-'\n"
-              ;; gnuplot doesn't handle emoji properly so we use ☼, not 🌞 and ☾, not 🌜…
+              ;; gnuplot doesn't handle emoji properly so we use Unicode characters
               "set label '\N{White Sun with Rays}' center at '" sunrise "', graph 1"
               "  textcolor rgb 'orange' font '" ffam ",16'\n"
               "set label '" rise-label "' center at '" sunrise "', graph 0"
