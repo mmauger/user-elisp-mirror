@@ -355,6 +355,7 @@ rain dates as they happen.
 
 #+END_SRC
 
+
 ** Clean-up fancy display
 When the ~diary-fancy-display~ is used, it creates a line of equal signs
 to act as an underline. This routine is called after the fancy display
@@ -581,12 +582,14 @@ configured by =calendar-time-display-form=.
   (defun my-fancy-diary-display-entry (entry)
     "Format ENTRY to use the time format in `calendar-time-display-form'."
     (cl-flet ((display-time (tm)
-                (let* ((hhmm (diary-entry-time tm))
+                (let* ((hhmm (diary-entry-time (downcase tm)))
                        (hh   (/ hhmm 100))
                        (mm   (% hhmm 100)))
                   (if (= hhmm diary-unknown-time)
                       tm
-                    (solar-time-string (+ hh (/ mm 60.0)) nil)))))
+                    (replace-regexp-in-string ":00" ""
+                                              (solar-time-string (+ hh (/ mm 60.0)) nil)
+                                              t t)))))
       (if (string-match
            (rx bos
                (* space)
