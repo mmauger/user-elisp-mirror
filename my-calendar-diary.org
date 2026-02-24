@@ -702,14 +702,15 @@ Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holiday
 
   (defun my-post-thanksgiving-holiday (n holiday)
     "Add HOLIDAY to `my-holidays' for N days after Thanksgiving."
-    (dlet ((displayed-month 11)
-           (displayed-year  (decoded-time-year (decode-time))))
-      (let* ((thanksgiving    (calendar-absolute-from-gregorian
-                               (caar (holiday-float 11 4 4 "Thanksgiving"))))
-             (holi-date       (calendar-gregorian-from-absolute (+ thanksgiving n)))
-             (mon             (calendar-extract-month holi-date))
-             (day             (calendar-extract-day holi-date)))
-        (holiday-fixed mon day holiday))))
+    (dlet ((displayed-month (decoded-time-month (decode-time)))
+           (displayed-year  (decoded-time-year  (decode-time))))
+      (when (calendar-month-visible-p 11)
+        (let* ((thanksgiving    (calendar-absolute-from-gregorian
+                                 (caar (holiday-float 11 4 4 "Thanksgiving"))))
+               (holi-date       (calendar-gregorian-from-absolute (+ thanksgiving n)))
+               (mon             (calendar-extract-month holi-date))
+               (day             (calendar-extract-day holi-date)))
+          (holiday-fixed mon day holiday)))))
 
 #+END_SRC
 
