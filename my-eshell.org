@@ -1,7 +1,7 @@
 #+TITLE: My Eshell
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Thu Jan 29 23:29:40 EST 2026>
+#+DATE: <Tue Feb 24 15:39:02 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2026  Michael R. Mauger <michael@mauger.com>
 
@@ -331,22 +331,31 @@ up the =eshell= buffer, bind the delete and yank keys to ignore the
 ~read-only~ property before acting.
 
 #+BEGIN_SRC emacs-lisp
-  (defun my-eshell-delete (n)
-    "Delete N characters forward ignoring the read-only prompt property."
-    (interactive "p")
+  (defun my-eshell-delete-forward-char (n &optional killflag)
+    "Replace `delete-forward-char' when `read-only' prompts are present."
+    (declare (interactive-only delete-char))
+    (interactive "p\nP")
     (let ((inhibit-read-only t))
-      (delete-char n)))
+      (funcall-interactively #'delete-forward-char n killflag)))
 
-  (defun my-eshell-kill (beg end)
+  (defun my-eshell-delete-backward-char (n &optional killflag)
+    "Replace `delete-backward-char' when `read-only' prompts are present."
+    (declare (interactive-only delete-char))
+    (interactive "p\nP")
+    (let ((inhibit-read-only t))
+      (funcall-interactively #'delete-backward-char n killflag)))
+
+  (defun my-eshell-kill-region (beg end)
     "Kill ignoring the read-only prompt property between BEG and END."
     (interactive "r")
     (let ((inhibit-read-only t))
-      (delete-region beg end)))
+      (kill-region beg end)))
 
   (with-eval-after-load 'em-prompt
     (let ((map eshell-prompt-mode-map))
-      (keymap-set map (key-description [remap delete-forward-char]) #'my-eshell-delete)
-      (keymap-set map (key-description [remap kill-region]) #'my-eshell-kill)))
+      (keymap-set map (key-description [remap delete-forward-char]) #'my-eshell-delete-forward-char)
+      (keymap-set map (key-description [remap delete-backward-char]) #'my-eshell-delete-backward-char)
+      (keymap-set map (key-description [remap kill-region]) #'my-eshell-kill-region)))
 
 #+END_SRC
 
