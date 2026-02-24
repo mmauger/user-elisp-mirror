@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Thu Jan 29 23:23:03 EST 2026]
+#+DATE: [Tue Feb 24 16:07:17 EST 2026]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2026  Michael R. Mauger <michael@mauger.com>
 
@@ -71,15 +71,7 @@ then make sure pieces we need are available.
     (require 'use-package)
     (setopt use-package-always-defer t
             use-package-vc-prefer-newest t)
-
-    (use-package system-packages
-      :ensure
-      :custom
-      (system-packages-use-sudo t)
-      )
-
-    (use-package use-package-ensure-system-package
-      :ensure))
+    )
 #+END_SRC
 
 ** Baseline configuration
@@ -148,7 +140,7 @@ that can handle Unicode characters (=XeLaTeX=).  And then adjust
 margins, and use ~minted~ to format source blocks.
 #+BEGIN_SRC emacs-lisp
   (use-package ox-latex
-    :after (org)
+    :after (ox)
     ;; :ensure-system-package (xetex texlive-scheme-full)
 
     :custom
@@ -233,6 +225,33 @@ invoke the ~Publish/Export~ panel, doing so programmatically is a bit
 more complex.
 
 #+BEGIN_SRC emacs-lisp
+  (require 'ox-latex)
+
+  (defun my-org-collect-warnings ()
+    "Collect warnings from \"pdflatex\" command output.
+  Based on `org-latex--collect-warnings'.  Returns list of individual
+  errors."
+    (when-let* ((log-buf-name (get-buffer "*Org PDF LaTeX Output*")))
+      (with-current-buffer log-buf-name
+        (save-excursion
+          (goto-char (point-max))
+          (when-let* ((top (re-search-backward "^[ \t]*This is .*?TeX.*?Version" nil t)))
+  	  (let ((case-fold-search t)
+                  (warnings nil))
+  	    (dolist (warning org-latex-known-warnings
+                               (nreverse warnings))
+                (goto-char top)
+  	      (while (re-search-forward (car warning) nil t)
+                  (push
+                   (buffer-substring
+                    (save-excursion
+                      (goto-char (match-beginning 0))
+                      (pos-bol))
+                    (save-excursion
+                      (goto-char (match-end 0))
+                      (pos-eol)))
+                   warnings)))))))))
+
   (defun my-org-publish-to-pdf (org-file &optional pub-dir)
     "Publish ORG-FILE as a PDF file into PUB-DIR."
     (let* ((org-buf  (find-buffer-visiting org-file))
@@ -247,7 +266,9 @@ more complex.
         (with-current-buffer (find-file-noselect org-file)
           (org-latex-export-to-pdf)
           (unless (eq org-buf (current-buffer))
-            (kill-buffer)))
+            (kill-buffer))
+          (dolist (w (my-org-collect-warnings))
+            (message "\t%s" (string-trim w))))
         (when (and pub-dir (file-exists-p pdf-file))
           (make-directory (file-name-directory pub-file) t)
           (rename-file pdf-file pub-file t))
