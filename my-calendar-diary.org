@@ -314,7 +314,18 @@ rain dates as they happen.
                      (alist-get field row nil nil #'string-equal-ignore-case))
                    (to-time (tmstr)
                      (when tmstr
-                       (string-replace "\s" "" tmstr))))
+                       (string-replace "\s" "" tmstr)))
+                   (floor-minutes (tmstr)
+                     (cond  ;; round minutes to preceding :15 minutes
+                      ((string-match ":\\(0[0-9]\\|1[0-4]\\)" tmstr)
+                       (replace-match ":00" nil t tmstr))
+                      ((string-match ":\\(1[5-9]\\|2[0-9]\\)" tmstr)
+                       (replace-match ":15" nil t tmstr))
+                      ((string-match ":\\(3[0-9]\\|4[0-4]\\)" tmstr)
+                       (replace-match ":30" nil t tmstr))
+                      ((string-match ":\\(4[5-9]\\|5[0-9]\\)" tmstr)
+                       (replace-match ":45" nil t tmstr))
+                      (t tmstr))))
           (insert-file-contents src-file)
           (goto-char (point-min))
           (setq header (parse))
@@ -327,11 +338,13 @@ rain dates as they happen.
                    (end (to-time (f "End Time")))
                    (sub (f "Subject"))
                    (loc (f "Location")))
-               (concat dat " "
-                       beg (when end (concat "-" end))
-                       "  \N{Baseball}"
-                       (when sub (concat " " sub "\n"))
-                       (when loc (concat " " loc "\n"))))
+               (concat dat "\s"
+                       (floor-minutes beg)
+                       (when end
+                         (concat "-" (floor-minutes end)))
+                       "\s\s\N{Baseball}"
+                       (when sub (concat "\s" sub "\n"))
+                       (when loc (concat "\s" loc "\n"))))
              schedule)
             (forward-line))
           ;; write the schedule to a diary file
