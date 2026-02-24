@@ -1,7 +1,7 @@
 #+TITLE: My Lib
 #+AUTHOR: Michael R. Mauger
 
-#+DATE: <Sun Feb  1 22:15:06 EST 2026>
+#+DATE: <Sun Feb 22 19:54:46 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2024-2026  Michael R. Mauger <michael@mauger.com>
 
@@ -216,7 +216,8 @@ use by =let-alist=.
             (urlobj (url-generic-parse-url url)))
         (condition-case e
             (insert-file-contents (url-file-local-copy url))
-          (t (insert (json-encode (list e)))))
+          (t (message "JSON: %s" e)
+             (insert (json-encode (list e)))))
         (when-let* ((pname (url-host urlobj))
                     (proc (get-process pname)))
           (delete-process proc)))
