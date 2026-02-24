@@ -2,7 +2,7 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Fri Jan 30 16:57:05 EST 2026]
+#+DATE: [Mon Feb 23 21:06:37 EST 2026]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2025-2026  Michael R. Mauger <michael@mauger.com>
 
@@ -659,7 +659,7 @@ Add informal holidays. Taken from [[https://en.wikipedia.org/wiki/Public_holiday
 #+NAME: my-holidays
 #+BEGIN_SRC emacs-lisp :tangle no
   (defvar my-holidays
-    '( (holiday-fixed  1  1 "New Year's Eve")
+    '( (holiday-fixed  1  1 "New Year's Day")
        (holiday-fixed  2  2 "Groundhog Day")
        (holiday-fixed  2 14 "Valentine's Day")
        (holiday-fixed  3 17 "Evacuation Day")
