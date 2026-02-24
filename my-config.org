@@ -3042,6 +3042,13 @@ prompt strings)
       (let ((inhibit-read-only t))
         (funcall-interactively #'delete-forward-char n killflag)))
 
+    (defun my-comint-delete-backward-char (n &optional killflag)
+      "Replace `delete-backward-char' when `read-only' prompts are present."
+      (declare (interactive-only delete-char))
+      (interactive "p\nP")
+      (let ((inhibit-read-only t))
+        (funcall-interactively #'delete-backward-char n killflag)))
+
     <<comint-command-running>>
 
     :hook
@@ -3055,6 +3062,7 @@ prompt strings)
       ([remap kill-region] . comint-kill-region)
       ([remap kill-whole-line] . comint-kill-whole-line)
       ([remap delete-forward-char] . my-comint-delete-forward-char)
+      ([remap delete-backward-char] . my-comint-delete-backward-char)
       )
     )
 
