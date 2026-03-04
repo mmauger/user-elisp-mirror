@@ -3,12 +3,12 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: <Tue Feb 24 15:35:41 EST 2026>
+#+DATE: <Tue Mar  3 22:14:28 EST 2026>
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2011-2026  Michael R. Mauger <michael@mauger.com>
 
 #+TDM-Reservation: 1
-#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+#+TDM-Policy: https://codeberg.org/mmauger/user-elisp/my-tdm-policy.json
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil ^:{} num:nil
@@ -432,7 +432,8 @@ The ~eyespy~ module implements this with the macro named Unicode Eyes
 #+BEGIN_SRC emacs-lisp
   (use-package eyespy
     :demand
-    :vc ( :url "https://gitlab.com/mmauger/eyespy" )
+    :vc ( :url "https://codeberg.org/mmauger/eyespy" )
+
     :custom
     (eyespy-caller-matchers '("^my-" "^[xyz]\\{2,\\}-" "^xyzxx-")))
 
@@ -726,7 +727,7 @@ I created this mode to show the size of a selected region in the mode
 line.
 #+BEGIN_SRC emacs-lisp
   (use-package region-size-mode
-    :vc ( :url "https://gitlab.com/mmauger/region-size-mode" )
+    :vc ( :url "https://codeberg.org/mmauger/region-size-mode" )
     :commands (region-size-mode)
     :hook
     (after-init . region-size-mode)
@@ -1634,7 +1635,7 @@ reflect the current state.
 
 #+BEGIN_SRC emacs-lisp
   (use-package show-debug-mode
-    :vc ( :url "https://gitlab.com/mmauger/show-debug-mode" )
+    :vc ( :url "https://codeberg.org/mmauger/show-debug-mode" )
 
     :hook
     (after-init . show-debug-mode)
@@ -2672,7 +2673,8 @@ simulate the embedded commas.
 ** Prettify Unicode Escapes
 #+BEGIN_SRC emacs-lisp
   (use-package unicode-esc
-    :vc ( :url "https://gitlab.com/mmauger/unicode-esc" )
+    :vc ( :url "https://codeberg.org/mmauger/unicode-esc" )
+
     :hook
     (emacs-lisp-mode))
 
@@ -3944,7 +3946,7 @@ Renders in Org buffer and does not support accounts.
 Hello, Zippy the PinHead!!
 #+BEGIN_SRC emacs-lisp
   (use-package yow
-    :vc ( :url "https://gitlab.com/mmauger/yow" )
+    :vc ( :url "https://codeberg.org/mmauger/yow" )
     :custom
     (yow-file (locate-library "yow.lines")))
 
@@ -3954,7 +3956,7 @@ Hello, Zippy the PinHead!!
 Liquibase uses SQL scripts to apply changes to a database.
 #+BEGIN_SRC emacs-lisp
   (use-package liquibase
-    :vc ( :url "https://gitlab.com/mmauger/liquibase" )
+    :vc ( :url "https://codeberg.org/mmauger/liquibase" )
     :preface
     (defvar my-sql-object-types '( Table View Procedure Function Package
                                    Cluster Index Trigger Sequence Rule User

@@ -190,7 +190,7 @@ to take a break.
 
 * Packages
 These are packages that I have written that are contained in separate
-git repositories on [[GitLab.com/mmauger/]].
+git repositories on [[CodeBerg.org/mmauger/]].
 ** Eye Spy (=eyespy.el=)
 Defines a simple macro for displaying elisp epression values in the
 ~*Messages*~ buffer. The macro is named 👀 and the messages are prefixed

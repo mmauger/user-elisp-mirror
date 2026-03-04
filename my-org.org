@@ -2,12 +2,12 @@
 #+AUTHOR: Michael R. Mauger
 #+EMAIL: michael@mauger.com
 
-#+DATE: [Wed Feb 18 00:44:06 EST 2026]
+#+DATE: [Tue Mar  3 20:47:00 EST 2026]
 #+SPDX-License-Identifier: GPL-3.0-or-later
 #+SPDX-FileCopyrightText: Copyright 2015-2026  Michael R. Mauger <michael@mauger.com>
 
 #+TDM-Reservation: 1
-#+TDM-Policy: https://gitlab.com/mmauger/user-elisp/my-tdm-policy.json
+#+TDM-Policy: https://codeberg.org/mmauger/user-elisp/my-tdm-policy.json
 
 #+STARTUP: showeverything inlineimages
 #+OPTIONS: toc:nil
